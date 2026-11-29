@@ -655,3 +655,26 @@ fila su sua richiesta, un passo per commit.
       prova.py (pagina di consenso: Consenti, Annulla, richiesta non valida). Istruzioni per aggiungerlo: README,
       «Connettore per la chat di claude.ai».
 
+## 29 novembre
+
+- **Cucina.** Richiesta di Mattia: una sezione per le ricette, da definire in chat (ne ha già nel progetto «cucina» di
+  Claude) e da mandare all'app col connettore, con «le stesse funzioni di adattamento e quantità» della ricetta nativa
+  della chat. Collezione nuova `recipes` (regole come le altre cose della casa, due indici, un caso in prova-regole),
+  pagina Cucina dal menu → Casa (si può mettere in barra). I conti stanno in `core/ricette.js`, senza interfaccia: un
+  fattore solo moltiplica tutte le dosi, e nasce dalle porzioni (− e +) o da una dose scritta a mano toccandola («ho
+  300 g di farina»: il resto e le porzioni seguono); le dosi adattate si arrotondano a misure da cucina e cambiano unità
+  (1200 g → 1,2 kg, cucchiai a quarti e terzi) e compaiono anche dentro i passi, dove un ingrediente è un riferimento
+  («{id}» nel documento, «{nome}» quando si scrive). Un passo con un tempo ha il conto alla rovescia (resta acceso a foglio
+  chiuso; alla fine toast, vibrazione, notifica se attive su quel telefono); lo schermo resta acceso finché la ricetta è
+  aperta; «In lista» mette gli ingredienti nella lista della spesa con la dose adattata nel dettaglio. L'adattamento scelto
+  resta sul telefono, ricetta per ricetta, non nel documento (l'altra persona può cucinare per un altro numero).
+  Scrittura a mano: ingredienti uno per riga, passi uno per riga, il tempo letto dal testo del passo.
+  Connettore: strumento di lettura `ricette` (anche in Chiedi, con la fonte che apre la ricetta) e `proponi` di tipo
+  «ricetta» con ingredienti e passi strutturati; proposta `recipe`, da confermare come tutto ciò che viene dall'AI (regola
+  5), con ingredienti e passi leggibili prima della conferma; della casa salvo che la chat dica di no; una ricetta con lo
+  stesso nome non si ripropone. Scelte fatte senza chiedere, da rivedere se non vanno: ricette condivise di base; niente
+  categorie né foto per ora; in basso a destra nel foglio di lettura «Modifica» (come le note) e «In lista» a sinistra.
+  Non proposti menu settimanale e dispensa (scartati il 27/10). Prove: prova-mcp.mjs (lettura, privacy, proposta,
+  doppione, campi mancanti, `componi` sulla proposta), prova.py (ricetta scritta a mano, porzioni, dose a mano, lista,
+  conto alla rovescia, modifica che tiene gli id, proposta dalla chat confermata). Le regole sull'emulatore non si sono
+  potute provare in sessione (download dell'emulatore bloccato): girano nel flusso delle prove.

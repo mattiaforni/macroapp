@@ -103,16 +103,22 @@ export function aggiungiVoci(raw, items = []) {
   const parti = String(raw).split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
   let nuove = 0;
   for (const p of parti) {
-    const { text, detail } = parseVoce(p);
-    const esistente = items.find((i) => norm(i.text) === norm(text));
-    if (esistente) {
-      update(COLL, esistente.id, { done: false, addedAt: new Date(), addedBy: session.user.uid, ...(detail ? { detail } : {}) });
-    } else {
-      create(COLL, { text, detail, done: false, addedAt: new Date(), addedBy: session.user.uid, count: 0 }, VIS.SHARED);
-    }
+    aggiungiVoce(parseVoce(p), items);
     nuove++;
   }
   return nuove;
+}
+
+/** Una voce già divisa in nome e dettaglio (dalla Cucina, 29/11: «Farina», «300 g»): rimessa in lista se c'è già. */
+export function aggiungiVoce({ text, detail = "" }, items = []) {
+  text = cap(String(text || "").trim());
+  if (!text) return;
+  const esistente = items.find((i) => norm(i.text) === norm(text));
+  if (esistente) {
+    update(COLL, esistente.id, { done: false, addedAt: new Date(), addedBy: session.user.uid, ...(detail ? { detail } : {}) });
+  } else {
+    create(COLL, { text, detail, done: false, addedAt: new Date(), addedBy: session.user.uid, count: 0 }, VIS.SHARED);
+  }
 }
 
 /**

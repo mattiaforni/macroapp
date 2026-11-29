@@ -77,6 +77,9 @@ const STRUMENTI = [
     input_schema: { type: "object", properties: { testo: { type: "string", description: "Parole da cercare (nome, categoria, note)." } }, required: ["testo"] } },
   { name: "lista", description: "La lista della spesa: cosa c'è da comprare e cosa si è comprato di recente.",
     input_schema: { type: "object", properties: {}, required: [] } },
+  // 29/11: le ricette della Cucina (collezione `recipes`), con dosi e passi.
+  { name: "ricette", description: "Le ricette della Cucina (proprie e della casa). Con poche ricette trovate ritorna tutto: porzioni, ingredienti con le dosi, passi, note; con tante solo i nomi (restringi con il testo). Usalo anche prima di proporre una ricetta, per non metterne una che c'è già.",
+    input_schema: { type: "object", properties: { testo: { type: "string", description: "Parole nel nome o tra gli ingredienti. Vuoto: tutte." } }, required: [] } },
   // 22/11 (docs/PIANO-DRIVE-MCP.md): i documenti di Drive di un progetto, quelli della sua cartella e quelli collegati.
   { name: "documenti", description: "I documenti di Google Drive di un progetto: quelli nella cartella del progetto (D&D/<progetto>) e quelli collegati a mano. Ritorna codice, nome, tipo e data di modifica; per leggerne uno usa leggi_documento.",
     input_schema: { type: "object", properties: { progetto: { type: "string", description: "Nome del progetto." } }, required: ["progetto"] } },
@@ -120,11 +123,27 @@ export const PROPONI_MCP = {
   description: "Propone un'azione nell'app «Debiti e Doveri»: compare tra le cose da confermare (pagina Proposte e, per un progetto, la sua pagina) e la persona la conferma con la spunta o la scarta: niente cambia senza di lei. Una chiamata per azione. Per un task da segnare fatto o da spostare e per un evento da modificare usa il codice trovato con gli strumenti task o eventi. Per una nota del diario (anche una lezione passata da importare) usa tipo «nota» con il testo, il giorno e il progetto.",
   input_schema: { ...PROPONI.input_schema, properties: {
     ...PROPONI.input_schema.properties,
-    tipo: { ...PROPONI.input_schema.properties.tipo, enum: [...PROPONI.input_schema.properties.tipo.enum, "nota"],
-      description: `${PROPONI.input_schema.properties.tipo.description} nota: una nota del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto).` },
+    tipo: { ...PROPONI.input_schema.properties.tipo, enum: [...PROPONI.input_schema.properties.tipo.enum, "nota", "ricetta"],
+      description: `${PROPONI.input_schema.properties.tipo.description} nota: una nota del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative).` },
     titolo: { type: "string", description: "nota: il titolo, una riga (facoltativo)." },
-    testo: { ...PROPONI.input_schema.properties.testo, description: `${PROPONI.input_schema.properties.testo.description} nota: il testo intero della nota.` },
+    testo: { ...PROPONI.input_schema.properties.testo, description: `${PROPONI.input_schema.properties.testo.description} nota: il testo intero della nota. ricetta: il nome della ricetta.` },
     progetto: { ...PROPONI.input_schema.properties.progetto, description: "task e nota: il nome di un progetto che c'è (facoltativo)." },
+    note: { ...PROPONI.input_schema.properties.note, description: "task e manuale: note (facoltative). ricetta: consigli e varianti (facoltativi)." },
+    condivisa: { ...PROPONI.input_schema.properties.condivisa, description: `${PROPONI.input_schema.properties.condivisa.description} Una ricetta è della casa, salvo condivisa = false.` },
+    // 29/11: i campi della ricetta, gli stessi della ricetta che Claude mostra in chat (porzioni di base, ingredienti con
+    // quantità e unità, passi con il tempo): l'app adatta le dosi alle porzioni scelte.
+    descrizione: { type: "string", description: "ricetta: una riga che la descrive (facoltativa)." },
+    porzioni: { type: "integer", description: "ricetta: per quante porzioni sono scritte le dosi (predefinito 4)." },
+    ingredienti: { type: "array", description: "ricetta: gli ingredienti, nell'ordine in cui si usano.", items: { type: "object", properties: {
+      nome: { type: "string", description: "Il nome, senza la dose («farina 00», «uova», «spicchi d'aglio» va scritto come nome «aglio» con unità «spicchio»)." },
+      quantita: { type: "number", description: "La dose per le porzioni di base. Senza numero (sale, pepe, «q.b.») lasciala vuota: non si adatta." },
+      unita: { type: "string", description: "g, kg, ml, l, cucchiaio, cucchiaino, tazza, pizzico, spicchio, fetta… Vuota per le cose che si contano (uova)." },
+    }, required: ["nome"] } },
+    passi: { type: "array", description: "ricetta: i passi della preparazione, in ordine.", items: { type: "object", properties: {
+      titolo: { type: "string", description: "Due o tre parole («Soffritto», «Riposo»), facoltativo." },
+      testo: { type: "string", description: "Cosa fare. Il nome di un ingrediente tra graffe, es. «Sciogli {burro} e unisci {farina 00}», viene mostrato con la sua dose adattata alle porzioni: usalo ogni volta che il passo usa un ingrediente, senza riscrivere la dose nel testo." },
+      minuti: { type: "number", description: "Se il passo ha un'attesa o una cottura: l'app ne fa un conto alla rovescia." },
+    }, required: ["testo"] } },
   } },
 };
 
@@ -140,6 +159,7 @@ function passoDi(nome, x = {}) {
     case "progetti": return x.progetto ? `Leggo la sintesi di ${x.progetto}` : "Guardo i progetti";
     case "manuale": return "Cerco nel manuale";
     case "lista": return "Guardo la lista della spesa";
+    case "ricette": return "Guardo le ricette";
     case "documenti": return x.progetto ? `Guardo i documenti di ${x.progetto}` : "Guardo i documenti";
     case "leggi_documento": return "Leggo un documento";
     case "proponi": return "Preparo un'azione da confermare";
@@ -152,9 +172,9 @@ function passoDi(nome, x = {}) {
  * modello (n1, s2, t3…) → { tipo, id, titolo, sotto, link? }, per le fonti della risposta.
  * `stabili` (connettore MCP, 22/11): ogni chiamata è a sé, quindi i codici portano l'id («n:<id>», «e:<calendario>|<id>»,
  * «d:<progetto>|<file>») e un codice non visto in questa chiamata si ritrova dal database, sempre tra le cose che la
- * persona vede. `conNota`: `proponi` accetta anche il tipo «nota».
+ * persona vede. `conNota`: `proponi` accetta anche il tipo «nota»; `conRicetta` (29/11): anche il tipo «ricetta».
  */
-export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, tokenPer = null, casa = {}, utente = {}, stabili = false, conNota = false }) {
+export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, tokenPer = null, casa = {}, utente = {}, stabili = false, conNota = false, conRicetta = false }) {
   const fonti = new Map();
   const conta = {};
   const documentiVisti = new Map(); // codice → { f, p } (per leggi_documento)
@@ -171,7 +191,7 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
     return c;
   };
   const chi = (u) => (u === uid ? "tu" : s(nomi[u]).split(" ")[0] || "l'altra persona");
-  const TIPO_CODICE = { n: "nota", t: "task", e: "evento", d: "documento", s: "spesa", v: "voce", p: "progetto" };
+  const TIPO_CODICE = { n: "nota", t: "task", e: "evento", d: "documento", s: "spesa", v: "voce", p: "progetto", r: "ricetta" };
   /** La fonte di un codice: vista in questa chiamata o, con i codici stabili, ricostruita dal codice stesso. */
   const fonteDi = (c) => {
     const k = s(c).replace(/[[\]\s]/g, "");
@@ -299,6 +319,24 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
         nome: s(v.name), tipo: v.type === "person" ? "persona" : v.type === "info" ? "informazione" : "negozio o artigiano", categoria: s(v.category),
         telefono: s(v.phone), email: s(v.email), indirizzo: s(v.address), note: s(v.notes).slice(0, 800) })) };
     },
+    // Le ricette della Cucina (29/11). Poche: intere, con le dosi per le porzioni di base e i nomi al posto dei riferimenti.
+    async ricette({ testo = "" } = {}) {
+      const ps = parole(testo);
+      const tutte = (await visibili("recipes", "createdAt", 400))
+        .map((r) => ({ r, p: ps.length ? punteggio(`${r.nome} ${r.descrizione} ${(r.ingredienti || []).map((i) => i.nome).join(" ")}`, ps) : 1 }))
+        .filter((x) => x.p > 0).sort((x, y) => y.p - x.p || s(x.r.nome).localeCompare(s(y.r.nome))).map((x) => x.r);
+      const intere = tutte.length <= 5;
+      const dose = (i) => [i.quantita != null ? String(i.quantita).replace(".", ",") : "", s(i.unita), s(i.nome)].filter(Boolean).join(" ");
+      return { ricette: tutte.slice(0, 60).map((r) => {
+        const ingr = Array.isArray(r.ingredienti) ? r.ingredienti : [];
+        const base = { codice: codice("r", { tipo: "ricetta", id: r.id, titolo: s(r.nome), sotto: `${r.porzioni || 4} porzioni` }), nome: s(r.nome), porzioni: r.porzioni || 4,
+          condivisa: r.visibility === "shared" };
+        if (!intere) return base;
+        return { ...base, descrizione: s(r.descrizione), ingredienti: ingr.map(dose),
+          passi: (Array.isArray(r.passi) ? r.passi : []).map((p) => `${s(p.titolo) ? `${s(p.titolo)}: ` : ""}${s(p.testo).replace(/\{([^{}]+)\}/g, (t, id) => s(ingr.find((i) => i.id === id)?.nome) || t)}${p.secondi ? ` (${Math.round(p.secondi / 60)} min)` : ""}`),
+          note: s(r.note).slice(0, 1500) };
+      }), ...(intere ? {} : { nota: `${tutte.length} ricette: per leggerne una intera cerca con il suo nome.` }) };
+    },
     // Un'azione da confermare: si controlla qui, e un errore torna al modello perché la corregga o lo dica.
     async proponi(x = {}) {
       if (proposte.length >= MAX_PROPOSTE) return { errore: `Al più ${MAX_PROPOSTE} azioni per risposta.` };
@@ -391,6 +429,22 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
             giorno: g || giorno(new Date()), analizza: true, fonte: { tipo: "chat" } } };
           break;
         }
+        case "ricetta": {
+          if (!conRicetta) return { errore: `Tipo sconosciuto: ${tipo}.` };
+          if (!testo) return { errore: "ricetta: manca il nome (nel campo testo)." };
+          const ingr = (Array.isArray(x.ingredienti) ? x.ingredienti : []).filter((i) => s(i?.nome)).slice(0, 80)
+            .map((i) => ({ nome: s(i.nome).slice(0, 120), quantita: Number(i.quantita) > 0 && Number.isFinite(Number(i.quantita)) ? Number(i.quantita) : null, unita: s(i.unita).slice(0, 20) }));
+          const passi = (Array.isArray(x.passi) ? x.passi : []).filter((q) => s(q?.testo)).slice(0, 60)
+            .map((q) => ({ titolo: s(q.titolo).slice(0, 60), testo: s(q.testo).slice(0, 2000), minuti: Number(q.minuti) > 0 && Number(q.minuti) <= 2880 ? Number(q.minuti) : null }));
+          if (!ingr.length || !passi.length) return { errore: "ricetta: servono gli ingredienti (nome, quantita, unita) e i passi (testo, minuti)." };
+          const porzioni = Math.round(Number(x.porzioni));
+          const gia = (await visibili("recipes", "createdAt", 400)).find((r) => normalizza(r.nome) === normalizza(testo));
+          if (gia) return { errore: `Una ricetta «${s(gia.nome)}» c'è già nella Cucina: dillo alla persona (la corregge dall'app), o proponila con un altro nome.` };
+          // La ricetta è della casa, salvo che si dica di no: confermata entra nella Cucina, dove le dosi si adattano.
+          p = { kind: "recipe", payload: { nome: testo.slice(0, 120), descrizione: s(x.descrizione).slice(0, 600), porzioni: porzioni >= 1 && porzioni <= 100 ? porzioni : 4,
+            ingredienti: ingr, passi, note: s(x.note).slice(0, 3000), visibilita: x.condivisa === false || !hid ? "private" : "shared" } };
+          break;
+        }
         default:
           return { errore: `Tipo sconosciuto: ${tipo}.` };
       }
@@ -446,7 +500,7 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
 export function sistema({ oggi, io = "", altro = "", settimana = false }) {
   return `Sei l'assistente di «Debiti e Doveri», l'app personale e di coppia di ${io || "chi ti scrive"}${altro ? ` e ${altro}` : ""}: diario
 con note (anche per progetti, come le lezioni di tennis), spese condivise, task, lista della spesa, manuale di casa con
-la rubrica, calendari di Google. Oggi è ${oggi}.
+la rubrica, ricette della Cucina, calendari di Google. Oggi è ${oggi}.
 
 ${settimana ? `Scrivi la revisione della settimana appena passata (da lunedì a oggi) per ${io || "la persona"}: cosa è successo
 nelle note e nei progetti, i task fatti, quelli fermi o in ritardo, quanto si è speso e se qualcosa spicca rispetto alle
@@ -460,7 +514,7 @@ Come scrivere:
 - In italiano, diretto, prima la risposta e poi il resto. Testo semplice: "- " per gli elenchi, "## " per i titoli solo
   se servono, **grassetto** di rado. Niente tabelle.
 - Date come «12 ottobre», importi in euro come «42,10 €».
-- Accanto a ogni affermazione che viene da una nota, una spesa, un task, un evento, una voce o un documento, il suo codice tra
+- Accanto a ogni affermazione che viene da una nota, una spesa, un task, un evento, una voce, una ricetta o un documento, il suo codice tra
   parentesi quadre, come appare nei risultati: [n3], [s12]. L'app li toglie dal testo e mostra le fonti sotto.
 - ${altro ? `Le note, le spese e i task condivisi possono essere di ${altro}: quando conta, dillo.` : "Le cose condivise possono essere dell'altra persona della casa."}${settimana ? `
 - Non cambi niente nell'app: è un resoconto.` : `

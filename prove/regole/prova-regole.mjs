@@ -62,6 +62,8 @@ async function semina() {
     await setDoc(doc(f, "tasks", "taskCondiviso"), base(mA, A, "shared", { text: "Bolletta", done: false }));
     await setDoc(doc(f, "shopping_items", "latteB"), base(bB, B, "shared", { text: "Latte", done: false }));
     await setDoc(doc(f, "manual_entries", "voceB"), base(bB, B, "shared", { type: "info", name: "Wi-Fi" }));
+    await setDoc(doc(f, "recipes", "paneA"), base(mA, A, "shared", { nome: "Pane", porzioni: 4, ingredienti: [], passi: [] }));
+    await setDoc(doc(f, "recipes", "segretaM"), base(mA, A, "private", { nome: "Torta a sorpresa", porzioni: 8, ingredienti: [], passi: [] }));
     await setDoc(doc(f, "projects", "tennis"), base(mA, A, "shared", { name: "Tennis", cartella: { id: "cartellaTennis", link: "https://drive.google.com/drive/folders/cartellaTennis", condivisaCon: "giulia@example.com" } }));
 
     for (const coll of ["journal_entries", "journal_photos"]) {
@@ -116,6 +118,19 @@ await caso("B non spia i profili di A", async () => {
   await no(getDoc(doc(db(bB), "users", mA)));
   await no(getDoc(doc(db(gA), "users", mA)));
   await si(getDoc(doc(db(mA), "users", mA)));
+});
+
+await caso("ricette (29/11): quelle della casa le leggono e le correggono in due, la privata solo chi l'ha scritta, da fuori niente", async () => {
+  await si(getDoc(doc(db(gA), "recipes", "paneA")));
+  await si(updateDoc(doc(db(gA), "recipes", "paneA"), { porzioni: 6 }));
+  await no(updateDoc(doc(db(gA), "recipes", "paneA"), { visibility: "private" }));
+  await no(getDoc(doc(db(gA), "recipes", "segretaM")));
+  await si(getDoc(doc(db(mA), "recipes", "segretaM")));
+  await no(getDoc(doc(db(bB), "recipes", "paneA")));
+  await no(setDoc(doc(db(bB), "recipes", "nuovaB"), base(bB, A, "shared", { nome: "x" })));
+  await si(setDoc(doc(db(gA), "recipes", "nuovaG"), base(gA, A, "shared", { nome: "Besciamella", porzioni: 4, ingredienti: [], passi: [] })));
+  await si(getDocs(query(collection(db(gA), "recipes"), where("householdId", "==", A), where("visibility", "==", "shared"))));
+  await si(deleteDoc(doc(db(gA), "recipes", "paneA")));
 });
 
 console.log("Documenti privati");

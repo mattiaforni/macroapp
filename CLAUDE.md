@@ -2,8 +2,8 @@
 
 App personale e di coppia di Mattia (PWA), nome «Debiti e Doveri», breve «D&D» (repository e
 chiavi interne restano `macroapp`): lista della spesa, spese condivise, diario con agente,
-task per progetti, manuale di casa, calendario della casa e calendari di ciascuno (su Google Calendar), domande all'AI sui
-propri dati (Chiedi). Due utenti (Mattia e la compagna) in una "casa".
+task per progetti, manuale di casa, ricette con le dosi adattate (Cucina), calendario della casa e calendari di ciascuno
+(su Google Calendar), domande all'AI sui propri dati (Chiedi). Due utenti (Mattia e la compagna) in una "casa".
 Interfaccia, codice e commenti in italiano. Mattia chiede modifiche spesso dal telefono:
 il lavoro tipico è «cambia questo» → commit su `main` → prove → pubblicazione automatica.
 
@@ -38,7 +38,7 @@ Documenti: `docs/ARCHITETTURA.md` (come funziona e perché), `docs/MODELLO-DATI.
   - `backupSettimanale` (lunedì 3:17: export di Firestore nel bucket `macroapp-b9bd0-backup`, `src/backup.js`;
     ripristino con il flusso Ripristino, docs/ARCHITETTURA.md, Backup);
   - `mcp` (22/11): connettore per claude.ai su `/mcp` (Hosting), OAuth col login di Firebase (`/collega-claude`),
-    strumenti di Chiedi e `proponi` (anche «nota»): solo proposte (`src/mcp.js`; README).
+    strumenti di Chiedi e `proponi` (anche «nota» e, dal 29/11, «ricetta»): solo proposte (`src/mcp.js`; README).
 - **Pubblicazione**: push su `main` → `.github/workflows/deploy.yml` fa girare le prove (`prove.yml`: functions,
   regole di Firestore sull'emulatore, flusso dell'app in Chromium) e, solo se passano, pubblica hosting, regole, indici e
   functions (secret `FIREBASE_SERVICE_ACCOUNT`) e prepara il bucket dei backup. Prove non passate → niente pubblicazione,
@@ -74,6 +74,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `core/calendario.js` | calendari (casa + altri per persona), eventi dei prossimi 60 giorni, scrittura su Google, ripetizioni |
 | `core/drive.js` · `core/archivio.js` | ricerca in Drive · archivio sul telefono (IndexedDB) delle note vocali |
 | `core/cartelle.js` | cartella del progetto su Drive (22/11), copia, «Drive» e «Apri come documento» |
+| `core/ricette.js` | ricette (29/11): dosi adattate, righe a mano → ingredienti e passi, `componi` |
 | `collega-claude.js` | consenso del connettore per claude.ai (22/11) |
 | `components/sheet.js` | foglio a tutta altezza: azioni in basso, tastiera solo su campo vuoto, `scriviDa` |
 | `components/menu.js` · `components/onboarding.js` | menu a sinistra a gruppi · primo accesso (crea casa o entra col codice) |
@@ -94,6 +95,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/calendario` | agenda, foglio dell'evento come in Google Calendar, scelta dei calendari |
 | `modules/spese` · `modules/banca` | saldo, pareggio, ricorrenti, uscite della banca da confermare · collegamento con la banca |
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
+| `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -224,6 +226,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
   condivisa o no; copia dopo una nota; «Apri come documento»; foto; documento cambiato e fermo 30 minuti → proposte;
   Chiedi su un documento. Consenso OAuth «In produzione» (Google Auth Platform → Pubblico).
 - **Connettore claude.ai** (22/11): aggiunto (README); in chat dal telefono; una lezione importata come nota proposta.
+- **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
+  ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
   Backup, «Da fare una volta in console»: oggi il backup prende 403); poi Diagnosi con `backup` e `backupora`, un Ripristino
   di prova, il PITR attivo (Diagnosi), il primo backup del lunedì.
@@ -265,3 +269,4 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
   suo prossimo allineamento; foto aggiunte da una versione vecchia a una nota già condivisa restano private.
 - Account di accesso (Firebase Authentication) non coperti dal backup.
 - Connettore: scollegarlo dall'app (oggi da Claude; un token di rinnovo vale 60 giorni).
+- Cucina: mandare le ricette del progetto «cucina» di Claude col connettore; categorie e foto, se Mattia le vuole.

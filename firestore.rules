@@ -68,6 +68,13 @@ service cloud.firestore {
       allow update: if signedIn() && canWrite();
       allow delete: if signedIn() && canDelete();
     }
+    // Ricette della Cucina (29/11): come le altre cose della casa.
+    match /recipes/{id} {
+      allow read: if signedIn() && canRead();
+      allow create: if signedIn() && validNew();
+      allow update: if signedIn() && canWrite();
+      allow delete: if signedIn() && canDelete();
+    }
     match /expenses/{id} {
       allow read: if signedIn() && canRead();
       allow create: if signedIn() && validNew();

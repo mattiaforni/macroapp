@@ -10,6 +10,8 @@
 //               ora, luogo, tuttoIlGiorno }, nuovo: { titolo?, giorno?, ora?, luogo? } }: modifica o sposta un evento che c'è)
 //               | "journal_entry" (22/11: una nota del diario da aggiungere: payload { projectId, titolo, text, giorno, analizza,
 //               fonte? } — «Avanzamento da Drive», o una nota proposta dalla chat di claude.ai)
+//               | "recipe" (29/11, dalla chat di claude.ai: una ricetta per la Cucina: payload { nome, descrizione, porzioni,
+//               ingredienti [{ nome, quantita, unita }], passi [{ titolo, testo, minuti }], note, visibilita })
 //   source      "agent" | "bank" | "share" | "chiedi" (14/11: dalla risposta a una domanda, con domandaId e turno;
 //               sempre private come la domanda; payload.visibilita = visibilità della cosa da creare, task e manuale)
 //               | "drive" (22/11: un file della cartella del progetto cambiato, functions/src/google/novita.js; con
@@ -31,6 +33,7 @@ import { separaNomi, risolviPersone, nomiDa, trovaPersona, numeroInternazionale,
 import { caricaContatti, contattoUnico } from "../core/contatti-google.js";
 import { salvaSintesi } from "./sintesi.js";
 import { creaEvento, leggiEvento, aggiornaEvento, oraDi } from "../core/calendario.js";
+import { componi, rigaIngrediente, rigaPasso, tempoTotale, durataBreve } from "../core/ricette.js";
 
 const COLL = "proposals";
 
@@ -47,6 +50,7 @@ export const TIPI = {
   task_due: { nome: "Nuova scadenza", icona: "calendario" },
   event_update: { nome: "Evento modificato", icona: "calendario" },
   journal_entry: { nome: "Nota", icona: "diario" },
+  recipe: { nome: "Ricetta", icona: "forchetta" },
 };
 
 /** Una proposta di Chiedi porta in `payload.visibilita` la visibilità della cosa da creare (la proposta è privata). */
@@ -170,6 +174,13 @@ const APPLICA = {
     if (x.analizza) import("../modules/diario/index.js").then(({ analizzaNota }) => analizzaNota(r.id, r.saved));
     return pr ? `Nota aggiunta a ${pr.name}` : "Nota aggiunta al diario";
   },
+  // Una ricetta per la Cucina (29/11, dalla chat): entra nella casa, salvo che la chat l'abbia chiesta solo per chi scrive.
+  async recipe(p) {
+    const dati = componi(p.payload || {});
+    if (!dati.nome) throw new Error("ricetta senza nome");
+    create("recipes", { ...dati, fonte: "chat" }, visibilitaDi(p, session.householdId ? VIS.SHARED : VIS.PRIVATE));
+    return "Ricetta aggiunta alla Cucina";
+  },
   // La sintesi proposta sostituisce quella del progetto (si legge e si corregge dal progetto).
   async project_summary(p) {
     const x = p.payload || {};
@@ -259,6 +270,13 @@ function testoProposto(testo) {
   return el("div", {}, apri, corpo);
 }
 
+/** Una ricetta proposta, ripiegata: ingredienti e passi come si leggeranno, prima di confermare. */
+function ricettaProposta(x) {
+  const r = componi(x);
+  return testoProposto([r.descrizione, r.ingredienti.map(rigaIngrediente).join("\n"),
+    r.passi.map((p, n) => `${n + 1}. ${rigaPasso(p, r.ingredienti).replace(/[{}]/g, "")}`).join("\n"), r.note].filter(Boolean).join("\n\n"));
+}
+
 /** Il giorno di una proposta, se ne ha uno: la spesa (giorno del movimento), l'evento, la scadenza del task. */
 export function giornoDi(p) {
   const x = p.payload || {};
@@ -277,6 +295,7 @@ export function titoloDi(p) {
   if (p.kind === "event" || p.kind === "task" || p.kind === "task_done" || p.kind === "task_due") return x.text || p.summary || "";
   if (p.kind === "event_update") return x.nuovo?.titolo || x.prima?.titolo || p.summary || "";
   if (p.kind === "journal_entry") return x.titolo || p.summary || "Nota";
+  if (p.kind === "recipe") return x.nome || p.summary || "Ricetta";
   return p.summary || x.text || x.name || "";
 }
 
@@ -297,6 +316,11 @@ export function renderAzione(p) {
   if (p.kind === "task_due") dettagli = [x.prima ? `era per il ${fmtDate(x.prima)}` : "era senza scadenza"];
   if (p.kind === "task_done") dettagli = [p.source === "chiedi" || p.source === "mcp" ? "da segnare fatto" : p.source === "drive" ? "il documento dice che è fatto" : "la nota dice che è fatto"];
   if (p.kind === "journal_entry") dettagli = [x.fonte?.nome ? `da «${x.fonte.nome}»` : "", x.analizza ? "l'agente la legge dopo" : ""];
+  if (p.kind === "recipe") {
+    const r = componi(x), tempo = tempoTotale(r);
+    dettagli = [`${r.porzioni} ${r.porzioni === 1 ? "porzione" : "porzioni"}`, `${r.ingredienti.length} ingredienti`, tempo ? durataBreve(tempo) : "",
+      x.visibilita === VIS.PRIVATE ? "solo per te" : ""];
+  }
   // Da Drive (22/11): il file da cui nasce la proposta.
   if (p.source === "drive" && p.driveFile?.nome && p.kind !== "journal_entry") dettagli.push(`da «${p.driveFile.nome}»`);
   if (p.kind === "event_update") {
@@ -320,6 +344,7 @@ export function renderAzione(p) {
       p.kind === "draft" ? bozza(x) : null,
       p.kind === "project_summary" ? sintesiProposta(x) : null,
       p.kind === "journal_entry" ? testoProposto(x.text) : null,
+      p.kind === "recipe" ? ricettaProposta(x) : null,
     ),
     importo,
     el("div.azione__scelte", {},

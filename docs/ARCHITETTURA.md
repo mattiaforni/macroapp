@@ -367,8 +367,10 @@ Streamable HTTP, OAuth con scoperta dai metadati, registrazione del client autom
   2025-06-18, 2025-03-26), `tools/list`, `tools/call`, `ping`; notifiche → 202; GET → 405. Istruzioni per la chat in
   `initialize`.
 - **Strumenti**: quelli di Chiedi (`cerca_note`, `leggi_nota`, `spese`, `task`, `eventi`, `progetti`, `manuale`, `lista`,
-  `documenti`, `leggi_documento`, con `readOnlyHint`) e `proponi`, con in più il tipo «nota» (una nota del diario con il
-  suo giorno e il progetto: così si importano le lezioni passate dalle chat). Siccome ogni chiamata è a sé, i codici
+  `ricette`, `documenti`, `leggi_documento`, con `readOnlyHint`) e `proponi`, con in più il tipo «nota» (una nota del diario
+  con il suo giorno e il progetto: così si importano le lezioni passate dalle chat) e, dal 29/11, «ricetta» (nome, porzioni,
+  ingredienti con quantità e unità, passi con i minuti e gli ingredienti tra graffe: gli stessi dati della ricetta che
+  Claude mostra in chat; una con lo stesso nome non si ripropone). Siccome ogni chiamata è a sé, i codici
   portano l'id (`n:<id>`, `t:<id>`, `e:<calendario>|<id>`, `d:<progetto>|<file>`) e si ritrovano dal database, sempre tra
   le cose che la persona vede (`strumentiDi` con `stabili`). Le proposte vanno in `proposals` con `source: "mcp"`, private,
   con `projectId` se sono di un progetto (compaiono in Proposte e nella pagina del progetto); al più 200 in attesa per

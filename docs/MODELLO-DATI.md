@@ -77,6 +77,14 @@ cancella quello della rubrica); il nome resta quello della rubrica. Senza colleg
 `documenti`: file di Google Drive collegati alla voce (contratti, garanzie, istruzioni), scelti cercandoli per
 nome dal foglio della voce; si aprono in Drive con un tocco. `mime` è il tipo del file, `link` il `webViewLink`.
 
+## `recipes` (29/11)
+`nome, descrizione, porzioni, ingredienti: [{ id, nome, quantita (numero o null), unita }], passi: [{ titolo, testo, secondi }], note, fonte?: "chat"`
+Ricette della Cucina, della casa (`shared`) salvo scelta diversa. Le dosi sono scritte per `porzioni`; l'app le moltiplica
+per un fattore (porzioni scelte, o una dose scritta a mano) che resta sul telefono, non nel documento. Nel `testo` di un
+passo «{id}» è un ingrediente, mostrato con la dose adattata; `secondi` è il conto alla rovescia del passo (null = nessuno).
+`quantita: null` = senza dose («sale», «q.b.»): non si adatta. `fonte: "chat"` = arrivata da una proposta del connettore.
+Conti e formato: `public/js/core/ricette.js`.
+
 ## `expenses`
 `amount, description, paidBy, split: "equal"|"full", date, category, source: "manual"|"recurring"|"agent"|"bank", type?: "settlement", recurringId?, bankTxId?`
 `split: "full"` = tutta a carico di chi non ha pagato. Il pareggio è una spesa `type: "settlement"` pagata da chi deve, tutta a carico dell'altro.
@@ -152,12 +160,16 @@ parte): se diventano tante, la strada è Storage con gli stessi campi.
 confermati prima del 26/10, quando l'agente proponeva ancora il tipo `note`). Nessuna pagina li mostra.
 
 ## `proposals`
-`kind: "task"|"shopping_item"|"expense"|"manual_entry"|"event"|"event_update"|"draft"|"project_summary"|"task_done"|"task_due"|"journal_entry"|"note", source: "agent"|"bank"|"share"|"chiedi"|"drive"|"mcp" (dalla chat di claude.ai col connettore, private, con `projectId` se di un progetto), status: "pending"|"accepted"|"rejected"|"discarded", payload, summary, decidedBy, sourceEntryId, domandaId?, turno?, projectId?, driveFile?`
+`kind: "task"|"shopping_item"|"expense"|"manual_entry"|"event"|"event_update"|"draft"|"project_summary"|"task_done"|"task_due"|"journal_entry"|"recipe"|"note", source: "agent"|"bank"|"share"|"chiedi"|"drive"|"mcp" (dalla chat di claude.ai col connettore, private, con `projectId` se di un progetto), status: "pending"|"accepted"|"rejected"|"discarded", payload, summary, decidedBy, sourceEntryId, domandaId?, turno?, projectId?, driveFile?`
 Da Drive (22/11, `source: "drive"`, functions/src/google/novita.js): `projectId` (la proposta compare in cima alla pagina del
 progetto), `driveFile: { id, nome, link }` (il file cambiato), `ownerUid` = proprietario del progetto, visibilità del progetto.
 `journal_entry` (22/11; payload `projectId, titolo, text, giorno "AAAA-MM-GG", analizza, fonte?: { tipo, fileId?, nome?, link? }`):
 una nota del diario da aggiungere («Avanzamento da Drive», o una nota proposta dalla chat di claude.ai); confermata entra con
 la visibilità del suo progetto, nel suo giorno, `titoloAMano` se ha un titolo; con `analizza` poi la legge l'agente.
+`recipe` (29/11, dalla chat di claude.ai; payload `nome, descrizione, porzioni, ingredienti: [{ nome, quantita, unita }], passi:
+[{ titolo, testo, minuti }], note, visibilita`): una ricetta per la Cucina; nei passi gli ingredienti sono nomi tra graffe
+(«{burro}»), che la conferma lega agli ingredienti (`componi` in core/ricette.js). Confermata entra in `recipes`, della casa
+salvo `visibilita: "private"`.
 Cosa fa la conferma, tipo per tipo: `APPLICA` in `public/js/components/proposals.js`. Le proposte dell'agente compaiono sotto la nota del diario da cui nascono; rianalizzare una nota sostituisce quelle ancora in attesa.
 `project_summary` (payload `projectId, projectName, sintesi, prima`): confermata scrive `projects.sintesi`; una nuova proposta di sintesi dello stesso progetto sostituisce quella in attesa. `note` non viene più proposto.
 `event` (payload `text, due "AAAA-MM-GG", time "HH:MM" o vuoto = tutto il giorno, place`): confermata crea l'evento nel

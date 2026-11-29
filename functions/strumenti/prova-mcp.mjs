@@ -27,6 +27,12 @@ const DATI = {
     t1: { ownerUid: "io", householdId: "casa", visibility: "private", text: "Comprare le corde", done: false, projectId: "tennis", createdAt: ts("2026-11-01") },
     t2: { ownerUid: "lei", householdId: "casa", visibility: "private", text: "Regalo per Mattia", done: false, createdAt: ts("2026-11-02") },
   },
+  recipes: {
+    pane: { ownerUid: "lei", householdId: "casa", visibility: "shared", nome: "Pane di casa", porzioni: 4, createdAt: ts("2026-11-20"),
+      ingredienti: [{ id: "i1", nome: "farina 0", quantita: 500, unita: "g" }, { id: "i2", nome: "sale", quantita: null, unita: "" }],
+      passi: [{ titolo: "Impasto", testo: "Mescola {i1} e {i2}.", secondi: null }, { titolo: "", testo: "Cuoci.", secondi: 2100 }], note: "" },
+    segreta: { ownerUid: "lei", householdId: "casa", visibility: "private", nome: "Torta a sorpresa", porzioni: 8, ingredienti: [], passi: [], createdAt: ts("2026-11-21") },
+  },
 };
 const db = dbFinto(DATI);
 const verificaIdToken = async (t) => { if (t === "idtoken-io") return { uid: "io" }; throw new Error("token non valido"); };
@@ -136,11 +142,13 @@ assert.equal(notifica.status, 202);
 assert.equal((await chiama("GET", "/mcp", { auth: A })).status, 405);
 const strumenti = (await rpc("tools/list")).result.tools;
 const nomi = strumenti.map((x) => x.name);
-for (const n of ["cerca_note", "leggi_nota", "spese", "task", "eventi", "progetti", "manuale", "lista", "documenti", "leggi_documento", "proponi"]) assert.ok(nomi.includes(n), n);
+for (const n of ["cerca_note", "leggi_nota", "spese", "task", "eventi", "progetti", "manuale", "lista", "ricette", "documenti", "leggi_documento", "proponi"]) assert.ok(nomi.includes(n), n);
 assert.ok(strumenti.every((x) => x.name.length <= 64 && x.title && x.inputSchema?.type === "object"));
 assert.equal(strumenti.find((x) => x.name === "cerca_note").annotations.readOnlyHint, true);
 assert.equal(strumenti.find((x) => x.name === "proponi").annotations.readOnlyHint, false);
 assert.ok(strumenti.find((x) => x.name === "proponi").inputSchema.properties.tipo.enum.includes("nota"));
+assert.ok(strumenti.find((x) => x.name === "proponi").inputSchema.properties.tipo.enum.includes("ricetta"));
+assert.equal(strumenti.find((x) => x.name === "proponi").inputSchema.properties.ingredienti.type, "array");
 assert.equal((await rpc("metodo/inventato")).error.code, -32601);
 
 // 7. Privacy come in Chiedi: mai le cose private dell'altra persona. I codici valgono da una chiamata all'altra.
@@ -179,6 +187,42 @@ assert.deepEqual({ ...pn.payload, fonte: undefined }, { projectId: "tennis", tit
 assert.equal(proposte.find((x) => x.kind === "task_done").payload.taskId, "t1");
 assert.equal(DATI.tasks.t1.done, false, "niente cambia senza conferma");
 assert.equal(Object.keys(DATI.journal_entries).length, 2, "nessuna nota scritta");
+
+// 8b. Ricette (29/11): si leggono quelle che vedo, con i nomi al posto dei riferimenti; una ricetta nuova è una proposta
+// con ingredienti e passi strutturati, della casa salvo che si dica di no; una che c'è già non si ripropone.
+const ric = await call("ricette", {});
+assert.deepEqual(ric.dati.ricette.map((x) => x.nome), ["Pane di casa"], "non la ricetta privata di lei");
+assert.equal(ric.dati.ricette[0].codice, "r:pane");
+assert.deepEqual(ric.dati.ricette[0].ingredienti, ["500 g farina 0", "sale"]);
+assert.deepEqual(ric.dati.ricette[0].passi, ["Impasto: Mescola farina 0 e sale.", "Cuoci. (35 min)"]);
+assert.deepEqual((await call("ricette", { testo: "carbonara" })).dati.ricette, []);
+const besciamella = { tipo: "ricetta", riassunto: "Ricetta: besciamella", testo: "Besciamella", porzioni: 4, descrizione: "La base per le lasagne",
+  ingredienti: [{ nome: "burro", quantita: 50, unita: "g" }, { nome: "farina 00", quantita: 50, unita: "g" }, { nome: "latte", quantita: 500, unita: "ml" }, { nome: "noce moscata" }, { nome: "", quantita: 3 }],
+  passi: [{ titolo: "Roux", testo: "Sciogli {burro} e unisci {farina 00}.", minuti: 2 }, { testo: "Versa {latte} a filo e cuoci mescolando.", minuti: 10 }, { testo: "  " }],
+  note: "Per le lasagne tienila più morbida." };
+const pr = await call("proponi", besciamella);
+assert.equal(pr.dati.ok, true, JSON.stringify(pr.dati));
+assert.ok((await call("proponi", { tipo: "ricetta", riassunto: "x", testo: "pane di casa", ingredienti: [{ nome: "farina" }], passi: [{ testo: "Impasta." }] })).dati.errore, "c'è già: no");
+assert.ok((await call("proponi", { tipo: "ricetta", riassunto: "x", testo: "Brodo" })).dati.errore, "senza ingredienti né passi: no");
+assert.ok((await call("proponi", { tipo: "ricetta", riassunto: "x", ingredienti: [{ nome: "acqua" }], passi: [{ testo: "Bolli." }] })).dati.errore, "senza nome: no");
+await call("proponi", { ...besciamella, testo: "Besciamella solo mia", condivisa: false });
+const ricetteProposte = Object.values(DATI.proposals).filter((x) => x.kind === "recipe");
+assert.equal(ricetteProposte.length, 2);
+const rb = ricetteProposte.find((x) => x.payload.nome === "Besciamella");
+assert.equal(rb.source, "mcp");
+assert.equal(rb.visibility, "private", "la proposta la vede solo chi l'ha chiesta");
+assert.equal(rb.payload.visibilita, "shared", "confermata, la ricetta è della casa");
+assert.equal(ricetteProposte.find((x) => x.payload.nome === "Besciamella solo mia").payload.visibilita, "private");
+assert.equal(rb.payload.porzioni, 4);
+assert.deepEqual(rb.payload.ingredienti, [{ nome: "burro", quantita: 50, unita: "g" }, { nome: "farina 00", quantita: 50, unita: "g" }, { nome: "latte", quantita: 500, unita: "ml" }, { nome: "noce moscata", quantita: null, unita: "" }]);
+assert.deepEqual(rb.payload.passi, [{ titolo: "Roux", testo: "Sciogli {burro} e unisci {farina 00}.", minuti: 2 }, { titolo: "", testo: "Versa {latte} a filo e cuoci mescolando.", minuti: 10 }]);
+assert.equal(Object.keys(DATI.recipes).length, 2, "nessuna ricetta scritta senza conferma");
+// Il front-end (core/ricette.js) fa della proposta la ricetta da salvare: riferimenti agli ingredienti e tempi in secondi.
+const { componi } = await import("../../public/js/core/ricette.js");
+const composta = componi(rb.payload);
+assert.deepEqual(composta.passi.map((x) => x.secondi), [120, 600]);
+assert.equal(composta.passi[0].testo, `Sciogli {${composta.ingredienti[0].id}} e unisci {${composta.ingredienti[1].id}}.`);
+for (const x of ricetteProposte) delete DATI.proposals[Object.keys(DATI.proposals).find((k) => DATI.proposals[k] === x)];
 
 // 9. Rinnovo con rotazione: il vecchio token di rinnovo non vale più; un token scaduto dà 401.
 const r9 = await chiama("POST", "/oauth/token", { body: { grant_type: "refresh_token", refresh_token: t.body.refresh_token, client_id: CID } });

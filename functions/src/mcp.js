@@ -2,8 +2,8 @@
 //
 // Cosa fa: la chat legge i dati dell'app con gli strumenti di sola lettura di Chiedi (src/chiedi.js: note, sintesi,
 // task, eventi, spese, manuale, lista, documenti di Drive dei progetti) e scrive solo `proposals` (strumento `proponi`,
-// anche il tipo «nota» per importare le lezioni passate), che la persona conferma nell'app: CLAUDE.md, regola 5. Stesse
-// regole di Chiedi: ogni strumento vede solo ciò che la persona vede nell'app.
+// anche il tipo «nota» per importare le lezioni passate e, dal 29/11, «ricetta» per la Cucina), che la persona conferma
+// nell'app: CLAUDE.md, regola 5. Stesse regole di Chiedi: ogni strumento vede solo ciò che la persona vede nell'app.
 //
 // Come (requisiti di claude.ai verificati il 22/11: claude.com/docs/connectors/building, …/authentication):
 // - trasporto Streamable HTTP senza stato: ogni POST su /mcp è un messaggio JSON-RPC e la risposta è application/json
@@ -194,18 +194,22 @@ export async function chiDalToken(db, intestazione, o) {
 
 const TITOLI = {
   cerca_note: "Cerca nelle note", leggi_nota: "Leggi una nota", spese: "Spese", task: "Task", eventi: "Calendario",
-  progetti: "Progetti e sintesi", manuale: "Manuale e rubrica", lista: "Lista della spesa", documenti: "Documenti di un progetto",
+  progetti: "Progetti e sintesi", manuale: "Manuale e rubrica", lista: "Lista della spesa", ricette: "Ricette della Cucina", documenti: "Documenti di un progetto",
   leggi_documento: "Leggi un documento", proponi: "Proponi un'azione da confermare",
 };
 
 export const ISTRUZIONI = `Dati di «Debiti e Doveri», l'app personale e di coppia di chi ti scrive: diario con note (anche per
 progetti, come le lezioni di tennis, con una sintesi per temi), task, spese condivise, lista della spesa, manuale di casa con
-la rubrica, calendari di Google, documenti di Drive dei progetti. Gli strumenti vedono solo ciò che la persona vede
-nell'app. I risultati portano dei codici (n:…, t:…, e:…, d:…): usali per leggere una nota o un documento, o per proporre di
+la rubrica, ricette della Cucina, calendari di Google, documenti di Drive dei progetti. Gli strumenti vedono solo ciò che la
+persona vede nell'app. I risultati portano dei codici (n:…, t:…, e:…, d:…): usali per leggere una nota o un documento, o per proporre di
 segnare fatto un task o di spostare un evento. Non cambi niente da solo: «proponi» crea un'azione che la persona conferma o
 scarta nell'app (pagina Proposte, o la pagina del progetto); dillo così («te lo propongo nell'app»), mai che l'hai fatto.
 Per importare note passate (per esempio le lezioni scritte in questa chat), una «proponi» di tipo nota per ciascuna, con il
-giorno in cui è successa e il progetto: confermate, l'agente dell'app le legge come le altre.`;
+giorno in cui è successa e il progetto: confermate, l'agente dell'app le legge come le altre.
+Per mandare una ricetta nella sezione Cucina, una «proponi» di tipo ricetta con gli stessi dati della ricetta che mostri in
+chat: nome (testo), porzioni di base, ingredienti con quantità e unità separate, passi con i minuti di attesa o cottura e,
+nel testo dei passi, gli ingredienti tra graffe ({burro}) al posto delle dosi: l'app adatta le dosi alle porzioni scelte,
+anche dentro i passi. Prima guarda con «ricette» se c'è già.`;
 
 /** Gli strumenti come li vuole MCP: nome, titolo, descrizione, schema, annotazioni. */
 export async function elencoStrumenti() {
@@ -227,7 +231,7 @@ export async function chiamaStrumento(db, uid, nome, argomenti = {}, { clientGoo
   const permessi = new Map();
   const tokenPer = (u) => (permessi.has(u) ? permessi.get(u) : permessi.set(u, tokenServer(db, u, clientGoogle)).get(u));
   const { esegui, proposte } = strumentiDi(db, { uid, hid: ctx.hid, nomi: ctx.nomi, tokenGoogle: () => tokenPer(uid), tokenPer,
-    casa: ctx.casa, utente: ctx.utente, stabili: true, conNota: true });
+    casa: ctx.casa, utente: ctx.utente, stabili: true, conNota: true, conRicetta: true });
   if (nome === "proponi") {
     const n = (await db.collection("proposals").where("ownerUid", "==", uid).where("status", "==", "pending").get()).docs.filter((d) => d.data().source === "mcp").length;
     if (n >= MAX_IN_ATTESA) return risultato({ errore: `Ci sono già ${n} proposte della chat da confermare nell'app: aspetta che la persona le guardi.` });

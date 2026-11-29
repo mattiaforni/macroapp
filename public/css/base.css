@@ -958,3 +958,32 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .pillola.pillola--persona { background: var(--accento-tinta); color: var(--accento); border-color: var(--accento); }
 .pillola.pillola--persona svg { width: 14px; height: 14px; }
 .voce__note { margin-top: 6px; }
+
+/* Cucina (29/11): ricette con le dosi adattate. Righe con i filetti come il resto; nel foglio la dose sta a sinistra in
+   serif, come il giorno nel Diario, e si tocca per scriverla; i passi hanno il numero nella stessa colonna. */
+.riga__freccia { width: 14px; height: 14px; flex: none; color: var(--inchiostro-3); }
+.ricetta__descrizione { font-size: 15.5px; line-height: 1.5; color: var(--inchiostro-2); margin-top: 10px; }
+.ricetta__porzioni { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.ricetta__porzioni .etichetta-campo { margin: 0 auto 0 0; }
+.ricetta__porzioni .tondo[disabled] { opacity: .35; pointer-events: none; }
+.ricetta__quante { min-width: 44px; text-align: center; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ricetta__originali { flex: none; background: none; border: 0; padding: 6px 0 6px 4px; font: inherit; font-size: 12.5px; color: var(--accento); }
+.ingrediente { display: flex; align-items: baseline; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.ingrediente:last-child { border-bottom: none; }
+.ingrediente__dose { width: 92px; flex: none; display: flex; align-items: baseline; justify-content: flex-end; gap: 5px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: right; }
+.ingrediente__dose b { font-size: 21px; line-height: 1.1; font-weight: 400; font-variant-numeric: tabular-nums; }
+.ingrediente__dose small { font-size: 12.5px; color: var(--inchiostro-2); }
+.ingrediente__nome { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.ingrediente__nome small { display: block; font-size: 12px; color: var(--inchiostro-3); margin-top: 2px; }
+.ingrediente__campo { width: 58px; min-width: 0; border: 0; border-bottom: 2px solid var(--accento); border-radius: 0; background: none; padding: 0 0 2px; outline: none; color: inherit; font-family: var(--display); font-size: 21px; line-height: 1.1; text-align: right; }
+.passo { display: flex; align-items: flex-start; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
+.passo__numero { width: 28px; flex: none; text-align: center; color: var(--inchiostro-3); }
+.passo__numero b { font-size: 21px; line-height: 1.2; font-weight: 400; }
+.passo__corpo { flex: 1; min-width: 0; }
+.passo__titolo { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--inchiostro-3); margin-bottom: 2px; }
+.passo__testo { font-size: 16px; line-height: 1.55; margin: 0; overflow-wrap: anywhere; }
+.passo__testo b { font-weight: 600; }
+.passo__tempo { margin-top: 8px; font-variant-numeric: tabular-nums; }
+.passo__tempo.on { background: var(--accento); border-color: var(--accento); color: var(--su-accento); }
+.ricetta__note { font-size: 15px; line-height: 1.5; color: var(--inchiostro-2); white-space: pre-wrap; margin: 4px 0 0; }
+.ricetta__aiuto { margin: -10px 0 18px; }

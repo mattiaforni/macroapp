@@ -13,6 +13,7 @@ const GRUPPI = [
   ["Casa", [
     { icona: "domanda", testo: "Chiedi", vai: ["chiedi"], nota: "domande all'AI sulle tue cose" },
     { icona: "calendario", testo: "Calendario", vai: ["calendario"] },
+    { icona: "forchetta", testo: "Cucina", vai: ["cucina"], nota: "ricette con le dosi adattate" },
     { icona: "manuale", testo: "Manuale e rubrica", vai: ["manuale"] },
     { icona: "ripeti", testo: "Spese ricorrenti", vai: ["spese", "ricorrenti"] },
     { icona: "cartella", testo: "Categorie del manuale", vai: ["manuale", "categorie"] },

@@ -72,6 +72,10 @@ nell'app. Si aggiunge una volta, dal computer o dal browser:
    poi **Consenti** in basso a destra; si torna su Claude.
 4. In una chat, dal menu degli strumenti, si accende «Debiti e Doveri». Sul telefono il connettore compare dopo averlo
    aggiunto dal web.
+Ricette (29/11): in una chat con il connettore acceso (anche in un altro progetto di Claude, come quello di cucina) basta
+chiedere «manda questa ricetta su Debiti e Doveri»: arriva tra le azioni da confermare e, confermata, è nella Cucina con
+le dosi che si adattano alle porzioni. Dopo un aggiornamento dell'app che cambia gli strumenti il connettore va spento e
+riacceso nella chat (o ricollegato) perché Claude veda quelli nuovi.
 Ognuno dei due lo aggiunge sul proprio account Claude: la chat vede ciò che quella persona vede nell'app. Per toglierlo:
 rimuoverlo dai connettori di Claude. Come funziona: docs/ARCHITETTURA.md, «Connettore MCP».
 

@@ -2487,6 +2487,123 @@ with sync_playwright() as p:
         assert not nulli, f"«null» scritto in: {nulli}"
         pg.click("#view .pillola--persona")
 
+        # ── Cucina (29/11): ricette con le dosi adattate alle porzioni o a una dose scritta a mano, anche dentro i passi;
+        #    conto alla rovescia di un passo; ingredienti in lista; una ricetta proposta dalla chat (connettore) ──
+        step[0] = "cucina"
+        menu(pg, "Cucina")
+        pg.wait_for_selector("#page-title >> text=Cucina")
+        pg.wait_for_selector("#view .vuoto >> text=Ancora nessuna ricetta")
+        pg.click("button.fab")
+        pg.wait_for_selector("#foglio h2 >> text=Nuova ricetta")
+        campo_di = lambda nome: pg.locator(f"#foglio .campo:has(label:text-is('{nome}')) textarea, #foglio .campo:has(label:text-is('{nome}')) input")
+        pg.fill("#foglio .nota__titolo-campo", "Pane di casa")
+        campo_di("Ingredienti").fill("500 g farina 0\n350 ml acqua\n2 cucchiaini di sale\nolio")
+        campo_di("Preparazione").fill("Impasto: mescola {farina} e {acqua}, poi {sale}.\nCuoci 35 minuti a 230 gradi.")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=Ricetta aggiunta")
+        riga = pg.locator("#view .riga", has_text="Pane di casa")
+        riga.wait_for()
+        assert "4 porzioni · 4 ingredienti · 35 min" in riga.inner_text(), riga.inner_text()
+        pane = pg.evaluate("[...window.__finto.coll('recipes')].map(([id, r]) => ({ id, ...r }))[0]")
+        assert pane["visibility"] == "shared" and [i["unita"] for i in pane["ingredienti"]] == ["g", "ml", "cucchiaino", ""], pane
+        assert pane["ingredienti"][3]["quantita"] is None and pane["passi"][0]["titolo"] == "Impasto" and pane["passi"][1]["secondi"] == 2100, pane
+        assert pane["passi"][0]["testo"] == "mescola {%s} e {%s}, poi {%s}." % tuple(i["id"] for i in pane["ingredienti"][:3]), pane["passi"][0]
+        riga.click()
+        pg.wait_for_selector("#foglio h2 >> text=Pane di casa")
+        dosi = lambda: [d.strip().replace("\n", " ") for d in pg.locator("#foglio .ingrediente__dose").all_inner_texts()]
+        passo1 = lambda: pg.locator("#foglio .passo__testo").first.inner_text()
+        assert dosi() == ["500 g", "350 ml", "2 cucchiaini", ""], dosi()
+        assert passo1() == "mescola 500 g di farina 0 e 350 ml di acqua, poi 2 cucchiaini di sale.", passo1()
+        assert pg.locator("#foglio .ricetta__originali").count() == 0
+        pg.click("#foglio button[aria-label='Una porzione in più']")
+        pg.click("#foglio button[aria-label='Una porzione in più']")
+        assert pg.inner_text("#foglio .ricetta__quante") == "6" and dosi() == ["750 g", "525 ml", "3 cucchiaini", ""], dosi()
+        assert passo1() == "mescola 750 g di farina 0 e 525 ml di acqua, poi 3 cucchiaini di sale.", passo1()
+        # In lista con le dosi adattate
+        pg.click("#foglio .foglio__barra button >> text=In lista")
+        pg.wait_for_selector("#toast >> text=4 ingredienti in lista")
+        in_lista = pg.evaluate("Object.fromEntries([...window.__finto.coll('shopping_items').values()].filter((v) => !v.done).map((v) => [v.text, v.detail || '']))")
+        assert in_lista.get("Farina 0") == "750 g" and in_lista.get("Acqua") == "525 ml" and in_lista.get("Olio") == "", in_lista
+        # Una dose scritta a mano: il resto la segue (anche le porzioni), e oltre il chilo cambia unità
+        pg.click("#foglio .ingrediente__dose >> nth=0")
+        campo_dose = pg.locator("#foglio .ingrediente__campo")
+        campo_dose.wait_for()
+        assert campo_dose.input_value() == "750", campo_dose.input_value()
+        campo_dose.fill("1200")
+        campo_dose.press("Enter")
+        pg.wait_for_function("document.querySelector('#foglio .ricetta__quante').textContent === '9,6'")
+        assert dosi() == ["1,2 kg", "840 ml", "4 ¾ cucchiaini", ""], dosi()
+        pg.wait_for_timeout(150)
+        shot(pg, "31-cucina-ricetta")
+        assert pg.evaluate("document.documentElement.scrollWidth") <= 390
+        # Toccata e lasciata com'è, una dose non cambia niente
+        pg.click("#foglio .ingrediente__dose >> nth=1")
+        pg.locator("#foglio .ingrediente__campo").press("Enter")
+        assert dosi() == ["1,2 kg", "840 ml", "4 ¾ cucchiaini", ""], dosi()
+        # Conto alla rovescia del passo con un tempo
+        tempo = pg.locator("#foglio .passo__tempo")
+        assert tempo.count() == 1 and tempo.inner_text().strip() == "35 min", tempo.inner_text()
+        tempo.click()
+        pg.wait_for_function("/^3[45]:\\d\\d$/.test(document.querySelector('#foglio .passo__tempo').textContent.trim())")
+        assert "on" in tempo.get_attribute("class")
+        tempo.click()
+        assert tempo.inner_text().strip() == "35 min" and "on" not in tempo.get_attribute("class")
+        # L'adattamento resta su questo telefono; «torna a 4» lo toglie
+        pg.click("#foglio button[aria-label='Indietro']")
+        riga.click()
+        pg.wait_for_selector("#foglio .ricetta__originali >> text=torna a 4")
+        assert dosi()[0] == "1,2 kg"
+        pg.click("#foglio .ricetta__originali")
+        assert dosi() == ["500 g", "350 ml", "2 cucchiaini", ""] and pg.inner_text("#foglio .ricetta__quante") == "4"
+        # Modifica: gli ingredienti uno per riga, i passi con i nomi tra graffe; gli id restano
+        conferma(pg)
+        pg.wait_for_selector("#foglio h2 >> text=Modifica ricetta")
+        assert campo_di("Ingredienti").input_value() == "500 g farina 0\n350 ml acqua\n2 cucchiaini sale\nolio", campo_di("Ingredienti").input_value()
+        assert campo_di("Preparazione").input_value() == "Impasto: mescola {farina 0} e {acqua}, poi {sale}.\nCuoci 35 minuti a 230 gradi.", campo_di("Preparazione").input_value()
+        campo_di("Porzioni").fill("2")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=Ricetta aggiornata")
+        dopo = pg.evaluate(f"window.__finto.coll('recipes').get('{pane['id']}')")
+        assert dopo["porzioni"] == 2 and [i["id"] for i in dopo["ingredienti"]] == [i["id"] for i in pane["ingredienti"]] and dopo["passi"] == pane["passi"], dopo
+        # Dalla chat di claude.ai (connettore): una ricetta è una proposta; confermata entra nella Cucina, della casa
+        pg.evaluate("""() => {
+          const F = window.__finto, hid = [...F.coll('households').keys()][0];
+          F.coll('proposals').set('ricetta1', { ownerUid: 'uid-test', householdId: hid, visibility: 'private', source: 'mcp', status: 'pending', sourceEntryId: null,
+            kind: 'recipe', summary: 'Ricetta: besciamella', createdAt: new Date(),
+            payload: { nome: 'Besciamella', descrizione: 'La base per le lasagne', porzioni: 4, visibilita: 'shared', note: '',
+              ingredienti: [{ nome: 'burro', quantita: 50, unita: 'g' }, { nome: 'farina 00', quantita: 50, unita: 'g' }, { nome: 'latte', quantita: 500, unita: 'ml' }, { nome: 'noce moscata', quantita: null, unita: '' }],
+              passi: [{ titolo: 'Roux', testo: 'Sciogli {burro} e unisci {farina 00}.', minuti: 2 }, { titolo: '', testo: 'Versa {latte} a filo e cuoci mescolando.', minuti: 10 }] } });
+          F.notify();
+        }""")
+        menu(pg, "Azioni da confermare")
+        proposta = pg.locator("#view .azione", has_text="Besciamella")
+        proposta.wait_for()
+        assert "Ricetta · dalla chat" in proposta.locator(".testo > small").text_content(), proposta.inner_text()
+        assert "4 porzioni · 4 ingredienti · 12 min" in proposta.inner_text(), proposta.inner_text()
+        proposta.locator("button.nota__apri").click()
+        pg.wait_for_selector("#view .sintesi-proposta >> text=1. Roux: Sciogli burro e unisci farina 00.")
+        pg.wait_for_timeout(150)
+        shot(pg, "31b-cucina-proposta")
+        proposta.locator("button[aria-label='Conferma']").click()
+        pg.wait_for_selector("#toast >> text=Ricetta aggiunta alla Cucina")
+        besc = pg.evaluate("[...window.__finto.coll('recipes').values()].find((r) => r.nome === 'Besciamella')")
+        assert besc and besc["visibility"] == "shared" and besc["fonte"] == "chat" and [p["secondi"] for p in besc["passi"]] == [120, 600], besc
+        menu(pg, "Cucina")
+        pg.wait_for_function("document.querySelectorAll('#view .riga').length === 2")
+        assert pg.locator("#view .vuoto").count() == 0
+        pg.locator("#view .riga", has_text="Besciamella").click()
+        pg.wait_for_selector("#foglio .passo__titolo >> text=Roux")
+        assert pg.locator("#foglio .passo__testo").first.inner_text() == "Sciogli 50 g di burro e unisci 50 g di farina 00."
+        pg.click("#foglio button[aria-label='Una porzione in meno']")
+        assert pg.locator("#foglio .passo__testo").nth(1).inner_text() == "Versa 375 ml di latte a filo e cuoci mescolando."
+        pg.wait_for_timeout(150)
+        shot(pg, "31c-cucina-besciamella")
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_timeout(200)
+        shot(pg, "31d-cucina")
+        pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
+        pg.wait_for_selector("#page-title >> text=Diario")
+
         # ── Versione nuova mentre l'app è aperta (14/11): tornando nell'app, con un foglio aperto la chiede; senza, si
         #    ricarica da sola (e una volta ricaricata non ricomincia) ──
         step[0] = "versione nuova"
