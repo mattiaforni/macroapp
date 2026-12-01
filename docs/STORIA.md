@@ -697,3 +697,10 @@ fila su sua richiesta, un passo per commit.
   persona, spunta nel documento, percentuali con l'integrazione, stima dal reddito, data corretta senza perdere le
   spunte, fonti), prova-regole.mjs (un caso). Le regole sull'emulatore non si sono potute provare in sessione (download
   dell'emulatore bloccato): girano nel flusso delle prove.
+- **Congedi a chi guarda** (stesso giorno, richiesta di Mattia: «il modulo deve essere impersonale», con il «tu» a chi lo
+  visualizza, chiunque dei due sia): i testi dei fogli non dicono più padre e madre, ma parlano in seconda persona a chi
+  legge e chiamano l'altra persona col nome della casa (`persona` in core/congedo.js; nessun nome nel codice). Pillole
+  nell'ordine Insieme · Tu · l'altra per chiunque guardi; nel foglio dei dati le etichette di integrazione e reddito
+  dicono di chi sono. Prove: prova.py controlla i testi dai due punti di vista (seconda e terza persona, niente «padre» né
+  «madre» rimasti); la vista dell'altra persona sulla pagina vera si verifica dal telefono (la casa delle prove ha un
+  membro solo).

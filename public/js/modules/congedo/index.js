@@ -6,7 +6,9 @@
 //               integrazione (punti % che l'azienda aggiunge all'indennità INPS), reddito (annuo dell'autonoma, o null),
 //               fatte [id delle scadenze spuntate] }
 //
-// In alto tre pillole, come nella pagina Progetto: Insieme e le due persone (chi guarda si chiama «Tu»). Ogni vista ha
+// Il modulo è di tutti e due: chi guarda è «Tu», l'altra persona ha il suo nome (dalla casa), e i testi dei fogli le parlano
+// in seconda persona (core/congedo.js, `persona`). In alto tre pillole, come nella pagina Progetto: Insieme, Tu e l'altra
+// persona, in quest'ordine per chiunque guardi (la vista ricordata è il ruolo, `dip` o `aut`). Ogni vista ha
 // le sue scadenze, con il giorno a sinistra e la spunta a destra come i task (le spunte sono della casa: le vedete in
 // due), e sotto «Cosa spetta»: righe che aprono un foglio di sola lettura. In Insieme ci sono le scadenze di tutti,
 // con il nome di chi tocca, i sostegni, le cose da verificare, le fonti e i dati del piano.
@@ -16,8 +18,8 @@ import { el, icon, toast, fascia, vuoto, fab, attesa, colonnaGiorno, testoRicco,
 import { create, update, remove, watchVisible, VIS } from "../../core/db.js";
 import { session } from "../../core/auth.js";
 import { getHousehold } from "../../core/household.js";
-import { openSheet, campo } from "../../components/sheet.js";
-import { giorno, dataLunga, scadenze, strumenti, integrazione, FONTI } from "../../core/congedo.js";
+import { openSheet } from "../../components/sheet.js";
+import { giorno, dataLunga, scadenze, strumenti, integrazione, FONTI, persona } from "../../core/congedo.js";
 
 export const id = "congedo";
 export const title = "Congedi";
@@ -37,14 +39,21 @@ function numero(s) {
   return t && Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** Chi sono le due persone del piano: uid del dipendente e dell'altra, con i nomi per le pillole. */
-function persone(piano, casa) {
+/**
+ * Le due persone del piano viste da chi guarda: uid del dipendente (`dip`) e dell'altra (`aut`), `chi` per i testi
+ * (core/congedo.js), i nomi delle pillole e il loro ordine (prima chi guarda).
+ */
+function persone(piano, casa, dipendente = piano?.dipendente) {
   const io = session.user.uid;
   const membri = casa?.members?.length ? casa.members : [io];
-  const dip = membri.includes(piano?.dipendente) ? piano.dipendente : io;
+  const dip = membri.includes(dipendente) ? dipendente : io;
   const aut = membri.find((m) => m !== dip) || null;
-  const nome = (uid) => (uid === io ? "Tu" : nomeProprio(casa?.memberNames?.[uid]) || "L'altra persona");
-  return { dip, aut, membri, nome, nomi: { insieme: "Insieme", dip: nome(dip), aut: aut ? nome(aut) : "L'altra persona" } };
+  const nomeDi = (uid) => (uid && nomeProprio(casa?.memberNames?.[uid])) || "l'altra persona";
+  const chi = { dip: { tu: dip === io, nome: nomeDi(dip) }, aut: { tu: aut === io, nome: nomeDi(aut) } };
+  const pillola = (ruolo) => (chi[ruolo].tu ? "Tu" : persona(chi[ruolo]).Sogg);
+  return { dip, aut, io, membri, chi, nomeDi,
+    nomi: { insieme: "Insieme", dip: pillola("dip"), aut: pillola("aut") },
+    ordine: aut === io ? ["insieme", "aut", "dip"] : ["insieme", "dip", "aut"] };
 }
 
 /** Foglio di sola lettura di una riga di «Cosa spetta». */
@@ -65,15 +74,23 @@ function apriFonti() {
 
 /** Foglio dei dati del piano: nuovo (dal +) o da correggere. Invio sulla data salva: è l'unico campo obbligatorio. */
 export function apriDati(piano, casa) {
-  const p = persone(piano, casa);
+  let p = persone(piano, casa);
   let dipendente = p.dip;
   const nascita = el("input", { type: "date", value: piano?.nascita || "", autofocus: true, enterkeyhint: "done" });
   const quota = el("input", { value: piano ? String(integrazione(piano)).replace(".", ",") : "", inputmode: "decimal", autocomplete: "off", placeholder: "0" });
   const reddito = el("input", { value: piano?.reddito ? String(piano.reddito) : "", inputmode: "numeric", autocomplete: "off", placeholder: "Facoltativo: serve per le stime" });
   const chi = el("div.segmenti", { style: "padding-top:0" });
-  const disegnaChi = () => chi.replaceChildren(...p.membri.map((uid) => el("button.pillola", {
-    type: "button", class: uid === dipendente ? "on" : "", onclick: () => { dipendente = uid; disegnaChi(); },
-  }, uid === session.user.uid ? "Io" : p.nome(uid))));
+  // Le etichette dicono di chi è l'azienda e di chi il reddito, e cambiano scegliendo chi è dipendente.
+  const etichettaQuota = el("label");
+  const etichettaReddito = el("label");
+  const disegnaChi = () => {
+    p = persone(piano, casa, dipendente);
+    chi.replaceChildren(...p.membri.map((uid) => el("button.pillola", {
+      type: "button", class: uid === dipendente ? "on" : "", onclick: () => { dipendente = uid; disegnaChi(); },
+    }, uid === p.io ? "Io" : persona({ nome: p.nomeDi(uid) }).Sogg)));
+    etichettaQuota.textContent = `Integrazione ${p.chi.dip.tu ? "della tua azienda" : `dell'azienda di ${p.chi.dip.nome}`}, %`;
+    etichettaReddito.textContent = p.chi.aut.tu ? "Il tuo reddito annuo, €" : p.aut ? `Reddito annuo di ${p.chi.aut.nome}, €` : "Reddito annuo di chi è autonoma, €";
+  };
   disegnaChi();
 
   const sheet = openSheet({
@@ -81,9 +98,9 @@ export function apriDati(piano, casa) {
     body: [
       el("div.campo", { style: "margin-top:14px" }, el("label", {}, "Nascita, prevista o avvenuta"), nascita),
       p.membri.length > 1 ? el("div.campo", {}, el("label", {}, "Chi è dipendente"), chi) : null,
-      campo("Integrazione dell'azienda, %", quota),
-      campo("Reddito annuo di chi è autonoma, €", reddito),
-      el("p.meta", {}, "Il piano vale per un genitore dipendente del settore privato e l'altra autonoma in Gestione separata INPS. Questi dati restano nella casa, non nel codice."),
+      el("div.campo", {}, etichettaQuota, quota),
+      el("div.campo", {}, etichettaReddito, reddito),
+      el("p.meta", {}, "Il piano vale per un genitore dipendente del settore privato e l'altra autonoma in Gestione separata INPS. Questi dati li vedete solo voi due."),
       piano ? el("div.foglio__piede", {},
         el("button.btn.btn--pericolo", { type: "button", onclick: () => { sheet.close(); remove(COLL, piano.id); toast("Piano eliminato"); } }, icon("cestino"), "Elimina"),
       ) : null,
@@ -147,7 +164,7 @@ export function mount(container) {
     }
     const p = persone(piano, casa);
     if (!["insieme", "dip", "aut"].includes(vista)) vista = "insieme";
-    pillole.replaceChildren(...["insieme", "dip", "aut"].map((v) => el("button.pillola", {
+    pillole.replaceChildren(...p.ordine.map((v) => el("button.pillola", {
       type: "button", class: vista === v ? "on" : "", "data-vista": v, onclick: () => scegli(v),
     }, p.nomi[v])));
 
@@ -155,7 +172,7 @@ export function mount(container) {
     const mie = scadenze(piano).filter((s) => vista === "insieme" || s.chi === vista);
     const aperte = mie.filter((s) => !fatte.has(s.id));
     const chiuse = mie.filter((s) => fatte.has(s.id));
-    const cose = strumenti(piano).filter((s) => s.chi === vista);
+    const cose = strumenti(piano, p.chi).filter((s) => s.chi === vista);
     const n = giorno(piano.nascita);
     const quota = integrazione(piano);
 

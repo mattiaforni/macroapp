@@ -1,3 +1,4 @@
+import re
 import http.server, threading, functools, os, sys, json, base64
 from playwright.sync_api import sync_playwright
 
@@ -2648,6 +2649,29 @@ with sync_playwright() as p:
         pg.wait_for_timeout(150)
         shot(pg, "32b-congedi-parentale")
         pg.click("#foglio button[aria-label='Indietro']")
+        pg.click("#view .riga:not(.riga--task)[data-id='riposi']")  # la riga di «Cosa spetta», non la scadenza
+        pg.wait_for_selector("#foglio h2 >> text=Riposi giornalieri")
+        testo = pg.locator("#foglio .sintesi-testo").inner_text()
+        assert "Spettano a te perché l'altra persona è autonoma." in testo, testo
+        pg.click("#foglio button[aria-label='Indietro']")
+        # I testi parlano a chi guarda, chiunque sia (1/12): in seconda persona a chi legge, col nome all'altra.
+        testi = pg.evaluate("""async () => {
+          const c = await import('/js/core/congedo.js');
+          const piano = { nascita: '2027-03-10', integrazione: 20, reddito: 24000 };
+          const io = Object.fromEntries(c.strumenti(piano, { dip: { tu: true, nome: 'Marco' }, aut: { tu: false, nome: 'Giulia' } }).map((s) => [s.id, s.testo]));
+          const lei = Object.fromEntries(c.strumenti(piano, { dip: { tu: false, nome: 'Marco' }, aut: { tu: true, nome: 'Giulia' } }).map((s) => [s.id, s.testo]));
+          return { io, lei };
+        }""")
+        io, lei = testi["io"], testi["lei"]
+        assert io["parentale"].startswith("Hai fino a 6 mesi, 7 se ne prendi almeno 3.") and "Se Giulia usa solo i suoi 3, arrivi a 6." in io["parentale"], io["parentale"]
+        assert lei["parentale"].startswith("Marco ha fino a 6 mesi, 7 se ne prende almeno 3.") and "Se usi solo i tuoi 3, Marco arriva a 6." in lei["parentale"], lei["parentale"]
+        assert "Spettano a Marco perché sei autonoma." in lei["riposi"] and "Spettano a te perché Giulia è autonoma." in io["riposi"]
+        assert "Puoi continuare a lavorare" in lei["maternita"] and "Giulia può continuare a lavorare" in io["maternita"]
+        assert "Quando sei in congedo parentale, Marco perde i riposi giornalieri: conviene prenderlo quando Marco è già in congedo." in lei["dopo"], lei["dopo"]
+        assert "**Nascita**: Marco prende i 10 giorni di paternità; ricevi l'indennità di maternità e riduci il lavoro" in lei["incastro"], lei["incastro"]
+        for vista in (io, lei):
+            for k, t in vista.items():
+                assert not re.search(r"\b(padre|madre|undefined|null)\b", t), (k, t)
         pg.click("#view .segmenti .pillola[data-vista='aut']")
         cosa = pg.locator("#view .riga:not(.riga--task)[data-id='maternita']")
         cosa.wait_for()

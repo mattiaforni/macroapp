@@ -6,6 +6,8 @@
 //
 // Chi: «dip» il genitore dipendente, «aut» l'autonoma, «insieme» tutti e due.
 // I testi dei fogli sono nel formato di testoRicco (ui.js): «## » titoli, «- » elenchi, **grassetto**.
+// I testi parlano a chi guarda (1/12, richiesta di Mattia: il modulo è di tutti e due): in seconda persona a chi legge,
+// col nome all'altra persona. `chi` = { dip: { tu, nome }, aut: { tu, nome } }: i nomi vengono dalla casa, non dal codice.
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 
@@ -72,10 +74,26 @@ export function scadenze(piano) {
 }
 
 /**
+ * Una persona del piano vista da chi legge: `tu` (è chi guarda) e il nome proprio. Dà le parole per scriverne:
+ * `sogg` soggetto a metà frase («tu» | «Giulia»), `Sogg` a inizio frase, `a` («a te» | «a Giulia»),
+ * `v(seconda, terza)` sceglie la forma («prendi» | «prende»), `fa(seconda, terza)` mette anche il soggetto
+ * («prendi» | «Giulia prende»: in seconda persona il soggetto non si scrive).
+ */
+export function persona({ tu = false, nome = "" } = {}) {
+  const n = String(nome || "").trim() || "l'altra persona";
+  const sogg = tu ? "tu" : n;
+  const v = (seconda, terza) => (tu ? seconda : terza);
+  return { tu, nome: n, sogg, Sogg: sogg.charAt(0).toUpperCase() + sogg.slice(1), a: tu ? "a te" : `a ${n}`, v,
+    fa: (seconda, terza) => (tu ? seconda : `${n} ${terza}`),
+    Fa: (seconda, terza) => { const t = tu ? seconda : `${n} ${terza}`; return t.charAt(0).toUpperCase() + t.slice(1); } };
+}
+
+/**
  * Cosa spetta, come righe che si aprono: [{ id, chi, icona, titolo, sotto, testo }]. `sotto` è la riga breve sotto il
  * titolo, `testo` il foglio di lettura. Senza una data di nascita valida i periodi restano senza date.
  */
-export function strumenti(piano) {
+export function strumenti(piano, chi = { dip: { tu: true }, aut: { tu: false } }) {
+  const D = persona(chi?.dip), A = persona(chi?.aut);
   const n = giorno(piano?.nascita);
   const p = percentuali(piano);
   const i = integrazione(piano);
@@ -90,15 +108,15 @@ export function strumenti(piano) {
 
 - A giorni, anche separati. Non a ore.
 - Contano solo i giorni lavorativi: due settimane di calendario.
-- Si può usare già prima del parto, per esempio per visite ed esami.
+- ${D.Fa("Puoi usarli", "può usarli")} già prima del parto, per esempio per visite ed esami.
 - Chi lo usa non può essere licenziato fino al primo compleanno del figlio.
 
 ## Come si chiede
-Comunicazione scritta all'azienda con le date, almeno 5 giorni prima. Nessuna domanda all'INPS: l'indennità arriva in busta paga.`,
+${D.Fa("Comunichi", "comunica")} all'azienda le date per iscritto, almeno 5 giorni prima. Nessuna domanda all'INPS: l'indennità arriva in busta paga.`,
     },
     {
       id: "parentale", chi: "dip", icona: "persone", titolo: "Congedo parentale", sotto: `3 mesi al ${p.alta}% · poi ${p.bassa}% fino al sesto`,
-      testo: `Fino a 6 mesi, 7 se ne prendi almeno 3. Dal giorno dopo la nascita fino ai 14 anni.
+      testo: `${D.Fa("Hai", "ha")} fino a 6 mesi, 7 se ne ${D.v("prendi", "prende")} almeno 3. Dal giorno dopo la nascita fino ai 14 anni.
 
 ## Quanto
 - **Mesi 1-3**: ${conAzienda(80, p.alta)}. Da usare entro il ${il(n && piuMesi(n, 72))}.
@@ -107,9 +125,9 @@ Comunicazione scritta all'azienda con le date, almeno 5 giorni prima. Nessuna do
 - **Settimo mese**: non pagato, salvo reddito sotto 19.885 euro (soglia 2026).
 
 ## Regole
-- L'80% spetta solo al genitore dipendente: i mesi maggiorati sono tutti suoi.
+- L'80% spetta solo al genitore dipendente: i mesi maggiorati sono tutti ${D.v("tuoi", `di ${D.nome}`)}.
 - Prima del parentale va preso almeno un giorno di paternità: l'80% è legato alla fine di quel congedo.
-- La coppia ha 9 mesi pagati: 3 di ciascuno e 3 a scelta. Se l'autonoma usa solo i suoi 3, il dipendente arriva a 6.
+- La coppia ha 9 mesi pagati: 3 di ciascuno e 3 a scelta. Se ${A.fa("usi solo i tuoi 3", "usa solo i suoi 3")}, ${D.fa("arrivi a 6", "arriva a 6")}.
 - A mesi, a giorni o a ore. Ogni blocco va chiuso con un rientro effettivo, altrimenti sabati e domeniche in mezzo contano come congedo.
 - Ferie, tredicesima e quattordicesima non si riducono (CCNL Terziario, art. 198).
 
@@ -120,11 +138,11 @@ Comunicazione scritta all'azienda con le date, almeno 5 giorni prima. Nessuna do
     },
     {
       id: "riposi", chi: "dip", icona: "orologio", titolo: "Riposi giornalieri", sotto: `2 ore al giorno · 100%${n ? ` · fino al ${dataBreve(piuMesi(n, 12))}` : ""}`,
-      testo: `2 ore al giorno pagate al 100% fino al ${il(n && piuMesi(n, 12))}. Spettano al padre dipendente perché la madre è autonoma.
+      testo: `2 ore al giorno pagate al 100% fino al ${il(n && piuMesi(n, 12))}. Spettano ${D.a} perché ${A.fa("sei autonoma", "è autonoma")}.
 
 - 2 ore con un orario giornaliero di almeno 6 ore, 1 ora sotto.
-- Dalla nascita, anche mentre la madre riceve l'indennità di maternità.
-- Non spettano nei periodi in cui la madre è in congedo parentale.
+- Dalla nascita, anche mentre ${A.fa("ricevi", "riceve")} l'indennità di maternità.
+- Non spettano nei periodi in cui ${A.fa("sei", "è")} in congedo parentale.
 - Valgono nei giorni lavorati. Il cumulo nello stesso giorno con il parentale a ore va verificato.
 
 ## Come si chiede
@@ -137,7 +155,7 @@ Domanda online all'INPS e all'azienda, prima del primo giorno. Si usano subito, 
     {
       id: "maternita", chi: "aut", icona: "calendario", titolo: "Indennità di maternità",
       sotto: r ? `5 mesi · 80% del reddito · circa ${euro(stimaMaternita(r))}` : "5 mesi · 80% del reddito",
-      testo: `5 mesi più il giorno del parto, all'80% del reddito, pagati dall'INPS con bonifico. Si può continuare a lavorare e fatturare.
+      testo: `5 mesi più il giorno del parto, all'80% del reddito, pagati dall'INPS con bonifico. ${A.Fa("Puoi", "può")} continuare a lavorare e fatturare.
 
 ## Periodo
 - **Standard**, 2 mesi prima e 3 dopo: dal ${il(n && piuMesi(n, -2))} al ${il(n && piuMesi(n, 3))}.
@@ -149,7 +167,7 @@ Domanda online all'INPS e all'azienda, prima del primo giorno. Si usano subito, 
 - 3 mesi in più solo con il reddito dell'anno prima sotto 9.532 euro (soglia 2026).
 
 ## Requisiti
-- Iscrizione alla Gestione separata: si controlla nel cassetto previdenziale INPS. Con una cassa professionale le regole sono quelle della cassa.
+- ${A.v("La tua iscrizione", `L'iscrizione di ${A.nome}`)} alla Gestione separata: si controlla nel cassetto previdenziale INPS. Con una cassa professionale le regole sono quelle della cassa.
 - Almeno un mese di contributi nei 12 mesi prima dell'inizio, in regola.
 
 ## Come si chiede
@@ -164,13 +182,13 @@ Domanda online all'INPS e all'azienda, prima del primo giorno. Si usano subito, 
       testo: `Tre strade, anche combinate.
 
 ## Riprendere a lavorare
-Mentre il padre usa i suoi mesi di parentale pagati al ${p.alta}%. È la combinazione che perde meno.
+Mentre ${D.fa("usi i tuoi", "usa i suoi")} mesi di parentale pagati al ${p.alta}%. È la combinazione che perde meno.
 
 ## Congedo parentale
-- 3 mesi suoi, non trasferibili, al 30% di 1/365 del reddito al giorno.${r ? ` Circa ${euro(stimaParentale(r))} lordi al mese.` : ""}
+- 3 mesi ${A.v("tuoi", `di ${A.nome}`)}, non trasferibili, al 30% di 1/365 del reddito al giorno.${r ? ` Circa ${euro(stimaParentale(r))} lordi al mese.` : ""}
 - Entro il ${il(n && piuMesi(n, 144))} (12 anni), a giorni e non a ore.
 - Bisogna sospendere davvero l'attività. Domanda all'INPS prima dell'inizio.
-- Nei giorni del suo parentale il padre perde i riposi giornalieri: conviene metterli dove lui è già in congedo.
+- Quando ${A.fa("sei", "è")} in congedo parentale, ${D.fa("perdi", "perde")} i riposi giornalieri: conviene ${A.v("prenderlo", "che lo prenda")} quando ${D.fa("sei", "è")} già in congedo.
 
 ## Contributo per baby-sitter o nido
 - Fino a 500 euro al mese per 3 mesi, negli 11 mesi dopo la maternità, al posto del parentale e senza smettere di lavorare.
@@ -181,13 +199,13 @@ Mentre il padre usa i suoi mesi di parentale pagati al ${p.alta}%. È la combina
       id: "incastro", chi: "insieme", icona: "ripeti", titolo: "Come incastrare i mesi", sotto: "un'ipotesi per il primo anno",
       testo: `Un'ipotesi, da adattare.
 
-- **Nascita**: i 10 giorni di paternità. L'indennità di maternità è in corso, col lavoro ridotto quanto serve.
-- **Dal rientro del padre**: riposi giornalieri, giornata più corta di 2 ore a stipendio pieno.
-- **Dal ${il(n && piuMesi(n, 3))}**, fine dell'indennità di maternità: i mesi di parentale al ${p.alta}%, mentre la madre riprende i clienti.
+- **Nascita**: ${D.Fa("prendi", "prende")} i 10 giorni di paternità; ${A.fa("ricevi", "riceve")} l'indennità di maternità e ${A.v("riduci", "riduce")} il lavoro quanto serve.
+- **${D.v("Dal tuo rientro", `Dal rientro di ${D.nome}`)}**: riposi giornalieri, giornata più corta di 2 ore a stipendio pieno.
+- **Dal ${il(n && piuMesi(n, 3))}**, fine dell'indennità di maternità: ${D.fa("usi", "usa")} i mesi di parentale al ${p.alta}%, mentre ${A.fa("riprendi", "riprende")} i clienti.
 - **Settembre**: nido con Nidi gratis, se l'ISEE lo consente, oppure i mesi al ${p.bassa}%.
-- **Riserva**: il parentale della madre e i mesi al ${p.bassa}% per estati e imprevisti.
+- **Riserva**: ${A.v("il tuo parentale", `il parentale di ${A.nome}`)} e ${D.v(`i tuoi mesi al ${p.bassa}%`, `i mesi al ${p.bassa}% di ${D.nome}`)}, per estati e imprevisti.
 
-Regola d'incastro: quando la madre è in congedo parentale il padre perde i riposi giornalieri.`,
+Regola d'incastro: quando ${A.fa("sei", "è")} in congedo parentale, ${D.fa("perdi", "perde")} i riposi giornalieri.`,
     },
     {
       id: "sostegni", chi: "insieme", icona: "regalo", titolo: "Sostegni da chiedere", sotto: "assegno unico, bonus nuovi nati, nido",
@@ -198,7 +216,7 @@ Mensile, in base all'ISEE; spetta anche senza ISEE, all'importo minimo. Fa doman
 1.000 euro una volta sola, con ISEE fino a 40.000 euro. Entro 120 giorni dalla nascita (${il(n && piuGiorni(n, 120))}), pena la decadenza. Nel 2026 l'INPS ha aperto il servizio ad aprile: controllare la scheda dopo la nascita.
 
 ## Regione Toscana
-«Si nasce in Toscana»: 500 euro alla madre. **Annunciato**, requisiti e data di avvio non pubblicati.
+«Si nasce in Toscana»: 500 euro alle neomamme, quindi ${A.a}. **Annunciato**, requisiti e data di avvio non pubblicati.
 
 ## Nido
 Nidi gratis della Regione più bonus nido INPS: fino a 800 euro al mese, con ISEE fino a 40.000 euro e bambini da 3 a 36 mesi. Bando 2027/28 atteso in primavera; il nido deve aderire.
@@ -210,9 +228,9 @@ Nidi gratis della Regione più bonus nido INPS: fino a 800 euro al mese, con ISE
       id: "verifiche", chi: "insieme", icona: "avviso", titolo: "Da verificare", sotto: "manovra 2027, cassa, ISEE",
       testo: `Al 1° dicembre 2026 la manovra 2027 è in Commissione Bilancio alla Camera e va approvata entro il 31 dicembre. Fino ad allora il piano si regge sui 3 mesi all'80%.
 
-- Gestione separata: conferma dal cassetto previdenziale.
-- Il quarto mese all'80% spetta al padre quando la madre non è dipendente? Nel testo approvato e nella circolare INPS.
-- Orario giornaliero del contratto: almeno 6 ore, per avere 2 ore di riposi.
+- ${A.v("La tua iscrizione", `L'iscrizione di ${A.nome}`)} alla Gestione separata: conferma dal cassetto previdenziale.
+- Il quarto mese all'80% spetta ${D.a} se ${A.fa("non sei dipendente", "non è dipendente")}? Nel testo approvato e nella circolare INPS.
+- Orario giornaliero ${D.v("del tuo contratto", `del contratto di ${D.nome}`)}: almeno 6 ore, per avere 2 ore di riposi.
 - Riposi giornalieri e parentale a ore nello stesso giorno: chiedere a INPS o patronato.
 - I 3 mesi «a scelta» tra un dipendente e un'iscritta alla Gestione separata: chiedere al patronato.
 - ISEE sopra o sotto 40.000 euro: decide bonus nuovi nati e Nidi gratis.
