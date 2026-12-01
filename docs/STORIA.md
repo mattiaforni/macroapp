@@ -745,3 +745,14 @@ fila su sua richiesta, un passo per commit.
   diventa una proposta `leave_plan`; confermata crea il piano della casa o, se c'è già, ne corregge i dati lasciando le
   spunte (`APPLICA.leave_plan` in components/proposals.js). Prove: prova-mcp.mjs (schema, errori, payload, niente scritto
   senza conferma), prova.py (proposta che corregge il piano, spunte rimaste, un piano solo).
+- **Congedi come la pagina della chat** (sera, Mattia: «l'artifact è molto più figo, e ci volevo i link alle pagine dei
+  servizi»): la sezione prende dalla pagina fatta in chat le parti che servivano, nella veste «Quaderno» (niente tondi,
+  scelte a parole, serif per i numeri). In cima «Adesso» (scadenze in ritardo o entro 45 giorni), poi «Il primo anno»
+  su una linea (maternità, finestra della paternità, riposi, parentale e nido come ipotesi a tratti; nascita e oggi; le
+  barre di chi guarda d'accento), «Quanto entra» con la percentuale pagata a destra (in Insieme per tutti e due, sotto il
+  nome), «Più avanti» e «Fatte». Le pagine dei servizi stanno in `PAGINE` (core/congedo.js): sotto ogni scadenza aperta
+  «Apri la scheda INPS» o «Apri la pagina», in fondo a ogni foglio «Dove si chiede». Link controllati il 1/12 sulle
+  pagine INPS; quello del bonus nido è la notizia INPS dell'apertura 2026 (la scheda non si è potuta aprire). Scelte senza
+  chiedere: niente calcolatore del reddito nella pagina (la stima viene dal reddito nei dati del piano); nessuna riga di
+  contesto sotto il titolo (decisione in vigore). Prove: prova.py (periodi della linea per vista, valori a destra, link
+  della scadenza e del foglio, 15 fonti) e due schermate in scuro (`32c`, `32d`).

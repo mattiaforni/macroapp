@@ -2638,6 +2638,24 @@ with sync_playwright() as p:
         mat = pg.locator("#view .riga--task[data-id='maternita']")
         assert mat.locator(".riga__giorno b").inner_text() == "10" and pillole[2] in mat.locator(".testo span").inner_text(), mat.inner_text()
         assert pg.locator("#view .riga--task[data-id='assegno'] .riga__giorno b").inner_text() == "8", "120 giorni dal 10 marzo: 8 luglio"
+        # Il link alla pagina del servizio sotto la scadenza (scheda INPS della maternità della Gestione separata)
+        assert "gestione-separata" in mat.locator("a.riga__link").get_attribute("href") and mat.locator("a.riga__link").get_attribute("target") == "_blank"
+        # Il primo anno: cinque periodi, la nascita; Quanto entra con le due persone e le percentuali a destra
+        assert pg.evaluate("[...document.querySelectorAll('#view .anno__riga')].map((r) => r.dataset.id)") == ["maternita", "paternita", "riposi", "parentale", "nido"]
+        assert pg.locator("#view .anno__riga--tu").count() == 3 and pg.locator("#view .anno__riga--altra").count() == 1
+        assert pg.locator("#view .anno__segno--nascita").count() == 1
+        assert pg.locator("#view .quanto__chi").all_inner_texts()[0].lower() == "tu", pg.locator("#view .quanto__chi").all_inner_texts()
+        assert pg.locator("#view .riga[data-id='parentale'] .riga__valore").inner_text() == "100%"
+        assert pg.locator("#view .riga[data-id='maternita'] .riga__valore").inner_text() == "80%"
+        # In scuro, come lo usa Mattia: la linea del primo anno e Quanto entra (schermate da guardare, non controlli)
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'notte')")
+        pg.locator("#view .anno").scroll_into_view_if_needed()
+        pg.wait_for_timeout(150)
+        shot(pg, "32c-congedi-anno-scuro")
+        pg.locator("#view .riga[data-id='dopo']").scroll_into_view_if_needed()
+        pg.wait_for_timeout(150)
+        shot(pg, "32d-congedi-quanto-scuro")
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'giorno'); window.scrollTo(0, 0)")
         mat.locator("button.spunta").click()
         pg.wait_for_selector("#view .riga--task.fatta[data-id='maternita']")
         assert piano_db()["fatte"] == ["maternita"] and ids()[-1] == "maternita", (piano_db(), ids())
@@ -2646,7 +2664,9 @@ with sync_playwright() as p:
         pg.click("#view .segmenti .pillola[data-vista='dip']")
         pg.wait_for_selector("#view .riga[data-id='parentale']")
         assert set(ids()) == {"paternita-inizio", "paternita-avviso", "riposi", "paternita-fine", "riposi-fine"}, ids()
-        assert "3 mesi al 100% · poi 50% fino al sesto" in pg.locator("#view .riga[data-id='parentale']").inner_text()
+        assert "3 mesi, poi 50% fino al sesto" in pg.locator("#view .riga[data-id='parentale']").inner_text()
+        assert pg.evaluate("[...document.querySelectorAll('#view .anno__riga')].map((r) => r.dataset.id)") == ["paternita", "riposi", "parentale"], "solo i periodi di chi guardi"
+        assert pg.locator("#view .quanto__chi").count() == 0
         pg.click("#view .riga[data-id='parentale']")
         pg.wait_for_selector("#foglio h2 >> text=Congedo parentale")
         testo = pg.locator("#foglio .sintesi-testo").inner_text()
@@ -2659,6 +2679,8 @@ with sync_playwright() as p:
         pg.wait_for_selector("#foglio h2 >> text=Riposi giornalieri")
         testo = pg.locator("#foglio .sintesi-testo").inner_text()
         assert "Spettano a te perché l'altra persona è autonoma." in testo, testo
+        assert pg.locator("#foglio .fascia").inner_text() == "Dove si chiede" and pg.locator("#foglio a.riga").count() == 2
+        assert "riposi-giornalieri" in pg.locator("#foglio a.riga").first.get_attribute("href")
         pg.click("#foglio button[aria-label='Indietro']")
         # I testi parlano a chi guarda, chiunque sia (1/12): in seconda persona a chi legge, col nome all'altra.
         testi = pg.evaluate("""async () => {
@@ -2694,7 +2716,7 @@ with sync_playwright() as p:
         assert piano_db()["fatte"] == ["maternita"], "correggere la data non tocca le spunte"
         pg.click("#view .riga[data-id='fonti']")
         pg.wait_for_selector("#foglio h2 >> text=Fonti")
-        assert pg.locator("#foglio a.riga").count() == 12
+        assert pg.locator("#foglio a.riga").count() == 15
         pg.click("#foglio button[aria-label='Indietro']")
         nulli = pg.evaluate("""() => { const g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const out = [];
           for (let t = g.nextNode(); t; t = g.nextNode()) if (t.textContent.trim() === 'null') out.push(t.parentElement.className); return out; }""")
