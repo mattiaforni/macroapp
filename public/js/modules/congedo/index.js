@@ -121,7 +121,7 @@ export function mount(container) {
   let casa = null;
   let vista = leggi(CHIAVE_VISTA, "insieme");
   const dati = attesa(["piano", "casa"], () => render());
-  const pillole = el("div.segmenti");
+  const pillole = el("div.segmenti.segmenti--schede");
   const corpo = el("div");
   const piu = fab("Nuovo piano", () => apriDati(null, casa));
   piu.hidden = true;

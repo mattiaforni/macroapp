@@ -488,8 +488,8 @@ with sync_playwright() as p:
         step[0] = "spese"
         pg.click(".schede a[href='#/spese']")
         pg.click("button.fab")
-        pg.wait_for_selector("#foglio input[placeholder='Descrizione']")
-        pg.fill("#foglio input[placeholder='Descrizione']", "Gpl")
+        pg.wait_for_selector("#foglio #spesa-descrizione")
+        pg.fill("#foglio #spesa-descrizione", "Gpl")
         pg.keyboard.press("Enter")
         pg.keyboard.type("25")
         pg.wait_for_timeout(150)
@@ -498,15 +498,20 @@ with sync_playwright() as p:
         pg.wait_for_selector(".riga >> text=Gpl")
         # Multa pagata dall'altra persona
         pg.click("button.fab")
-        pg.fill("#foglio input[placeholder='Descrizione']", "Multa")
+        pg.fill("#foglio #spesa-descrizione", "Multa")
         pg.fill("#foglio input[placeholder='0,00']", "15")
-        pg.click("#foglio button.pillola >> text=Pagato da te e diviso")
-        pg.click("#foglio button.pillola >> text=tutto a carico")
+        # Chi ha pagato e come si divide sono due parole della frase (1/12): toccando «te» paga l'altra persona
+        assert pg.inner_text("#foglio .frase").strip() == "Pagato da te, diviso in parti uguali.", pg.inner_text("#foglio .frase")
+        pg.click("#foglio .frase button[aria-label='Come si divide']")
+        assert "tutto a carico di" in pg.inner_text("#foglio .frase"), pg.inner_text("#foglio .frase")
+        pg.click("#foglio .frase button[aria-label='Come si divide']")
+        pg.click("#foglio .frase button[aria-label='Chi ha pagato']")
+        assert pg.inner_text("#foglio .frase").strip().endswith(", diviso in parti uguali.") and "Pagato da te" not in pg.inner_text("#foglio .frase"), pg.inner_text("#foglio .frase")
         conferma(pg)
         pg.wait_for_selector(".riga >> text=Multa")
         # Internet ricorrente
         pg.click("button.fab")
-        pg.fill("#foglio input[placeholder='Descrizione']", "Internet")
+        pg.fill("#foglio #spesa-descrizione", "Internet")
         pg.fill("#foglio input[placeholder='0,00']", "38")
         pg.select_option("#foglio select[aria-label='Ripeti']", "month")
         conferma(pg)
@@ -882,13 +887,13 @@ with sync_playwright() as p:
         assert pg.locator(".azione", has_text="Comprare lampadine").locator(".riga__giorno b").count() == 0, "senza giorno, l'icona del tipo"
         pg.wait_for_timeout(200)
         shot(pg, "8b-azioni")
-        assemblea.locator("button[aria-label='Conferma']").click()
+        assemblea.locator("button.sì").click()
         pg.wait_for_timeout(400)
-        pg.locator(".azione", has_text="Comprare lampadine").locator("button[aria-label='Conferma']").click()
+        pg.locator(".azione", has_text="Comprare lampadine").locator("button.sì").click()
         pg.wait_for_timeout(400)
         # L'evento proposto: senza il calendario della casa la conferma non passa e la proposta resta
         assert "tutto il giorno" not in pg.locator(".azione", has_text="Cena con i Rossi").inner_text()
-        pg.locator(".azione", has_text="Cena con i Rossi").locator("button[aria-label='Conferma']").click()
+        pg.locator(".azione", has_text="Cena con i Rossi").locator("button.sì").click()
         pg.wait_for_selector("text=Scegli prima il calendario della casa")
         pg.wait_for_timeout(400)
         assert pg.locator(".azione").count() == 2, "restano la bozza e l'evento"
@@ -1104,7 +1109,7 @@ with sync_playwright() as p:
         pg.click("#foglio button[aria-label='Indietro']")
         pg.wait_for_timeout(300)
         # Il task proposto finisce nel progetto Tennis
-        pg.locator(".azione", has_text="Comprare le corde nuove").locator("button[aria-label='Conferma']").click()
+        pg.locator(".azione", has_text="Comprare le corde nuove").locator("button.sì").click()
         pg.wait_for_timeout(300)
         # La sintesi del progetto è una proposta: si legge ripiegata, poi la spunta la mette nel progetto
         prop = pg.locator(".azione", has_text="Prima sintesi di Tennis")
@@ -1113,7 +1118,7 @@ with sync_playwright() as p:
         pg.wait_for_selector(".sintesi-proposta h4 >> text=Rovescio a due mani")
         pg.wait_for_timeout(150)
         shot(pg, "17b-tennis-sintesi-proposta")
-        prop.locator("button[aria-label='Conferma']").click()
+        prop.locator("button.sì").click()
         pg.wait_for_timeout(300)
         assert pg.locator(".azione", has_text="Prima sintesi di Tennis").count() == 0, "la proposta confermata sparisce"
         # ── Pagina del progetto: Sintesi per temi, Lezioni con titolo, Da fare ──
@@ -1327,12 +1332,12 @@ with sync_playwright() as p:
         pg.wait_for_selector("#view .sintesi-proposta >> text=Aggiunto il lavoro sul servizio")
         pg.wait_for_timeout(150)
         shot(pg, "17k-progetto-da-drive")
-        da_drive.locator("button[aria-label='Conferma']").click()
+        da_drive.locator("button.sì").click()
         pg.wait_for_selector("#toast >> text=Nota aggiunta a Tennis")
         nuova_nota = pg.evaluate("[...window.__finto.coll('journal_entries')].map(([id, n]) => ({ id, ...n })).find((n) => n.titolo === 'Programma aggiornato')")
         assert nuova_nota and nuova_nota["projectId"] == tennis_id and nuova_nota["analyzed"] and nuova_nota["titoloAMano"], nuova_nota
         assert nuova_nota["fonte"]["tipo"] == "drive" and str(nuova_nota["createdAt"]).startswith("2026-11-20"), nuova_nota
-        pg.locator("#view .azione", has_text="Provare il servizio").locator("button[aria-label='Scarta']").click()
+        pg.locator("#view .azione", has_text="Provare il servizio").locator("button.no").click()
         pg.wait_for_function("!document.querySelector('#view .fascia') || ![...document.querySelectorAll('#view .fascia')].some((f) => f.textContent.includes('Da confermare'))", timeout=4000)
         # La nota confermata non resta per il resto della prova (i conteggi delle note di Tennis)
         pg.evaluate(f"window.__finto.coll('journal_entries').delete('{nuova_nota['id']}'); window.__finto.notify()")
@@ -1504,7 +1509,7 @@ with sync_playwright() as p:
         # La proposta dell'agente ora passa: l'evento compare tra tre giorni
         step[0] = "prossimi giorni nel diario"
         pg.click(".schede a[href='#/diario']")
-        pg.locator(".azione", has_text="Cena con i Rossi").locator("button[aria-label='Conferma']").click()
+        pg.locator(".azione", has_text="Cena con i Rossi").locator("button.sì").click()
         pg.wait_for_selector("text=Evento nel calendario della casa")
         assert cal["eventi"][CAL_CASA]["ev2"]["summary"] == "Cena con i Rossi" and cal["eventi"][CAL_CASA]["ev2"]["location"] == "Da noi", cal["eventi"]
         # In cima al Diario: oggi e i due giorni dopo. Il torneo di oggi c'è, la cena tra tre giorni no.
@@ -1513,8 +1518,8 @@ with sync_playwright() as p:
         assert pg.locator(".prossimi .evento", has_text="Cena con i Rossi").count() == 0, "oltre i due giorni non compare"
         # Anche gli altri calendari (scelta di Mattia, 1/11), con il nome del calendario
         assert pg.locator(".prossimi .evento", has_text="Prove con la band").locator(".progetto").inner_text().lower() == "band"
-        # (sopra può stare solo «Note vocali da salvare», quando ce ne sono: qui è nascosta)
-        assert pg.evaluate("[...document.querySelectorAll('#view > *')].find((n) => !n.hidden).classList.contains('prossimi')"), "la striscia sta in cima"
+        # (sopra, dopo il titolo della pagina, può stare solo «Note vocali da salvare», quando ce ne sono: qui è nascosta)
+        assert pg.evaluate("[...document.querySelectorAll('#view > *')].find((n) => !n.hidden && !n.classList.contains('intestazione')).classList.contains('prossimi')"), "la striscia sta in cima"
         assert "null" not in pg.locator(".prossimi").inner_text(), pg.locator(".prossimi").inner_text()
         pg.evaluate("window.scrollTo(0, 0)")
         pg.wait_for_timeout(200)
@@ -1759,8 +1764,9 @@ with sync_playwright() as p:
         # Una riga toccata: il foglio della spesa già compilato; cambio la divisione e la aggiungo
         pg.locator("#foglio .banca-voce", has_text="Enel Energia").locator(".riga").click()
         pg.wait_for_selector("#foglio h2 >> text=Aggiungi spesa")
-        assert pg.input_value("#foglio input[placeholder='Descrizione']") == "Enel Energia" and pg.input_value("#foglio input[placeholder='0,00']") == "61,3"
-        pg.click("#foglio button.pillola >> text=Pagato da te e diviso")
+        assert pg.input_value("#foglio #spesa-descrizione") == "Enel Energia" and pg.input_value("#foglio input[placeholder='0,00']") == "61,3"
+        pg.click("#foglio .frase button[aria-label='Come si divide']")
+        assert "tutto a carico di" in pg.inner_text("#foglio .frase"), pg.inner_text("#foglio .frase")
         conferma(pg)
         pg.wait_for_selector(".riga >> text=Enel Energia")
         spese_db = pg.evaluate("[...window.__finto.coll('expenses').values()].map((e) => ({ d: e.description, split: e.split, source: e.source, bankTxId: e.bankTxId || null }))")
@@ -2103,10 +2109,10 @@ with sync_playwright() as p:
         # La cartella su Drive del progetto lo segue (22/11): condivisa con l'altra persona
         pg.wait_for_function("[...window.__finto.coll('projects').values()].some((p) => p.name === 'Circolo' && p.cartella?.condivisaCon === 'giulia@example.com')", timeout=4000)
         assert any(c["azione"] == "allinea" for c in pg.evaluate("JSON.parse(sessionStorage.getItem('finto.cartelle'))")), "visibilità cambiata: la cartella si allinea"
-        # Filtrato sul progetto, il Diario ne prende il colore: pillola piena, +, giorno delle note (terra: #9C6A4E, testo #7A4D33)
+        # Filtrato sul progetto, il Diario ne prende il colore: la scelta sottolineata, +, giorno delle note (terra: #9C6A4E, testo #7A4D33)
         pg.wait_for_selector("button.pillola--progetto.on[data-colore='terra']")
-        sfondo = pg.locator("button.pillola.on >> text=Circolo").evaluate("e => getComputedStyle(e).backgroundColor")
-        assert sfondo == "rgb(156, 106, 78)", f"pillola piena del colore: {sfondo}"
+        segno = pg.locator("button.pillola.on >> text=Circolo").evaluate("e => getComputedStyle(e).boxShadow")
+        assert "rgb(156, 106, 78)" in segno, f"la scelta è sottolineata nel colore del progetto: {segno}"
         assert pg.locator("#view > button.fab.fab--tondo").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(156, 106, 78)", "il + nel colore del progetto"
         assert pg.locator(".voce-nota .lezione__giorno b").first.evaluate("e => getComputedStyle(e).color") == "rgb(122, 77, 51)", "il giorno nel colore del progetto"
         # Una nota scritta prima del 7/11 (ancora privata) e una della compagna, già condivisa; una sua privata non si vede
@@ -2160,21 +2166,21 @@ with sync_playwright() as p:
         # Una nota nuova nel progetto condiviso nasce condivisa; una senza progetto resta mia
         pg.click("button.fab.fab--tondo")
         pg.wait_for_selector("#foglio button.pillola--progetto.on[data-colore='terra'] >> text=Circolo")
-        assert pg.locator("#foglio button.pillola--progetto", has_text="Tennis").locator(".colore--pallino").count() == 1, "le pillole dei progetti col loro colore"
+        assert pg.locator("#foglio button.pillola--progetto", has_text="Tennis").get_attribute("data-colore") == "giallo", "i progetti tra le scelte portano il loro colore"
         pg.fill("#foglio textarea", "Preparare l'ordine del giorno del direttivo")
         conferma(pg)
         pg.wait_for_selector(".lezione__titolo >> text=Preparare l'ordine del giorno del direttivo", timeout=6000)
         ordine = next(v for v in note_db().values() if v["titolo"].startswith("Preparare l'ordine"))
         assert ordine["vis"] == "shared" and ordine["owner"] == "uid-test", ordine
-        # In «Tutte»: le pillole col pallino del colore, la nota di Giulia con l'etichetta del progetto nel suo colore
+        # In «Tutte»: i progetti tra le scelte col loro colore, la nota di Giulia con l'etichetta del progetto nel suo colore
         pg.click("button.pillola >> text=Tutte")
         pg.wait_for_selector(".voce-nota >> text=Sala libera il giovedì")
         assert pg.locator("#view > button.fab.fab--tondo").get_attribute("data-colore") is None, "su Tutte il + torna dell'app"
         pillole_circolo = pg.locator("#view .segmenti button.pillola--progetto", has_text="Circolo")
-        assert pillole_circolo.count() == 1 and pillole_circolo.locator(".colore--pallino").count() == 1, f"pallino nella pillola: {pillole_circolo.evaluate_all('es => es.map((e) => e.outerHTML)')}"
+        assert pillole_circolo.count() == 1 and pillole_circolo.get_attribute("data-colore") == "terra", f"il progetto tra le scelte, col suo colore: {pillole_circolo.evaluate_all('es => es.map((e) => e.outerHTML)')}"
         etichetta = pg.locator(".voce-nota", has_text="Sala libera il giovedì").locator(".progetto")
-        colori = etichetta.evaluate("e => [getComputedStyle(e).color, getComputedStyle(e, '::before').backgroundColor]") if etichetta.count() == 1 else etichetta.count()
-        assert colori == ["rgb(122, 77, 51)", "rgb(156, 106, 78)"], f"etichetta e pallino del progetto: {colori}"
+        colore = etichetta.evaluate("e => getComputedStyle(e).color") if etichetta.count() == 1 else etichetta.count()
+        assert colore == "rgb(122, 77, 51)", f"etichetta nel colore del progetto: {colore}"
         pg.evaluate("window.scrollTo(0, 0)")
         pg.wait_for_timeout(200)
         shot(pg, "26c-diario-tutte-colori")
@@ -2330,12 +2336,12 @@ with sync_playwright() as p:
         assert "2 azioni da confermare" in riga.inner_text(), riga.inner_text()
         riga.locator("button.lezione").click()
         righe_az.first.wait_for(timeout=6000)
-        pg.locator("#foglio .domanda__azioni .azione", has_text="Prenotare il campo da tennis").locator("button[aria-label='Conferma']").click()
+        pg.locator("#foglio .domanda__azioni .azione", has_text="Prenotare il campo da tennis").locator("button.sì").click()
         pg.wait_for_selector("#toast >> text=Task aggiunto", timeout=6000)
         pg.wait_for_function("document.querySelectorAll('#foglio .domanda__azioni .azione').length === 1", timeout=4000)
         nuovo_task = pg.evaluate("[...window.__finto.coll('tasks').values()].find((t) => t.text === 'Prenotare il campo da tennis')")
         assert nuovo_task and nuovo_task["due"] == tra3 and nuovo_task["visibility"] == "private" and not nuovo_task["done"], nuovo_task
-        ev_az.locator("button[aria-label='Conferma']").click()
+        ev_az.locator("button.sì").click()
         pg.wait_for_selector("#toast >> text=Evento spostato", timeout=6000)
         pg.wait_for_selector("#foglio .domanda__azioni", state="detached", timeout=4000)
         cena = cal["eventi"][CAL_CASA]["cenaR"]
@@ -2394,7 +2400,7 @@ with sync_playwright() as p:
         assert testo_task in azione.inner_text() and "la nota dice che è fatto" in azione.inner_text(), azione.inner_text()
         pg.wait_for_timeout(2800)  # il foglio è svanito e il toast se n'è andato
         shot(pg, "28-task-fatto")
-        azione.locator("button[aria-label='Conferma']").click()
+        azione.locator("button.sì").click()
         pg.wait_for_selector("text=Task segnato fatto")
         assert pg.evaluate(f"window.__finto.coll('tasks').get('{tid}').done") is True
 
@@ -2585,7 +2591,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("#view .sintesi-proposta >> text=1. Roux: Sciogli burro e unisci farina 00.")
         pg.wait_for_timeout(150)
         shot(pg, "31b-cucina-proposta")
-        proposta.locator("button[aria-label='Conferma']").click()
+        proposta.locator("button.sì").click()
         pg.wait_for_selector("#toast >> text=Ricetta aggiunta alla Cucina")
         besc = pg.evaluate("[...window.__finto.coll('recipes').values()].find((r) => r.nome === 'Besciamella')")
         assert besc and besc["visibility"] == "shared" and besc["fonte"] == "chat" and [p["secondi"] for p in besc["passi"]] == [120, 600], besc

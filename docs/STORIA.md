@@ -704,3 +704,37 @@ fila su sua richiesta, un passo per commit.
   dicono di chi sono. Prove: prova.py controlla i testi dai due punti di vista (seconda e terza persona, niente «padre» né
   «madre» rimasti); la vista dell'altra persona sulla pagina vera si verifica dal telefono (la casa delle prove ha un
   membro solo).
+- **Veste «Quaderno»** (1/12, richiesta di Mattia: una ristrutturazione grafica «senza stravolgerla», via «tutti quei
+  pallini ovali tondi che fanno troppo stile Claude», font e visualizzazioni migliori; lui usa il tema scuro). Prima
+  un giro di idee su una tela di design (privata, di Mattia: https://claude.ai/artifact/377m5fwEzhhuhuNCvJfvfY): cinque
+  famiglie in scuro, ciascuna su Diario, Task e Spese con gli stessi dati (A Quaderno, editoriale; B Strumento,
+  tecnica; C Tessere, a blocchi; D Tabellone, sportiva; E Filo, linea del tempo), coi pezzi numerati per comporle.
+  Mattia: «Mi piace la A in generale»; poi, sul secondo giro (Lista, foglio della spesa, nota, progetto, Congedi, menu),
+  tre sì: riga di contesto sotto il titolo **ma non in Congedi**, scelte dentro una frase nel foglio della spesa,
+  «Accetta · Scarta» a parole nelle proposte. Nel codice:
+  - caratteri: Newsreader (titoli, note, numeri dei giorni, importi grandi) e Hanken Grotesk (interfaccia) al posto di
+    Instrument Serif e Sans; tavolozza scura appena più calda (`--carta` #141311), testata senza fascia;
+  - niente pillole né tondi: `.pillola` è una parola (scelta = piena e sottolineata; in cima alla pagina
+    `.segmenti--schede` col filetto sotto), `.tondo` e `.pallino` sono icone senza cerchio, `.spunta` un quadrato
+    sottile dentro 44 px, il + e i pulsanti hanno angoli da 4 px, le etichette dei temi sono parole, i pallini dei
+    progetti e dell'indice dei prodotti sono spariti o diventati quadratini, l'avviso in basso è rettangolare e sta a
+    sinistra del +; le classi hanno ancora i nomi vecchi (pillola, tondo, pallino), per non toccare tutti i moduli;
+  - sezioni col nome in corsivo (`.fascia`, reparti della Lista, gruppi del menu) invece delle maiuscolette col filetto;
+  - titolo grande in cima alla vista (`div.intestazione`, la mette app.js prima del montaggio e anche nella pagina a
+    lato dello scorrimento, così titolo e contenuto scorrono insieme); in alto resta una barra stretta con menu e azioni,
+    dove compare il titolo piccolo quando quello grande è passato sotto (IntersectionObserver, solo opacità);
+  - riga di contesto (`contesto()` in ui.js, numeri in lettere fino a dodici con `quanti`): Diario (giorno e proposte
+    da guardare), Task (in ritardo e per oggi), Spese (mese e uscite della banca da guardare), Lista (cose da comprare),
+    Progetto (note e cose da fare, nella sua riga coi comandi, ora icone);
+  - foglio della spesa: descrizione e importo con l'etichetta, importo in serif con l'euro accanto, la frase «Pagato da
+    te, diviso in parti uguali.» con le due parole che si toccano (chi ha pagato, come si divide: prima una pillola sola
+    girava tra i quattro modi), giorno e ripetizione in righe etichetta e valore; nelle Spese il giorno a sinistra come
+    nelle altre sezioni (`colonnaGiorno`, non più mese sopra e giorno sotto) e le azioni sotto il saldo a parole;
+  - proposte (`.azione`): rientrate con un filetto, senza fondo colorato né icona del tipo; «Accetta» e «Scarta» a
+    destra del testo, e a capo sotto quando il testo resterebbe più stretto di 150 px (nel Diario, col giorno accanto).
+  Scelte fatte senza chiedere, da rivedere se non vanno: sulla pagina del progetto Diario, Drive e modifica restano
+  nella riga sotto il titolo, come icone (nel disegno stavano nella barra in alto); negli altri fogli le scelte sono
+  parole in riga, non frasi; le tessere della Lista tengono i colori di prima; il tema chiaro segue la stessa
+  struttura con la sua tavolozza, senza un giro di disegno suo. Prove: prova.py aggiornata dove cambiano i comandi (la
+  frase del foglio della spesa, `button.sì` / `button.no`, la scelta del progetto sottolineata e non più piena), font
+  locali delle prove passati a Newsreader e Hanken Grotesk (`prove/package.json`, `costruisci.py`).

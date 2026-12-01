@@ -9,7 +9,7 @@
 //          cartella = la cartella del progetto su Drive (22/11, core/cartelle.js): la scrive solo il server
 // tasks    { text, done, doneAt, due ("AAAA-MM-GG" o null), projectId, peopleIds[], people, note }
 //          people = nomi delle persone in chiaro, copia di peopleIds per chi non vede la voce in rubrica
-import { el, icon, toast, fascia, vuoto, attesa, sceltaVisibilita, sceltaColore, fmtDate, meseBreve, isoGiorno, toDate, fab, pillolaProgetto } from "../../core/ui.js";
+import { el, icon, toast, fascia, vuoto, attesa, sceltaVisibilita, sceltaColore, fmtDate, meseBreve, isoGiorno, toDate, fab, pillolaProgetto, contesto, inLettere } from "../../core/ui.js";
 import { create, update, remove, watchVisible, readVisible, VIS } from "../../core/db.js";
 import { allineaProgetto } from "../../core/note.js";
 import { cartellaPerNuovo, allineaCartella, bottoneDrive, toccaProgetto } from "../../core/cartelle.js";
@@ -267,7 +267,8 @@ export function mount(container) {
   // sparito e si vedrebbe «Niente da fare» prima dei task.
   const dati = attesa(["task", "progetti"], () => render());
 
-  const chips = el("div.segmenti");
+  const chips = el("div.segmenti.segmenti--schede");
+  contesto(container, ""); // il posto della riga di contesto c'è da subito
   const elenco = el("div");
   const piu = fab("Nuovo task", () => apriTask(null, { projectId: scelto !== "tutti" ? scelto : null }, progetti));
 
@@ -292,6 +293,13 @@ export function mount(container) {
     const fatti = visibili.filter((t) => t.done).sort((a, b) => (toDate(b.doneAt)?.getTime() || 0) - (toDate(a.doneAt)?.getTime() || 0));
     const opzioni = { progetti, conProgetto: scelto === "tutti" };
     const nodi = [];
+    // Riga di contesto (1/12): quanti in ritardo e quanti per oggi, tra quelli che si vedono.
+    if (dati.ha("task")) {
+      const conta = (f) => aperti.filter((t) => quando(t).fascia === f).length;
+      const tardi = conta("In ritardo"), oggi = conta("Oggi");
+      contesto(container, [tardi ? `${inLettere(tardi)} in ritardo` : null, oggi ? `${inLettere(oggi)} per oggi` : null]
+        .filter(Boolean).join(" · ") || (aperti.length ? "niente per oggi" : ""));
+    }
 
     if (scelto !== "tutti") {
       const p = attivi.find((x) => x.id === scelto);

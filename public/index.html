@@ -6,14 +6,14 @@
   <title>Debiti e Doveri</title>
   <meta name="apple-mobile-web-app-title" content="D&amp;D">
   <meta name="description" content="App personale e di coppia: lista, spese, diario, task, manuale di casa.">
-  <meta name="theme-color" content="#EEEDE8">
+  <meta name="theme-color" content="#F4F3EF">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" media="print" onload="this.media='all'"
-        href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+        href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
   <link rel="stylesheet" href="/css/base.css">
   <script>
   /* Prima di disegnare: senza, aprendo di sera si vedrebbe un lampo chiaro
@@ -25,7 +25,7 @@
         t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "notte" : "giorno";
       }
       document.documentElement.setAttribute("data-tema", t);
-      document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "notte" ? "#1B1A19" : "#EEEDE8");
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "notte" ? "#141311" : "#F4F3EF");
     } catch (e) {}
   })();
   </script>
@@ -33,7 +33,8 @@
 <body>
   <div id="app">
     <header class="testata">
-      <h1 id="page-title" class="display testata__titolo">Debiti e Doveri</h1>
+      <!-- Il titolo grande (#page-title) sta in cima alla vista: lo mette app.js. Qui quello piccolo, che compare scorrendo. -->
+      <span id="titolo-stretto" class="display testata__titolo" aria-hidden="true"></span>
       <div class="testata__azioni" id="topbar-actions"></div>
     </header>
 

@@ -22,8 +22,33 @@ applicaTema();
 
 const view = document.getElementById("view");
 const nav = document.getElementById("nav");
-const title = document.getElementById("page-title");
+const testata = document.querySelector(".testata");
+const stretto = document.getElementById("titolo-stretto"); // il titolo piccolo in testata, che compare scorrendo
 const actions = document.getElementById("topbar-actions");
+
+// Titolo grande in cima alla vista (base.css, .intestazione), con sotto il posto per la riga di contesto (ui.js,
+// contesto). Lo mette il guscio prima che la pagina si monti, anche nella vista a lato dello scorrimento tra le
+// sezioni; quello della pagina aperta è #page-title. Quando è scorso sotto la barra in alto, lì compare il
+// titolo piccolo (data-scorsa sulla testata).
+const moduloDi = (id) => sezione(id)?.modulo || modules.find((m) => m.id === id);
+// Un modulo può dare un titolo che dipende da cosa mostra (la pagina Progetto: il nome del progetto).
+const titoloDi = (id) => { const mod = moduloDi(id); return mod?.titoloCorrente?.() || mod?.title || "Debiti e Doveri"; };
+const intestazione = (testo) => el("div.intestazione", {},
+  el("h1.display.intestazione__titolo", {}, testo), el("p.intestazione__contesto", { hidden: true }));
+let scorsa = null; // chi guarda se il titolo grande è ancora in vista
+/** Il titolo grande che sta nella vista è quello della pagina aperta: prende l'id e, se dato, il testo. */
+function titola(testo) {
+  const grande = view.querySelector(":scope > .intestazione > .intestazione__titolo");
+  for (const altro of document.querySelectorAll("#page-title")) if (altro !== grande) altro.removeAttribute("id");
+  if (grande) { grande.id = "page-title"; if (testo != null) grande.textContent = testo; }
+  stretto.textContent = grande?.textContent || "";
+  scorsa?.disconnect();
+  testata.removeAttribute("data-scorsa");
+  if (!grande || !("IntersectionObserver" in window)) return;
+  scorsa = new IntersectionObserver(([e]) => testata.toggleAttribute("data-scorsa", !e.isIntersecting),
+    { rootMargin: `-${testata.offsetHeight}px 0px 0px 0px` });
+  scorsa.observe(grande);
+}
 
 let routerStarted = false;
 let loginError = null; // errore dell'ultimo login con redirect, mostrato sotto il pulsante
@@ -32,7 +57,6 @@ function renderLogin() {
   menuBtn.hidden = true;
   clear(nav);
   clear(actions);
-  title.textContent = "";
   view.replaceChildren(
     el("div.accesso", {},
       el("h2", {}, "Debiti e Doveri"),
@@ -42,6 +66,7 @@ function renderLogin() {
       el("p.meta", {}, `versione ${VERSION}`),
     ),
   );
+  titola();
 }
 
 // Barra in basso: le sezioni scelte dalla persona (core/barra.js), nell'ordine scelto; la prima è la
@@ -72,7 +97,7 @@ function renderActions(id) {
 
 // Pulsante del menu a sinistra, prima del titolo: c'è solo quando si è dentro l'app.
 const menuBtn = el("button.tondo.tondo--piatto.testata__menu", { type: "button", "aria-label": "Menu", hidden: true, onclick: () => apriMenu() }, icon("menu"));
-title.before(menuBtn);
+stretto.before(menuBtn);
 
 function startApp() {
   menuBtn.hidden = false;
@@ -87,10 +112,12 @@ function startApp() {
     progettiDisponibili().catch((e) => console.warn("barra", e));
     const inBarra = (id) => idsBarra.includes(sezioneAttiva(id));
     // Tra le sezioni della barra si passa anche scorrendo la pagina a sinistra o a destra (segue il dito).
-    attivaScorrimento(view, idsBarra, () => sezioneAttiva(currentRoute() || primaSezione()), (id) => sezione(id));
+    attivaScorrimento(view, idsBarra, () => sezioneAttiva(currentRoute() || primaSezione()), (id) => sezione(id),
+      (id, vista) => vista.append(intestazione(titoloDi(id))));
     startRouter({
       container: view,
       fallback: primaSezione,
+      prepara: (id, container) => { container.append(intestazione(titoloDi(id))); titola(); },
       // Come in Leghe: tra le sezioni della barra cambio secco; da una pagina del menu a una sezione
       // della barra si torna con una dissolvenza breve; verso una pagina del menu si entra sfumando
       // (menu e pulsanti nelle pagine passano da vaiA, che entra sempre).
@@ -98,9 +125,7 @@ function startApp() {
       onChange: (id) => {
         closeSheet({ fromHistory: true, subito: true });
         chiudiMenu();
-        const mod = sezione(id)?.modulo || modules.find((m) => m.id === id);
-        // Un modulo può dare un titolo che dipende da cosa mostra (la pagina Progetto: il nome del progetto).
-        title.textContent = mod?.titoloCorrente?.() || mod?.title || "Debiti e Doveri";
+        titola(titoloDi(id));
         renderNav(id);
         renderActions(id);
         window.scrollTo(0, 0);
@@ -128,8 +153,9 @@ function startApp() {
 onSession((s) => {
   if (!s.user) { fermaRubrica(); chiudiAscolti(); renderLogin(); return; }
   if (s.error) {
-    menuBtn.hidden = true; clear(nav); clear(actions); title.textContent = "Errore";
+    menuBtn.hidden = true; clear(nav); clear(actions);
     view.replaceChildren(
+      intestazione("Errore"),
       el("div.vuoto", {},
         el("b", {}, "Qualcosa non va"),
         el("p", {}, s.error),
@@ -137,11 +163,14 @@ onSession((s) => {
         el("button.btn", { onclick: () => location.reload(), style: "margin-top:14px" }, "Riprova"),
       ),
     );
+    titola();
     return;
   }
   if (!s.householdId) {
-    menuBtn.hidden = true; clear(nav); clear(actions); title.textContent = "Benvenuto";
+    menuBtn.hidden = true; clear(nav); clear(actions);
     renderOnboarding(view);
+    view.prepend(intestazione("Benvenuto"));
+    titola();
     return;
   }
   startApp();

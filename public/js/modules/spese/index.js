@@ -9,12 +9,12 @@
 // Le ricorrenti generano la spesa alla data dovuta, con un id fisso (rec_<id>_<giorno>):
 // se entrambi i telefoni ci provano, la seconda volta non succede niente.
 // Le uscite lette dalla banca (proposte `expense` con source "bank", solo di chi ha collegato la banca) si confermano
-// da qui (7/11, richiesta di Mattia): «Dalla banca» accanto a «Ricorrenti», col numero di quelle da confermare in un
-// pallino; il foglio le elenca come righe di spesa con «Dividi a metà» e «Solo mia», e una riga toccata apre il foglio
+// da qui (7/11, richiesta di Mattia): «Dalla banca» accanto a «Ricorrenti», col numero di quelle da confermare
+// accanto; il foglio le elenca come righe di spesa con «Dividi a metà» e «Solo mia», e una riga toccata apre il foglio
 // della spesa già compilato, per cambiare importo, data o divisione prima di aggiungerla.
 import {
-  el, icon, iconaDa, toast, fascia, vuoto, toDate, fmtMoney, parseImporto, meseBreve, meseLungo,
-  isoGiorno, stessoGiorno, fmtDate, fab, attesa, colonnaGiorno,
+  el, icon, iconaDa, toast, fascia, vuoto, toDate, fmtMoney, parseImporto, meseLungo,
+  isoGiorno, stessoGiorno, fmtDate, fab, attesa, colonnaGiorno, contesto, quanti,
 } from "../../core/ui.js";
 import { create, createWithId, update, remove, watchVisible, readVisible, VIS } from "../../core/db.js";
 import { session } from "../../core/auth.js";
@@ -99,15 +99,7 @@ export async function materializeRecurring() {
 
 // ───────────── Modi di divisione ─────────────
 
-function modi(altro) {
-  return [
-    { key: "me_equal", paidBy: "me", split: "equal", label: "Pagato da te e diviso in parti uguali" },
-    { key: "me_full", paidBy: "me", split: "full", label: `Pagato da te, tutto a carico di ${altro.nome}` },
-    { key: "other_equal", paidBy: "other", split: "equal", label: `Pagato da ${altro.nome} e diviso in parti uguali` },
-    { key: "other_full", paidBy: "other", split: "full", label: `Pagato da ${altro.nome}, tutto a tuo carico` },
-  ];
-}
-
+// Il modo è «chi ha pagato»_«come si divide»: me_equal, me_full, other_equal, other_full.
 function modoDi(e, me) {
   return `${e.paidBy === me ? "me" : "other"}_${e.split === "full" ? "full" : "equal"}`;
 }
@@ -124,55 +116,59 @@ export async function apriSpesa(esistente = null, prefill = {}) {
   const h = await getHousehold();
   const altroUid = h?.members?.find((m) => m !== me) || "altro";
   const altro = { uid: altroUid, nome: nomeDi(altroUid, h) };
-  const elenco = modi(altro);
   let modo = esistente ? modoDi(esistente, me) : "me_equal";
   let quando = esistente ? toDate(esistente.date) || new Date() : toDate(prefill.date) || new Date();
   let ripeti = "";
 
-  const riquadro = el("div.riquadro", {}, icon(categoria(esistente?.description || prefill.description)));
-  const desc = el("input.linea-input", {
-    placeholder: "Descrizione", value: esistente?.description || prefill.description || "",
+  const desc = el("input.linea-input.grande", {
+    id: "spesa-descrizione", value: esistente?.description || prefill.description || "",
     autofocus: true, enterkeyhint: "next", autocomplete: "off",
   });
   const imp = el("input.linea-input.enorme", {
-    placeholder: "0,00", inputmode: "decimal", enterkeyhint: "done", autocomplete: "off",
+    id: "spesa-importo", placeholder: "0,00", inputmode: "decimal", enterkeyhint: "done", autocomplete: "off",
     value: esistente ? String(esistente.amount).replace(".", ",") : (prefill.amount ? String(prefill.amount).replace(".", ",") : ""),
   });
-  desc.addEventListener("input", () => riquadro.replaceChildren(icon(categoria(desc.value))));
   desc.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); imp.focus(); } });
   imp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
 
-  const modoBtn = el("button.pillola", { type: "button", style: "margin:4px auto 0;display:flex" });
-  const disegnaModo = () => { modoBtn.textContent = elenco.find((m) => m.key === modo).label; };
-  modoBtn.addEventListener("click", () => {
-    const i = elenco.findIndex((m) => m.key === modo);
-    modo = elenco[(i + 1) % elenco.length].key;
-    disegnaModo();
-  });
+  // «Pagato da te, diviso in parti uguali.»: chi ha pagato e come si divide sono due parole della frase, e si
+  // toccano per cambiarle (1/12, scelta di Mattia; prima una pillola sola girava tra i quattro modi).
+  const chiBtn = el("button", { type: "button", "aria-label": "Chi ha pagato" });
+  const comeBtn = el("button", { type: "button", "aria-label": "Come si divide" });
+  const frase = el("p.frase", {}, "Pagato da ", chiBtn, ", ", comeBtn, ".");
+  const disegnaModo = () => {
+    const [chi, come] = modo.split("_");
+    chiBtn.textContent = chi === "me" ? "te" : altro.nome;
+    comeBtn.textContent = come === "equal" ? "diviso in parti uguali" : chi === "me" ? `tutto a carico di ${altro.nome}` : "tutto a tuo carico";
+  };
+  chiBtn.addEventListener("click", () => { const [chi, come] = modo.split("_"); modo = `${chi === "me" ? "other" : "me"}_${come}`; disegnaModo(); });
+  comeBtn.addEventListener("click", () => { const [chi, come] = modo.split("_"); modo = `${chi}_${come === "equal" ? "full" : "equal"}`; disegnaModo(); });
   disegnaModo();
 
+  // Giorno e ripetizione: righe con l'etichetta a sinistra e il valore a destra; tutta la riga si tocca.
   const dataInput = el("input", { type: "date", value: isoGiorno(quando), style: "position:absolute;opacity:0;pointer-events:none;width:1px;height:1px" });
-  const dataBtn = el("button.pillola", { type: "button" });
-  const disegnaData = () => {
-    dataBtn.replaceChildren(icon("calendario"), stessoGiorno(quando, new Date()) ? "Oggi" : fmtDate(quando));
-  };
+  const dataValore = el("span.voce-foglio__valore");
+  const dataBtn = el("button.voce-foglio", { type: "button" }, el("span", {}, "Giorno"), dataValore);
+  const disegnaData = () => { dataValore.textContent = stessoGiorno(quando, new Date()) ? "Oggi" : fmtDate(quando); };
   dataBtn.addEventListener("click", () => { try { dataInput.showPicker(); } catch (e) { dataInput.style.pointerEvents = "auto"; dataInput.focus(); } });
   dataInput.addEventListener("change", () => { if (dataInput.value) { quando = aMezzogiorno(dataInput.value); disegnaData(); } });
   disegnaData();
 
-  const ripetiSel = el("select.pillola", { "aria-label": "Ripeti" },
+  const ripetiSel = el("select", { "aria-label": "Ripeti" },
     ...PERIODI.map(([v, l]) => el("option", { value: v }, l)));
   ripetiSel.addEventListener("change", () => { ripeti = ripetiSel.value; });
+  const rigaRipeti = esistente?.recurringId
+    ? el("div.voce-foglio", {}, el("span", {}, "Ripetizione"), el("span.voce-foglio__valore", {}, "Ricorrente"))
+    : esistente ? null : el("label.voce-foglio", {}, el("span", {}, "Ripetizione"), ripetiSel);
 
   const sheet = openSheet({
     title: esistente ? "Modifica spesa" : "Aggiungi spesa",
     body: [
-      el("p.meta", { style: "margin-top:10px" }, `Con te e ${altro.nome}`),
-      el("div.campo-grande", {}, riquadro, desc),
-      el("div.campo-grande", {}, el("div.riquadro", {}, "€"), imp),
-      modoBtn,
-      el("div.segmenti", { style: "justify-content:center;margin-top:18px;position:relative" },
-        dataBtn, dataInput, esistente?.recurringId ? el("span.pillola", {}, icon("ripeti"), "Ricorrente") : (esistente ? null : ripetiSel)),
+      el("p.intestazione__contesto", { style: "margin-top:14px" }, `con te e ${altro.nome}`),
+      el("div.campo", { style: "margin-top:20px" }, el("label", { for: "spesa-descrizione" }, "Descrizione"), desc),
+      el("div.campo", {}, el("label", { for: "spesa-importo" }, "Importo"), el("div.campo-importo", {}, imp, el("span", {}, "€"))),
+      frase,
+      el("div", { style: "position:relative" }, dataBtn, dataInput, rigaRipeti),
       esistente ? el("div.foglio__piede", {},
         el("button.btn.btn--pericolo", { onclick: () => { remove(COLL, esistente.id, { copia: esistente }); sheet.close(); toast("Spesa eliminata"); } }, icon("cestino"), "Elimina"),
       ) : null,
@@ -182,9 +178,9 @@ export async function apriSpesa(esistente = null, prefill = {}) {
       const description = desc.value.trim();
       if (!description) { desc.focus(); toast("Manca la descrizione"); return false; }
       if (!(amount > 0)) { imp.focus(); toast("Manca l'importo"); return false; }
-      const m = elenco.find((x) => x.key === modo);
+      const [chi, come] = modo.split("_");
       const dati = {
-        description, amount, split: m.split, paidBy: m.paidBy === "me" ? me : altro.uid,
+        description, amount, split: come, paidBy: chi === "me" ? me : altro.uid,
         date: aMezzogiorno(quando), category: categoria(description),
       };
       if (esistente) {
@@ -213,7 +209,7 @@ function apriPareggio(netto, altro) {
     title: "Pareggia",
     body: [
       el("p", { style: "margin-top:14px" }, tuDevi ? `Registra che hai dato a ${altro.nome}:` : `Registra che ${altro.nome} ti ha dato:`),
-      el("div.campo-grande", {}, el("div.riquadro", {}, "€"), imp),
+      el("div.campo", { style: "margin-top:10px" }, el("div.campo-importo", {}, imp, el("span", {}, "€"))),
       el("p.meta", {}, "Il saldo torna a zero se l'importo è quello pieno. Puoi anche registrare una parte."),
     ],
     onConfirm: () => {
@@ -287,12 +283,12 @@ function righeBanca(proposte, altro) {
 
 function apriModello(t, h) {
   const imp = el("input.linea-input.enorme", { value: String(t.amount).replace(".", ","), inputmode: "decimal" });
-  const desc = el("input.linea-input", { value: t.description });
+  const desc = el("input.linea-input.grande", { id: "ricorrente-descrizione", value: t.description });
   const sheet = openSheet({
     title: "Spesa ricorrente",
     body: [
-      el("div.campo-grande", {}, el("div.riquadro", {}, icon(categoria(t.description))), desc),
-      el("div.campo-grande", {}, el("div.riquadro", {}, "€"), imp),
+      el("div.campo", { style: "margin-top:16px" }, el("label", { for: "ricorrente-descrizione" }, "Descrizione"), desc),
+      el("div.campo", {}, el("label", {}, "Importo"), el("div.campo-importo", {}, imp, el("span", {}, "€"))),
       el("p.meta", {}, `${nomePeriodo(t.every)} · prossima ${fmtDate(t.nextDate)}. Le modifiche valgono dalle prossime.`),
       el("div.foglio__piede", {},
         el("button.btn.btn--pericolo", { onclick: () => { remove(REC, t.id); sheet.close(); toast("Ricorrente interrotta"); } }, icon("cestino"), "Interrompi"),
@@ -314,7 +310,7 @@ function riga(e, me, h) {
   const altro = nomeDi(mio ? null : e.paidBy, h);
   if (e.type === "settlement") {
     return el("div.riga", { onclick: () => apriSpesa(e) },
-      el("div.data-col", {}, el("small", {}, meseBreve(d)), el("b", {}, d.getDate())),
+      colonnaGiorno(d),
       el("div.pallino.pallino--accento", {}, icon("scambio")),
       el("div.testo", {}, el("b", {}, "Pareggio"),
         el("span", {}, mio ? `Hai dato ${fmtMoney(e.amount)}` : `${cap(altro)} ti ha dato ${fmtMoney(e.amount)}`)),
@@ -322,7 +318,7 @@ function riga(e, me, h) {
     );
   }
   return el("div.riga", { onclick: () => apriSpesa(e) },
-    el("div.data-col", {}, el("small", {}, meseBreve(d)), el("b", {}, d.getDate())),
+    colonnaGiorno(d), // il giorno a sinistra come nelle altre sezioni (1/12: prima mese sopra e giorno sotto)
     el("div.pallino", {}, icon(e.category || categoria(e.description))),
     el("div.testo", {},
       el("b", {}, e.description, e.recurringId ? " " : null, e.recurringId ? icon("ripeti", "mini") : null),
@@ -351,6 +347,7 @@ export function mount(container) {
   const testa = el("div");
   const elenco = el("div");
   const piu = fab("Aggiungi spesa", () => apriSpesa());
+  contesto(container, ""); // il posto della riga di contesto c'è da subito
 
   function render() {
     if (!dati.pronta() || !dati.ha("spese")) return;
@@ -359,6 +356,9 @@ export function mount(container) {
     const altro = { uid: altroUid || "altro", nome: nomeDi(altroUid, h) };
     const Nome = cap(altro.nome);
 
+    // Riga di contesto (1/12): il mese e quante uscite della banca aspettano una risposta.
+    contesto(container, [new Date().toLocaleDateString("it-IT", { month: "long" }),
+      banca?.length ? `${quanti(banca.length, "un'uscita", "uscite")} della banca da guardare` : null].filter(Boolean).join(" · "));
     testa.replaceChildren(
       el("div.saldo", {},
         netto === 0
@@ -369,7 +369,7 @@ export function mount(container) {
       el("div.segmenti", {},
         netto !== 0 ? el("button.pillola.on", { onclick: () => apriPareggio(netto, altro) }, icon("scambio"), "Pareggia") : null,
         el("button.pillola", { onclick: () => apriRicorrenti(modelli, h) }, icon("ripeti"), `Ricorrenti${modelli.length ? " · " + modelli.length : ""}`),
-        // Le uscite della banca da confermare, col numero in un pallino come una notifica (7/11)
+        // Le uscite della banca da confermare, col numero accanto (7/11; dal 1/12 senza pallino)
         el("button.pillola", { onclick: () => mostraBanca(), "aria-label": banca?.length ? `Dalla banca, ${banca.length} da confermare` : "Dalla banca" },
           icon("banca"), "Dalla banca", banca?.length ? el("span.contatore", {}, String(banca.length)) : null),
       ),

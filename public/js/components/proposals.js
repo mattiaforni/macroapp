@@ -348,8 +348,9 @@ export function renderAzione(p) {
     ),
     importo,
     el("div.azione__scelte", {},
-      el("button.sì", { type: "button", "aria-label": "Conferma", onclick: (e) => { e.currentTarget.disabled = true; accept(p); } }, icon("spunta")),
-      el("button.no", { type: "button", "aria-label": "Scarta", onclick: () => reject(p) }, icon("chiudi")),
+      // A parole (1/12, scelta di Mattia), non più due tondi con la spunta e la croce.
+      el("button.sì", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; accept(p); } }, "Accetta"),
+      el("button.no", { type: "button", onclick: () => reject(p) }, "Scarta"),
     ),
   );
 }

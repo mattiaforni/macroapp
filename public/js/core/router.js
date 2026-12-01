@@ -23,14 +23,16 @@ let forzato = null; // passaggio chiesto da vaiA per la prossima pagina
 let adottata = null; // route già montata da sostituisci(): il prossimo hashchange su di lei non rimonta
 let contenitore = null, cambio = null;
 
-/** `fallback` è la pagina senza hash (una funzione, se può cambiare: la prima sezione della barra). */
-export function startRouter({ container, fallback, onChange, transizione }) {
+/** `fallback` è la pagina senza hash (una funzione, se può cambiare: la prima sezione della barra).
+ *  `prepara(id, container)` mette nella vista vuota ciò che è del guscio (il titolo grande), prima del montaggio. */
+export function startRouter({ container, fallback, onChange, transizione, prepara }) {
   contenitore = container; cambio = onChange;
   const predefinita = () => (typeof fallback === "function" ? fallback() : fallback);
   async function monta(id, mount) {
     if (current?.unmount) { try { current.unmount(); } catch (e) { console.error(e); } }
     container.replaceChildren();
     container.scrollTop = 0;
+    prepara?.(id, container);
     const unmount = await mount(container);
     current = { id, unmount };
     onChange?.(id);

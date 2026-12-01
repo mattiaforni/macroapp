@@ -414,7 +414,7 @@ export function mount(container) {
 
   const cerca = el("input.linea-input", { placeholder: "Cerca: nome, categoria, note", style: "margin-top:14px",
     oninput: (e) => { filtro = e.target.value.toLowerCase(); render(); } });
-  const segmenti = el("div.segmenti");
+  const segmenti = el("div.segmenti.segmenti--schede");
   const elenco = el("div");
   const piu = fab("Nuova voce", () => apriVoceManuale(null, { type: segmento === "persone" ? "person" : segmento === "casa" ? "info" : "shop" }));
 

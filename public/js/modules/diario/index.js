@@ -44,7 +44,7 @@
 // non sono arrivate si filtrano le ultime già in memoria e non si dice mai «nessuna» (regola del vuoto).
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.3.0/firebase-functions.js";
 import { functions } from "../../core/firebase.js";
-import { el, icon, toast, fascia, vuoto, attesa, toDate, meseLungo, fab, fabDoppio, testoRicco, isoGiorno, stessoGiorno, fmtDate, puntoToccato, pillolaProgetto } from "../../core/ui.js";
+import { el, icon, toast, fascia, vuoto, attesa, toDate, meseLungo, fab, fabDoppio, testoRicco, isoGiorno, stessoGiorno, fmtDate, puntoToccato, pillolaProgetto, contesto, quanti } from "../../core/ui.js";
 import { openSheet, scriviDa } from "../../components/sheet.js";
 import { create, update, remove, watchVisible, readVisible, leggiUno, VIS, where, serverTimestamp } from "../../core/db.js";
 import { session } from "../../core/auth.js";
@@ -522,7 +522,7 @@ export function apriLettura(n, { progetto = null, perDocumento = progetto, propo
   const sheet = openSheet({
     title: titoloDi(n) || "Nota",
     body: [
-      el("p.meta", { style: "margin-top:12px", "data-colore": progetto?.colore || null }, autore ? `di ${autore} · ` : "", quando, n.analyzed && n.modello ? ` · letta da ${nomeModello(n.modello)}` : "",
+      el("p.meta.lettura__quando", { style: "margin-top:12px", "data-colore": progetto?.colore || null }, autore ? `di ${autore} · ` : "", quando, n.analyzed && n.modello ? ` · letta da ${nomeModello(n.modello)}` : "",
         progetto ? [" · ", el("span.progetto", {}, progetto.name)] : null),
       persone.length ? el("div.lettura__persone", {}, ...persone.map((p) => pillolaPersona(p, () => sheet.close()))) : null,
       strisciaFoto(n),
@@ -635,7 +635,8 @@ export function mount(container) {
     });
   }
 
-  const filtri = el("div.segmenti", { style: "padding-top:8px" });
+  const filtri = el("div.segmenti.segmenti--schede");
+  contesto(container, ""); // il posto della riga di contesto c'è da subito
   const elenco = el("div");
 
   // ── Ricerca e persona (14/11) ──
@@ -806,6 +807,10 @@ export function mount(container) {
   let timerAnalisi = null;
   function render() {
     if (!dati.pronta()) return;
+    // Riga di contesto (1/12): che giorno è e quante proposte nate dalle note aspettano una risposta.
+    const daGuardare = proposte.filter((p) => p.sourceEntryId).length;
+    contesto(container, [new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }),
+      daGuardare ? `${quanti(daGuardare, "una proposta", "proposte")} da guardare` : null].filter(Boolean).join(" · "));
     clearTimeout(timerAnalisi);
     const tra = scadenzaAnalisi(note);
     if (tra != null) timerAnalisi = setTimeout(render, tra);

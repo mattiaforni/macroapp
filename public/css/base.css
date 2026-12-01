@@ -1,17 +1,18 @@
 /* ==========================================================================
    MACROAPP — foglio di stile
    --------------------------------------------------------------------------
-   Identità provvisoria. La grammatica viene dall'app della cura del verde:
-   Instrument Sans per l'interfaccia, Instrument Serif per i titoli, icone a
-   linea sottile, righe separate da filetti invece che chiuse in riquadri,
-   spunte tonde, pillole, pannelli a tutta altezza. La tavolozza è
-   neutra (carta calda, inchiostro, un accento verde acqua) in attesa
-   dell'identità definitiva: per cambiarla bastano le variabili qui sotto.
+   Identità «Quaderno» (1/12, scelta di Mattia tra cinque famiglie, docs/STORIA.md):
+   Newsreader per titoli, note e numeri, Hanken Grotesk per l'interfaccia, icone a
+   linea sottile senza cerchi, righe separate da filetti invece che chiuse in riquadri,
+   niente pillole né tondi: i filtri sono parole (la scelta è sottolineata), le spunte
+   e il + sono quadrati, le sezioni hanno il nome in corsivo. Titolo grande in cima
+   alla pagina, con la riga di contesto sotto; scorrendo resta la barra con le icone.
+   La tavolozza sta nelle variabili qui sotto.
    ========================================================================== */
 
 :root {
   --carta: #F4F3EF;
-  --testata: #EEEDE8;
+  --testata: #F4F3EF;
   --foglio: #FFFFFF;
   --foglio-2: #F8F7F4;
 
@@ -36,8 +37,8 @@
   --bio: #6AAA3A;            /* foglia del biologico nella scheda del prodotto */
   --su-tessera: #FFFFFF;
 
-  --r: 10px;
-  --r-g: 16px;
+  --r: 4px;
+  --r-g: 6px;
   --ombra: 0 1px 2px rgba(31,31,28,.05), 0 10px 30px -18px rgba(31,31,28,.4);
   --velo: rgba(31,31,28,.32);
 
@@ -58,8 +59,10 @@
   /* Rosso del livello 4 nella scheda del prodotto (era la E del Nutri-Score): al buio resta distinto dall'arancio. */
   --rosso-forte: #E63E11;
 
-  --ui: "Instrument Sans", system-ui, -apple-system, sans-serif;
-  --display: "Instrument Serif", Georgia, serif;
+  --ui: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --display: "Newsreader", Georgia, serif;
+  --margine: 20px;          /* ai lati della pagina */
+  --colonna: 44px;          /* giorno o icona a sinistra di una riga */
   --barra: calc(58px + env(safe-area-inset-bottom));
 
   /* Movimento, come in Leghe Fantacalcio: entrando lo schermo sfuma sul fondo (uscita) e il nuovo
@@ -71,22 +74,22 @@
 }
 
 :root[data-tema="notte"] {
-  --carta: #161615;
-  --testata: #1B1A19;
-  --foglio: #201F1D;
-  --foglio-2: #2A2927;
+  --carta: #141311;
+  --testata: #141311;
+  --foglio: #191816;
+  --foglio-2: #211F1C;
 
-  --inchiostro: #ECEAE5;
-  --inchiostro-2: #AAA79F;
-  --inchiostro-3: #86837C;
-  --linea: #34322F;
-  --linea-forte: #4A4743;
+  --inchiostro: #ECE8DF;
+  --inchiostro-2: #B1ACA1;
+  --inchiostro-3: #958F85;
+  --linea: #2B2925;
+  --linea-forte: #46433D;
 
-  --accento: #6CC3B5;
+  --accento: #7CC8B8;
   --accento-tinta: #1F3532;
-  --su-accento: #10201E;
+  --su-accento: #141311;
 
-  --verde: #5BB98A;
+  --verde: #86CFA3;
   --verde-tinta: #1E3A2C;
   --frutto: #E8875C;
   --frutto-tinta: #3D261C;
@@ -154,37 +157,53 @@ html[data-passaggio="torna"]::view-transition-new(root) { animation: compare var
    resta sticky e i pannelli fissi (barra, +, scorrimento) non sono toccati. */
 #app { min-height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; }
 
+/* In cima resta una barra stretta: menu a sinistra, azioni a destra. Il titolo grande sta in cima alla vista
+   (.intestazione, la mette app.js prima di montare la pagina) e scorre con lei; quando è passato sotto la
+   barra, lì compare il titolo piccolo (data-scorsa, messo da app.js) col filetto. */
 .testata {
   position: sticky; top: 0; z-index: 400; background: var(--testata);
-  padding: calc(12px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--linea);
-  display: flex; align-items: center; gap: 12px;
+  padding: calc(6px + env(safe-area-inset-top)) 8px 0; min-height: calc(50px + env(safe-area-inset-top));
+  border-bottom: 1px solid transparent; display: flex; align-items: center; gap: 4px;
+  transition: border-color var(--t-ritorno) linear;
 }
-.testata__titolo { flex: 1; min-width: 0; font-size: 28px; line-height: 1.15; }
-.testata__azioni { display: flex; gap: 8px; flex: none; }
+.testata[data-scorsa] { border-bottom-color: var(--linea); }
+.testata__titolo { flex: 1; min-width: 0; font-size: 21px; line-height: 1.2; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; opacity: 0; transition: opacity var(--t-ritorno) linear; }
+.testata[data-scorsa] .testata__titolo { opacity: 1; }
+.testata__azioni { display: flex; flex: none; margin-left: auto; }
+
+/* Una pagina senza barra (consenso del connettore): l'intestazione fa da cima. */
+.intestazione--pagina { width: 100%; max-width: 720px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) var(--margine) 0; }
+.intestazione__titolo { font-size: 44px; line-height: 1.05; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
+/* Riga di contesto (ui.js, contesto): la pagina che la usa la chiede vuota al montaggio, così il posto c'è già
+   quando arrivano i dati e niente salta. */
+.intestazione__contesto { font-family: var(--display); font-style: italic; font-size: 16.5px; line-height: 1.35;
+  color: var(--inchiostro-2); margin-top: 4px; min-height: 1.35em; }
 
 .vista { flex: 1; width: 100%; max-width: 720px; margin: 0 auto;
-  padding: 0 16px calc(var(--barra) + 110px); }
+  padding: 0 var(--margine) calc(var(--barra) + 110px); }
 
 .schede {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 500; background: var(--foglio);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 500; background: var(--carta);
   border-top: 1px solid var(--linea); display: flex; justify-content: space-around;
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  padding: 0 4px env(safe-area-inset-bottom);
 }
 .schede a {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 5px 2px; font-size: 10.5px; color: var(--inchiostro-3); text-decoration: none;
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 2px 9px; font-size: 11px; font-weight: 500; color: var(--inchiostro-3); text-decoration: none;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.schede a svg { width: 21px; height: 21px; }
-.schede a[aria-current="page"] { color: var(--accento); font-weight: 600; }
-/* Un progetto in barra (core/barra.js): aperto, prende il suo colore invece dell'accento. */
-.schede a[data-colore][aria-current="page"] { color: var(--c-testo); }
+.schede a svg { width: 21px; height: 21px; stroke-width: 1.4; }
+/* La sezione aperta: scritta piena e un filetto d'accento sul bordo in alto. */
+.schede a[aria-current="page"] { color: var(--inchiostro); font-weight: 600; box-shadow: inset 0 2px 0 var(--accento); }
+/* Un progetto in barra (core/barra.js): aperto, il filetto è del suo colore. */
+.schede a[data-colore][aria-current="page"] { box-shadow: inset 0 2px 0 var(--c-pieno); }
 
 /* ───────────── Bottoni ───────────── */
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 16px;
-  border-radius: 999px; font-size: 14px; font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px;
+  border-radius: var(--r); font-size: 14px; font-weight: 500;
   border: 1px solid var(--linea-forte); background: var(--foglio); white-space: nowrap;
 }
 .btn:active { transform: scale(.98); }
@@ -195,17 +214,17 @@ html[data-passaggio="torna"]::view-transition-new(root) { animation: compare var
 .btn--pericolo { border-color: transparent; color: var(--frutto); background: var(--frutto-tinta); }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 
+/* Pulsante con la sola icona: niente cerchio né bordo, 44 px da toccare. */
 .tondo {
-  width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--linea); background: var(--foglio); color: var(--inchiostro-2); text-decoration: none;
+  width: 44px; height: 44px; flex: none; border-radius: var(--r); display: flex; align-items: center; justify-content: center;
+  color: var(--inchiostro-2); text-decoration: none;
 }
-.tondo svg { width: 18px; height: 18px; }
-.tondo--piatto { border-color: transparent; background: none; }
+.tondo svg { width: 21px; height: 21px; stroke-width: 1.4; }
 
-/* Pulsante flottante: tondo col +, oppure esteso con testo (Aggiungi spesa). */
+/* Pulsante flottante: quadrato col +, oppure esteso con testo. */
 .fab {
   position: fixed; right: 16px; bottom: calc(var(--barra) + 14px); z-index: 520;
-  height: 54px; min-width: 54px; padding: 0 18px; border-radius: 999px;
+  height: 54px; min-width: 54px; padding: 0 18px; border-radius: var(--r);
   background: var(--accento); color: var(--su-accento);
   display: flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 15.5px; font-weight: 500; box-shadow: 0 8px 22px -6px rgba(31,31,28,.45);
@@ -216,13 +235,12 @@ html[data-passaggio="torna"]::view-transition-new(root) { animation: compare var
 /* Seconda azione sopra il + (Lista: Scansiona), più piccola e chiara, centrata sul +. La pagina che
    la usa mette <html data-fab-doppio>: toast e spazio in fondo salgono di conseguenza. */
 .fab--sopra {
-  right: 21px; bottom: calc(var(--barra) + 14px + 54px + 12px); width: 44px; height: 44px; min-width: 44px; padding: 0;
+  right: 23px; bottom: calc(var(--barra) + 14px + 54px + 10px); width: 44px; height: 44px; min-width: 44px; padding: 0;
   background: var(--foglio); color: var(--inchiostro); border: 1px solid var(--linea-forte);
   box-shadow: 0 6px 16px -8px rgba(31,31,28,.35);
 }
 .fab--sopra svg { width: 20px; height: 20px; }
 html[data-fab-doppio] .vista { padding-bottom: calc(var(--barra) + 160px); }
-html[data-fab-doppio] .toast { bottom: calc(var(--barra) + 136px); }
 
 /* Scorrimento tra le sezioni della barra (core/scorrimento.js): la pagina aperta segue il dito
    (i figli della vista, non il +, che resta fermo) e la sezione accanto, montata in un pannello
@@ -233,26 +251,30 @@ html[data-scorro] #view > :not(.fab) { transform: translateX(var(--scorro-dx, 0p
   position: fixed; inset: 0; z-index: 300; background: var(--carta); overflow: hidden;
   transform: translateX(calc(var(--scorro-lato, 0px) + var(--scorro-dx, 0px)));
 }
-.scorro .vista { padding-left: 16px; padding-right: 16px; }
+.scorro .vista { padding-left: var(--margine); padding-right: var(--margine); }
 .scorro .fab { display: none; }
 html[data-scorro-assesta] #view > :not(.fab), html[data-scorro-assesta] .scorro { transition: transform var(--t-scorro) ease-out; }
 
-/* ───────────── Pillole e segmenti ───────────── */
+/* ───────────── Scelte a parole (le classi si chiamano ancora pillola e segmenti) ─────────────
+   Una scelta è una parola: quella presa è piena e sottolineata. In cima a una pagina le scelte fanno da schede,
+   con un filetto sotto tutta la riga (.segmenti--schede). */
 
-.segmenti { display: flex; gap: 6px; overflow-x: auto; padding: 14px 0 4px; scrollbar-width: none; }
+.segmenti { display: flex; gap: 0 22px; overflow-x: auto; padding: 10px 0 0; scrollbar-width: none; }
 .segmenti::-webkit-scrollbar { display: none; }
+.segmenti--schede { gap: 0 24px; border-bottom: 1px solid var(--linea); }
 .pillola {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;
-  font-size: 13px; font-weight: 500; border: 1px solid var(--linea); background: var(--foglio); color: var(--inchiostro-2);
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0;
+  font-size: 14.5px; font-weight: 500; color: var(--inchiostro-3);
 }
-.pillola svg { width: 15px; height: 15px; }
+.pillola svg { width: 16px; height: 16px; stroke-width: 1.4; }
 .pillola small { font-size: 11.5px; font-weight: 400; color: var(--inchiostro-3); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pillola.on { background: var(--inchiostro); border-color: var(--inchiostro); color: var(--carta); }
-.pillola--accento { border-color: var(--accento); color: var(--accento); background: transparent; }
+.pillola.on { color: var(--inchiostro); font-weight: 600; box-shadow: inset 0 -2px 0 var(--inchiostro); }
+.pillola--accento { color: var(--accento); }
 a.pillola { text-decoration: none; }
+span.pillola { color: var(--inchiostro-2); }
 /* Nota vocale in registrazione (components/registratore.js): pallino che pulsa e tempo che scorre. */
-.pillola.registra--attiva { border-color: var(--frutto); color: var(--frutto); font-variant-numeric: tabular-nums; }
-.registra__punto { width: 8px; height: 8px; border-radius: 50%; background: var(--frutto); flex: none; animation: registra-punto 1.2s ease-in-out infinite; }
+.pillola.registra--attiva { color: var(--frutto); font-variant-numeric: tabular-nums; }
+.registra__punto { width: 8px; height: 8px; border-radius: 1px; background: var(--frutto); flex: none; animation: registra-punto 1.2s ease-in-out infinite; }
 @keyframes registra-punto { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .registra__punto { animation: none; } }
 /* Col livello della voce (14/11): il pallino è pieno quando parli e chiaro nelle pause, così si vede che ti sente. */
@@ -264,20 +286,20 @@ a.pillola { text-decoration: none; }
 .vocali__titolo { font-weight: 500; }
 .vocali__anteprima { color: var(--inchiostro-2); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
 
-.etichetta {
-  display: inline-block; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px;
-  background: var(--foglio-2); color: var(--inchiostro-2); border: 1px solid var(--linea); vertical-align: 1px;
-}
-.etichetta--accento { background: var(--accento-tinta); color: var(--accento); border-color: transparent; }
+/* Etichetta (temi di una nota, stati): una parola piccola, senza riquadro. */
+.etichetta { display: inline-block; font-size: 12px; font-weight: 500; color: var(--inchiostro-2); }
+.etichetta--accento { color: var(--accento); }
 
 /* ───────────── Fasce e righe ───────────── */
 
 .fascia {
-  font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--inchiostro-3); margin: 22px 0 6px; display: flex; align-items: center; gap: 10px;
+  font-family: var(--display); font-style: italic; font-size: 17px; line-height: 1.3;
+  color: var(--inchiostro-2); margin: 18px 0 2px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
 }
-.fascia::after { content: ""; flex: 1; height: 1px; background: var(--linea); }
-.fascia button { font-size: 11px; letter-spacing: .06em; color: var(--accento); font-weight: 600; text-transform: uppercase; }
+.fascia > span { display: inline-block; }
+.fascia > span::first-letter { text-transform: uppercase; }
+.fascia button { font-family: var(--ui); font-style: normal; font-size: 13px; color: var(--inchiostro-3);
+  text-decoration: underline; text-underline-offset: 4px; min-height: 44px; margin: -12px 0; }
 
 .riga {
   display: flex; align-items: center; gap: 12px; padding: 11px 0;
@@ -297,44 +319,41 @@ a.pillola { text-decoration: none; }
    quando il giorno è quello della riga sopra, così i testi stanno allineati. In ritardo il numero è del colore
    delle cose in ritardo; la spunta si allinea alla prima riga del testo. */
 .riga--task { align-items: flex-start; gap: 14px; padding: 12px 0; }
-.riga__giorno { width: 40px; flex: none; text-align: center; padding-top: 1px; }
-.riga__giorno b { display: block; font-size: 21px; line-height: 1; font-weight: 400; }
-.riga__giorno small { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 3px; }
+.riga__giorno { width: var(--colonna); flex: none; text-align: center; padding-top: 1px; }
+.riga__giorno b { display: block; font-size: 25px; line-height: 1; font-weight: 400; }
+.riga__giorno small { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 4px; }
 .riga__giorno.tardi b { color: var(--frutto); }
 .riga--task .testo { padding-top: 2px; }
 .riga--task .spunta, .riga--task .tondo { margin-top: -1px; }
+.riga--task .testo span { margin-top: 3px; }
 .riga--task.fatta .riga__giorno b { color: var(--inchiostro-3); }
 /* Righe con una descrizione da leggere tutta (es. categorie delle notifiche): va a capo invece di troncarsi. */
 .riga--a-capo .testo span { white-space: normal; }
 /* Anticipo dei promemoria: pillole dentro la riga della categoria. */
 .riga .segmenti.anticipo { padding: 8px 0 2px; gap: 5px; }
-.riga .segmenti.anticipo .pillola { padding: 5px 10px; font-size: 12.5px; }
+.riga .segmenti.anticipo .pillola { min-height: 36px; font-size: 13px; }
 /* Freccia a destra nelle righe che aprono qualcosa (es. scelta della banca). */
 .freccia-riga { width: 18px; height: 18px; flex: none; color: var(--inchiostro-3); }
 /* Progetto di un task, leggero e piccolo davanti alle altre informazioni. */
 .progetto { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--accento); }
 
-.pallino {
-  width: 38px; height: 38px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
-  background: var(--foglio-2); border: 1px solid var(--linea); color: var(--inchiostro-2);
-}
-.pallino svg { width: 19px; height: 19px; }
-.pallino--accento { background: var(--accento-tinta); color: var(--accento); border-color: transparent; }
-.pallino--colore { background: var(--c-tinta); color: var(--c-testo); border-color: transparent; }
+/* Icona di una riga: da sola, senza cerchio. Prima cosa della riga, occupa la colonna dei giorni. */
+.pallino { width: 26px; min-height: 24px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--inchiostro-2); }
+.riga > .pallino:first-child { width: var(--colonna); }
+.pallino svg { width: 21px; height: 21px; stroke-width: 1.4; }
+.pallino--accento { color: var(--accento); }
+.pallino--colore { color: var(--c-testo); }
 
+/* Spunta: un quadrato sottile dentro 44 px da toccare; fatta (o accesa, quando fa da interruttore) prende l'accento. */
 .spunta {
-  width: 34px; height: 34px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--linea-forte); color: transparent;
+  width: 44px; height: 44px; margin-right: -11px; flex: none; position: relative; display: flex; align-items: center; justify-content: center;
+  color: transparent;
 }
-.spunta svg { width: 16px; height: 16px; }
-.riga.fatta .spunta { background: var(--verde); border-color: var(--verde); color: #fff; }
-/* Spunta usata come interruttore (es. categorie delle notifiche): accesa = colore dell'accento. */
-.spunta.on { background: var(--accento); border-color: var(--accento); color: var(--su-accento); }
+.spunta::before { content: ""; position: absolute; inset: 11px; border: 1.5px solid color-mix(in srgb, var(--inchiostro-3) 70%, var(--carta)); border-radius: 3px; }
+.spunta svg { position: relative; width: 15px; height: 15px; stroke-width: 2.2; }
+.riga.fatta .spunta, .spunta.on { color: var(--accento); }
+.riga.fatta .spunta::before, .spunta.on::before { border-color: var(--accento); }
 
-/* Data a colonna, come in Splitwise: mese sopra, giorno sotto. */
-.data-col { width: 34px; flex: none; text-align: center; line-height: 1.1; color: var(--inchiostro-2); }
-.data-col small { display: block; font-size: 11px; }
-.data-col b { display: block; font-size: 19px; font-weight: 400; font-family: var(--display); color: var(--inchiostro); }
 
 .importo { text-align: right; flex: none; line-height: 1.2; }
 .importo small { display: block; font-size: 11.5px; }
@@ -351,8 +370,7 @@ a.pillola { text-decoration: none; }
 
 .campo { margin-bottom: 18px; }
 .campo > label, .etichetta-campo {
-  display: block; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
-  color: var(--inchiostro-3); margin-bottom: 4px;
+  display: block; font-size: 12.5px; color: var(--inchiostro-3); margin-bottom: 2px;
 }
 .linea-input, .campo input, .campo select, .campo textarea {
   width: 100%; border: none; border-bottom: 1px solid var(--linea-forte); border-radius: 0;
@@ -370,15 +388,25 @@ a.pillola { text-decoration: none; }
 .nota-campo svg { width: 16px; height: 16px; flex: none; }
 .nota-campo a, .nota-campo button { color: var(--accento); font-size: 12.5px; font-weight: 500; text-decoration: none; }
 
-/* Riga grande del foglio Spese: icona quadrata a sinistra, testo grande a destra. */
-.campo-grande { display: flex; align-items: center; gap: 14px; margin: 18px 0; }
-.campo-grande .riquadro {
-  width: 50px; height: 50px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center;
-  background: var(--foglio-2); border: 1px solid var(--linea); color: var(--inchiostro-2); font-size: 22px;
-}
-.campo-grande .riquadro svg { width: 24px; height: 24px; }
-.campo-grande input { flex: 1; min-width: 0; font-size: 18px; }
-.campo-grande input.enorme { font-size: 30px; font-family: var(--display); }
+/* Fogli delle spese: la descrizione un po' più grande, l'importo in serif con l'euro accanto, sulla stessa linea. */
+.campo input.grande { font-size: 19px; }
+.campo-importo { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--linea-forte); }
+.campo-importo:focus-within { border-bottom: 2px solid var(--accento); margin-bottom: -1px; }
+.campo-importo input, .campo-importo input:focus { flex: 1; min-width: 0; border: 0; padding: 2px 0 6px; font-family: var(--display); font-size: 46px; line-height: 1.1; }
+.campo-importo span { font-family: var(--display); font-size: 30px; color: var(--inchiostro-2); }
+/* Scelte dentro una frase («Pagato da te, diviso in parti uguali»): le parole che si toccano hanno l'accento e i puntini. */
+.frase { font-family: var(--display); font-size: 20px; line-height: 44px; margin: 4px 0 8px; }
+.frase button, .frase select { font: inherit; line-height: 1.3; color: var(--accento); border: 0; border-bottom: 1.5px dotted var(--accento);
+  border-radius: 0; background: none; padding: 0; appearance: none; -webkit-appearance: none; }
+/* Righe etichetta e valore di un foglio (giorno, ripetizione): tutta la riga si tocca. */
+.voce-foglio { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px;
+  border-top: 1px solid var(--linea); text-align: left; }
+.voce-foglio:last-of-type { border-bottom: 1px solid var(--linea); }
+.voce-foglio > span:first-child { font-size: 15px; color: var(--inchiostro-2); }
+.voce-foglio__valore { display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 500; }
+.voce-foglio__valore svg { width: 14px; height: 14px; color: var(--inchiostro-3); }
+.voce-foglio select { font: inherit; font-weight: 500; color: inherit; border: 0; background: none; padding: 0; text-align: right;
+  appearance: none; -webkit-appearance: none; outline: none; }
 
 .due { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 
@@ -401,7 +429,7 @@ a.pillola { text-decoration: none; }
   display: flex; align-items: center; gap: 8px;
   padding: calc(10px + env(safe-area-inset-top)) 10px 10px; border-bottom: 1px solid var(--linea);
 }
-.foglio__testa h2 { flex: 1; min-width: 0; font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.15; }
+.foglio__testa h2 { flex: 1; min-width: 0; font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.15; }
 .foglio__corpo { flex: 1; overflow-y: auto; padding: 8px 20px calc(30px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
 .foglio__corpo > * { max-width: 640px; margin-left: auto; margin-right: auto; }
 .foglio__piede { display: flex; gap: 10px; justify-content: space-between; align-items: center; margin-top: 26px; }
@@ -417,7 +445,7 @@ a.pillola { text-decoration: none; }
 .btn--conferma svg { width: 19px; height: 19px; }
 @media (min-width: 760px) {
   .foglio { inset: auto; left: 50%; top: 6vh; transform: translateX(-50%); width: 620px; max-height: 88vh;
-    border-radius: 20px; box-shadow: var(--ombra); border: 1px solid var(--linea); }
+    border-radius: var(--r-g); box-shadow: var(--ombra); border: 1px solid var(--linea); }
   /* Finestra al centro: compare tutta insieme, senza toccare transform (che la tiene centrata). */
   .foglio--entra { animation: compare var(--t-entrata) ease-out both; }
   .foglio--entra > * { animation: none; }
@@ -427,11 +455,10 @@ a.pillola { text-decoration: none; }
 
 /* Reparti delle voci da comprare: nome piccolo con un filetto, come le fasce ma più vicino alle tessere. */
 .reparto__nome {
-  font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--inchiostro-3); margin: 14px 0 6px; display: flex; align-items: center; gap: 10px;
+  font-family: var(--display); font-style: italic; font-size: 17px; line-height: 1.3;
+  color: var(--inchiostro-2); margin: 14px 0 6px;
 }
-.reparto__nome::after { content: ""; flex: 1; height: 1px; background: var(--linea); }
-.reparto:first-child .reparto__nome { margin-top: 12px; }
+.reparto__nome::first-letter { text-transform: uppercase; }
 
 /* Quattro colonne di tessere basse anche sul telefono: entra più lista in uno schermo.
    Su schermi larghi le tessere crescono e tornano icona e nome più grandi. */
@@ -439,7 +466,7 @@ a.pillola { text-decoration: none; }
    allargarle; il testo che non sta si tronca con i puntini. Con `1fr` la griglia dei recenti usciva dallo schermo. */
 .tessere { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .tessera {
-  position: relative; aspect-ratio: 1 / .8; border-radius: 10px; padding: 7px 4px 6px; min-width: 0;
+  position: relative; aspect-ratio: 1 / .8; border-radius: 3px; padding: 7px 4px 6px; min-width: 0;
   background: var(--tessera-rossa); color: var(--su-tessera);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
   cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform .08s;
@@ -452,11 +479,11 @@ a.pillola { text-decoration: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tessera small { font-size: 10px; opacity: .9; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tessera .altro { position: absolute; top: 0; right: 0; width: 34px; height: 34px; display: flex; padding: 6px 3px;
-  align-items: flex-start; justify-content: flex-end; color: var(--su-tessera); opacity: .8; border-radius: 0 10px 0 12px; }
+  align-items: flex-start; justify-content: flex-end; color: var(--su-tessera); opacity: .8; }
 .tessera .altro svg { width: 15px; height: 15px; }
 @media (min-width: 560px) {
   .tessere { gap: 6px; }
-  .tessera { border-radius: 12px; padding: 10px 8px 9px; gap: 4px; }
+  .tessera { border-radius: 4px; padding: 10px 8px 9px; gap: 4px; }
   .tessera svg { width: 32px; height: 32px; }
   .tessera .iniziale { font-size: 32px; }
   .tessera b { font-size: 13.5px; line-height: 1.15; }
@@ -467,16 +494,20 @@ a.pillola { text-decoration: none; }
 
 /* ───────────── Spese: saldo ───────────── */
 
-.saldo { padding: 18px 0 4px; }
-/* «Dalla banca» (7/11): quante uscite ci sono da confermare, in un pallino come una notifica */
-.contatore { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--frutto); color: var(--carta);
-  font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.saldo { padding: 22px 0 0; }
+/* «Dalla banca» (7/11): quante uscite ci sono da confermare, un numero accanto alla parola */
+.contatore { color: var(--frutto); font-weight: 600; font-variant-numeric: tabular-nums; }
 .banca-voce { border-bottom: 1px solid var(--linea); }
 .banca-voce > .riga { border-bottom: none; padding-bottom: 4px; }
 .banca-voce > .riga .riga__giorno { align-self: flex-start; padding-top: 4px; }
-.banca-voce__scelte { padding: 0 0 12px 102px; flex-wrap: wrap; } /* allineate al testo della riga (giorno e pallino a sinistra) */
-.saldo p { font-size: 17px; }
-.saldo .cifra { font-family: var(--display); font-size: 34px; line-height: 1.1; }
+.banca-voce__scelte { padding: 0 0 8px 94px; flex-wrap: wrap; } /* allineate al testo della riga (giorno e icona a sinistra) */
+.saldo p { font-size: 15px; color: var(--inchiostro-2); }
+.saldo .cifra { font-family: var(--display); font-size: 62px; line-height: 1.05; letter-spacing: -.02em; }
+/* Sotto il saldo le azioni sono parole in riga, tra due filetti. */
+.saldo + .segmenti { padding-top: 0; margin-top: 8px; gap: 0 26px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+.saldo + .segmenti .pillola { min-height: 48px; font-size: 15px; color: var(--inchiostro-2); }
+.saldo + .segmenti .pillola.on { color: var(--inchiostro); box-shadow: none; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.saldo + .segmenti .pillola svg { display: none; }
 .saldo .cifra.credito { color: var(--verde); }
 .saldo .cifra.debito { color: var(--frutto); }
 
@@ -489,14 +520,14 @@ a.pillola { text-decoration: none; }
 }
 .taccuino textarea:focus { border-bottom: 2px solid var(--accento); }
 .taccuino textarea::placeholder { color: var(--inchiostro-3); font-family: var(--display); font-size: 19px; font-style: italic; }
-.stato-ai { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600;
-  letter-spacing: .07em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 12px; }
-.stato-ai i { width: 8px; height: 8px; border-radius: 50%; background: var(--inchiostro-3); }
+.stato-ai { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500;
+  color: var(--inchiostro-3); margin-top: 12px; }
+.stato-ai i { width: 8px; height: 8px; border-radius: 1px; background: var(--inchiostro-3); }
 .stato-ai.on i { background: var(--verde); }
 .stato-ai.on { color: var(--verde); }
 
 .nota__testo { white-space: pre-wrap; margin: 4px 0 2px; font-size: 15.5px; }
-.sintesi-testo ul ul { margin: 0 0 2px; padding-left: 16px; }
+.sintesi-testo ul ul { margin: 0 0 2px; }
 .nota__esito { margin: 6px 0 0; }
 .nota__apri { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 4px 0;
   font-size: 12.5px; color: var(--inchiostro-2); }
@@ -504,50 +535,51 @@ a.pillola { text-decoration: none; }
 .nota__apri[aria-expanded="true"] svg { transform: rotate(180deg); }
 .nota__testo--trascrizione { font-size: 14px; color: var(--inchiostro-2); padding-left: 10px; border-left: 1px solid var(--linea-forte); margin-top: 4px; }
 
-/* Azioni proposte dall'AI sotto la nota */
-.azioni-ai { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* Azioni proposte dall'AI sotto la nota: rientrate con un filetto a sinistra, «Accetta» e «Scarta» a parole
+   (a destra del testo; se il testo resterebbe troppo stretto vanno a capo sotto). */
+.azioni-ai { margin-top: 8px; display: flex; flex-direction: column; gap: 12px; }
 .azione {
-  display: flex; align-items: flex-start; gap: 10px; padding: 10px 10px 10px 6px; border-radius: var(--r);
-  background: var(--accento-tinta);
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; padding: 0 0 0 14px;
+  border-left: 1px solid var(--linea-forte);
 }
 /* 7/11: come le righe delle altre sezioni. A sinistra il giorno (.riga__giorno, colonnaGiorno in ui.js) o l'icona del
    tipo nella stessa colonna; il titolo separato dall'importo, che sta a destra; i dettagli in piccolo sotto. */
 .azione .riga__giorno { padding-top: 3px; }
-.azione__icona { width: 40px; flex: none; display: flex; justify-content: center; padding-top: 2px; color: var(--accento); }
-.azione__icona svg { width: 18px; height: 18px; }
-.azione .testo { flex: 1; min-width: 0; font-size: 14px; }
+/* L'icona del tipo non serve: il tipo lo dice la riga piccola in cima al testo. */
+.azione__icona { display: none; }
+.azione .testo { flex: 1 1 150px; min-width: 0; font-size: 14px; }
 .azione__titolo { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; margin-top: 1px; overflow-wrap: anywhere; }
 .azione__dettagli { display: block; margin-top: 2px; }
 .azione__importo { flex: none; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; padding-top: 17px; white-space: nowrap; }
-.azione__scelte { display: flex; gap: 2px; flex: none; padding-top: 10px; }
+.azione__scelte { display: flex; gap: 2px; flex: none; margin-left: auto; align-self: center; }
 .azione .testo small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accento); }
-.azione .sì, .azione .no { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
-.azione .sì { background: var(--accento); color: var(--su-accento); }
-.azione .no { color: var(--inchiostro-2); }
-.azione .sì svg, .azione .no svg { width: 15px; height: 15px; }
-.bozza { margin-top: 6px; padding: 10px 12px; background: var(--foglio); border-radius: 8px; font-size: 14px; white-space: pre-wrap; }
+.azione .sì, .azione .no { min-height: 44px; padding: 0 6px; display: flex; align-items: center; flex: none; font-size: 14px; }
+.azione .sì { color: var(--accento); font-weight: 600; }
+.azione .no { color: var(--inchiostro-3); }
+.bozza { margin-top: 6px; padding: 10px 12px; background: var(--foglio-2); border-radius: var(--r); font-size: 14px; white-space: pre-wrap; }
 .bozza__oggetto { font-weight: 600; margin-bottom: 4px; }
 .bozza__azioni { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 
 /* ───────────── Menu a sinistra ───────────── */
 
-.testata__menu { margin-left: -8px; }
 .menu { position: fixed; inset: 0; z-index: 650; background: transparent; transition: background-color .18s ease; }
 .menu.aperto { background: var(--velo); }
 .menu__pannello {
   position: absolute; top: 0; bottom: 0; left: 0; width: min(84vw, 330px); overflow-y: auto;
-  background: var(--foglio); box-shadow: var(--ombra); transform: translateX(-100%); transition: transform .18s ease;
+  background: var(--foglio); border-right: 1px solid var(--linea); box-shadow: var(--ombra); transform: translateX(-100%); transition: transform .18s ease;
   padding: calc(18px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom));
 }
 .menu.aperto .menu__pannello { transform: none; }
 .menu__testa { display: flex; flex-direction: column; gap: 1px; padding: 4px 20px 14px; border-bottom: 1px solid var(--linea); }
-.menu__testa b { font-size: 27px; font-weight: 400; line-height: 1.1; margin-bottom: 3px; }
+.menu__testa b { font-size: 30px; font-weight: 400; line-height: 1.1; margin-bottom: 3px; }
 .menu__testa span { font-size: 13px; color: var(--inchiostro-2); }
 .menu__testa .btn { align-self: flex-start; margin: 8px 0 0 -6px; }
 .menu__gruppo { padding: 8px 0 2px; }
-.menu__titolo { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--inchiostro-3); padding: 10px 20px 4px; }
+.menu__titolo { font-family: var(--display); font-style: italic; font-size: 16.5px; color: var(--inchiostro-2); padding: 8px 20px 2px; }
 .menu__voce { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 20px; font-size: 15.5px; text-align: left; }
-.menu__voce svg { width: 21px; height: 21px; color: var(--accento); }
+.menu__voce svg { width: 21px; height: 21px; stroke-width: 1.4; color: var(--inchiostro-2); }
+/* Un progetto nel menu: al posto dell'icona, una barretta del suo colore. */
+.menu__voce .colore--pallino { width: 4px; height: 18px; margin: 0 8.5px; border-radius: 0; }
 .menu__voce:active { background: var(--foglio-2); }
 .menu__voce small { margin-left: auto; font-size: 11.5px; color: var(--inchiostro-3); }
 .menu__voce[disabled] { cursor: default; color: var(--inchiostro-2); }
@@ -561,11 +593,13 @@ a.pillola { text-decoration: none; }
 .blocco > p { font-size: 14px; color: var(--inchiostro-2); margin-bottom: 10px; }
 
 .toast {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--barra) + 84px); z-index: 800;
-  background: var(--inchiostro); color: var(--carta); padding: 10px 16px; border-radius: 999px;
-  font-size: 13.5px; max-width: 88vw; display: flex; align-items: center; gap: 14px;
+  position: fixed; left: var(--margine); bottom: calc(var(--barra) + 19px); z-index: 800; width: fit-content;
+  background: var(--inchiostro); color: var(--carta); padding: 0 14px; min-height: 44px; border-radius: var(--r);
+  font-size: 14px; max-width: calc(100vw - 2 * var(--margine) - 66px); display: flex; align-items: center; gap: 10px;
 }
-.toast button { color: var(--accento-tinta); font-weight: 600; font-size: 13px; }
+/* Su uno schermo largo la pagina è una colonna al centro: l'avviso sta sotto di lei. */
+@media (min-width: 760px) { .toast { left: 50%; transform: translateX(-50%); } }
+.toast button { min-height: 44px; padding: 0 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
 .accesso { min-height: 70dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; gap: 14px; padding: 20px; }
@@ -573,16 +607,16 @@ a.pillola { text-decoration: none; }
 .errore { font-size: 13px; color: var(--frutto); background: var(--frutto-tinta); padding: 10px 12px; border-radius: var(--r); }
 
 svg.mini { width: 13px; height: 13px; vertical-align: -2px; color: var(--inchiostro-3); }
-select.pillola { appearance: none; -webkit-appearance: none; padding-right: 14px; }
+select.pillola { appearance: none; -webkit-appearance: none; border: 0; background: none; font-family: inherit; }
 
-/* Colore di un progetto: cerchietti per sceglierlo; --p* valgono sulla pagina del progetto e in testata */
+/* Colore di un progetto: quadratini per sceglierlo; sulla pagina del progetto prende il posto dell'accento */
 .colori { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 2px; }
-.colore { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--linea-forte); background: var(--c-pieno); color: var(--c-su); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.colore { width: 30px; height: 30px; border-radius: 3px; border: 1px solid var(--linea-forte); background: var(--c-pieno); color: var(--c-su); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .colore svg { width: 15px; height: 15px; }
 .colore--nessuno { background: transparent; color: var(--inchiostro-3); }
 .colore--nessuno[aria-pressed="true"] { border-color: var(--inchiostro); color: var(--inchiostro); }
 .colore[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--carta), 0 0 0 3.5px var(--c-pieno); }
-.colore--pallino { width: 18px; height: 18px; border: 0; margin: 0 1px; }
+.colore--pallino { width: 10px; height: 10px; border: 0; border-radius: 1px; margin: 0 1px; }
 [data-colore="giallo"]  { --c-pieno: var(--c-giallo);  --c-tinta: var(--c-giallo-tinta);  --c-testo: var(--c-giallo-testo);  --c-su: var(--c-giallo-su); }
 [data-colore="arancio"] { --c-pieno: var(--c-arancio); --c-tinta: var(--c-arancio-tinta); --c-testo: var(--c-arancio-testo); --c-su: var(--c-arancio-su); }
 [data-colore="azzurro"] { --c-pieno: var(--c-azzurro); --c-tinta: var(--c-azzurro-tinta); --c-testo: var(--c-azzurro-testo); --c-su: var(--c-azzurro-su); }
@@ -594,16 +628,16 @@ select.pillola { appearance: none; -webkit-appearance: none; padding-right: 14px
 [data-colore="ocra"]    { --c-pieno: var(--c-ocra); --c-tinta: var(--c-ocra-tinta); --c-testo: var(--c-ocra-testo); --c-su: var(--c-ocra-su); }
 [data-colore="terra"]   { --c-pieno: var(--c-terra); --c-tinta: var(--c-terra-tinta); --c-testo: var(--c-terra-testo); --c-su: var(--c-terra-su); }
 [data-colore="grigio"]  { --c-pieno: var(--c-grigio); --c-tinta: var(--c-grigio-tinta); --c-testo: var(--c-grigio-testo); --c-su: var(--c-grigio-su); }
-/* Sulla pagina del progetto il colore prende il posto dell'accento: pillole attive, +, giorni, temi, etichette */
-html[data-colore] .testata__titolo::after { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c-pieno); margin: 0 0 14px 8px; vertical-align: baseline; }
-html[data-colore] .pagina-progetto .pillola.on { background: var(--c-pieno); border-color: var(--c-pieno); color: var(--c-su); }
+/* Sulla pagina del progetto il colore prende il posto dell'accento: un filetto sotto il titolo, la scheda scelta, +, giorni, temi */
+html[data-colore] .pagina-progetto > .intestazione .intestazione__titolo::after { content: ""; display: block; width: 34px; height: 3px; margin-top: 7px; background: var(--c-pieno); }
+html[data-colore] .pagina-progetto .pillola.on { box-shadow: inset 0 -2px 0 var(--c-pieno); }
 html[data-colore] .pagina-progetto .fab { background: var(--c-pieno); color: var(--c-su); }
 html[data-colore] .pagina-progetto .lezione__giorno b, html[data-colore] .pagina-progetto .riga__giorno:not(.tardi) b { color: var(--c-testo); }
-html[data-colore] .lezione__temi .etichetta, html[data-colore] .pagina-progetto .tema__lezioni .pillola { background: var(--c-tinta); border-color: transparent; color: var(--c-testo); }
+html[data-colore] .lezione__temi .etichetta { color: var(--c-testo); }
 html[data-colore] .pagina-progetto .tema__nome { color: var(--inchiostro); }
 html[data-colore] .pagina-progetto .tema--aperto .tema__nome, html[data-colore] .pagina-progetto .sintesi-testo h4 { color: var(--c-testo); }
 html[data-colore] .pagina-progetto .fascia > span { color: var(--c-testo); }
-html[data-colore] .pagina-progetto .tema--aperto { border-left: 2px solid var(--c-pieno); padding-left: 10px; margin-left: -12px; }
+html[data-colore] .pagina-progetto .tema--aperto { border-left: 2px solid var(--c-pieno); padding-left: 12px; margin-left: -14px; }
 html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 
 /* Versioni della sintesi (components/sintesi.js, apriVersioni) */
@@ -615,38 +649,44 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .versione__testo { padding: 0 0 8px 10px; border-left: 1px solid var(--linea-forte); margin-bottom: 8px; }
 
 /* Pagina del progetto (modules/progetto): riga di contesto, lezioni, temi della sintesi */
-.progetto__riga { display: flex; align-items: center; gap: 4px; padding: 10px 0 0; }
+.progetto__riga { display: flex; align-items: center; gap: 4px; padding: 2px 0 0; margin-right: -11px; }
+/* A sinistra la riga di contesto del progetto (quante note, quante cose da fare), come quella sotto gli altri titoli. */
+.progetto__riga .meta { font-family: var(--display); font-style: italic; font-size: 16.5px; line-height: 1.35; color: var(--inchiostro-2); }
+/* I comandi accanto (Diario, Drive, modifica) sono icone: il nome resta per chi lo ascolta, non si vede. */
+.progetto__riga .btn { width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
+.progetto__riga .btn svg { width: 21px; height: 21px; stroke-width: 1.4; }
 .progetto__riga .spazio { flex: 1; }
 .sintesi-testo { font-size: 15px; line-height: 1.5; }
 .sintesi-testo h4 { margin: 10px 0 2px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--inchiostro-2); }
 .sintesi-testo h4:first-child { margin-top: 4px; }
 .sintesi-testo p { margin: 3px 0; }
-.sintesi-testo ul { margin: 2px 0 4px; padding-left: 18px; }
-.sintesi-testo li { margin: 2px 0; }
-.sintesi-testo li::marker { color: var(--inchiostro-3); }
+.sintesi-testo ul { margin: 2px 0 4px; padding-left: 0; list-style: none; }
+.sintesi-testo li { margin: 2px 0; padding-left: 18px; position: relative; }
+.sintesi-testo li::before { content: "–"; position: absolute; left: 0; color: var(--inchiostro-3); }
 .sintesi-testo h5 {
-  margin: 10px 0 1px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
-  color: var(--inchiostro-3);
+  margin: 10px 0 1px; font-family: var(--display); font-style: italic; font-weight: 400; font-size: 15.5px;
+  color: var(--inchiostro-2);
 }
 .sintesi-testo h5:first-child { margin-top: 2px; }
 .sintesi-testo b { font-weight: 600; }
 .sintesi-proposta { margin-top: 4px; padding-left: 10px; border-left: 1px solid var(--linea-forte); font-size: 14px; }
 
 .lezione { display: flex; gap: 14px; width: 100%; text-align: left; padding: 12px 0; border-bottom: 1px solid var(--linea); color: inherit; }
-.lezione__giorno { width: 40px; flex: none; text-align: center; padding-top: 2px; }
-.lezione__giorno b { display: block; font-size: 21px; line-height: 1; font-weight: 400; }
-.lezione__giorno small { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 3px; }
+.lezione__giorno { width: var(--colonna); flex: none; text-align: center; padding-top: 1px; }
+.lezione__giorno b { display: block; font-size: 27px; line-height: 1; font-weight: 400; }
+.lezione__giorno small { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 4px; }
 .lezione__testo { flex: 1; min-width: 0; }
-.lezione__titolo { font-size: 16px; font-weight: 500; line-height: 1.3; }
-.lezione__anteprima { font-size: 13.5px; color: var(--inchiostro-2); margin-top: 3px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Titolo e anteprima di una nota sono da leggere: in serif, come il testo nel suo foglio. */
+.lezione__titolo { font-family: var(--display); font-size: 19.5px; font-weight: 500; line-height: 1.2; }
+.lezione__anteprima { font-family: var(--display); font-size: 15.5px; color: var(--inchiostro-2); margin-top: 3px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lezione__temi { display: flex; align-items: center; gap: 5px 10px; flex-wrap: wrap; margin-top: 7px; }
-.lezione__temi .etichetta { font-size: 11.5px; }
+.lezione__temi .etichetta + .etichetta::before { content: "· "; color: var(--inchiostro-3); }
 .lezione__riepilogo { margin-top: 10px; }
 /* Note del Diario con la stessa riga delle lezioni (rigaNota in modules/diario): sotto il titolo e l'anteprima
    ora e modello, progetto, persone nominate, temi; le azioni proposte fuori dal pulsante, allineate al testo. */
 .voce-nota { border-bottom: 1px solid var(--linea); }
 .voce-nota > .lezione { border-bottom: none; }
-.voce-nota__azioni { margin: -4px 0 12px 54px; }
+.voce-nota__azioni { margin: -2px 0 14px 58px; }
 .lezione__ora { font-size: 12px; color: var(--inchiostro-3); font-variant-numeric: tabular-nums; }
 /* Foto della nota (components/foto.js): nell'elenco la fotocamera col numero; nei fogli la striscia delle miniature,
    alte 96 px (ALTEZZA in foto.js) e larghe secondo le proporzioni, riquadri vuoti finché le immagini non arrivano. */
@@ -656,12 +696,12 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .foto-striscia::-webkit-scrollbar { display: none; }
 .foto-striscia--scelta { margin-top: 4px; margin-bottom: 8px; }
 .foto-striscia__foto {
-  position: relative; flex: none; height: 96px; padding: 0; border: 1px solid var(--linea); border-radius: 8px;
+  position: relative; flex: none; height: 96px; padding: 0; border: 1px solid var(--linea); border-radius: 3px;
   background: var(--foglio-2); overflow: hidden; color: inherit;
 }
 .foto-striscia__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .foto-striscia__togli {
-  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center;
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 3px; display: flex; align-items: center;
   justify-content: center; background: var(--inchiostro); color: var(--carta); border: none; padding: 0;
 }
 .foto-striscia__togli svg { width: 13px; height: 13px; }
@@ -671,11 +711,8 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .visore__chiudi { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 8px; color: #fff; }
 .persona { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--inchiostro-2); }
 .persona svg { width: 13px; height: 13px; flex: none; color: var(--inchiostro-3); }
-/* Nel Diario l'etichetta del progetto e i temi di una nota prendono il colore del suo progetto (data-colore sulla riga);
-   dal 7/11 l'etichetta ha anche il pallino pieno del colore, come le pillole dei progetti. */
+/* Nel Diario l'etichetta del progetto e i temi di una nota prendono il colore del suo progetto (data-colore sulla riga). */
 .voce-nota[data-colore] .progetto, .meta[data-colore] .progetto { color: var(--c-testo); }
-.voce-nota[data-colore] .progetto::before, .meta[data-colore] .progetto::before { content: ""; display: inline-block; width: 7px; height: 7px;
-  border-radius: 50%; background: var(--c-pieno); margin-right: 5px; vertical-align: 1px; }
 /* Diario filtrato su un progetto (7/11, richiesta di Mattia): come la pagina del progetto, il giorno delle note e il +
    nel suo colore (la pillola scelta è .pillola--progetto). */
 .elenco--progetto .voce-nota[data-colore] .lezione__giorno b { color: var(--c-testo); }
@@ -686,19 +723,22 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 /* Nota condivisa scritta dall'altra persona: il suo nome accanto all'ora */
 .lezione__autore { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--inchiostro-2); }
 .lezione__autore svg { width: 13px; height: 13px; color: var(--inchiostro-3); }
-.voce-nota[data-colore] .lezione__temi .etichetta, .lezione__temi[data-colore] .etichetta { background: var(--c-tinta); border-color: transparent; color: var(--c-testo); }
+.voce-nota[data-colore] .lezione__temi .etichetta, .lezione__temi[data-colore] .etichetta { color: var(--c-testo); }
 .lezione__stato { font-size: 12px; color: var(--accento); }
 .lezione__stato--errore { color: var(--frutto); }
 .lezione__stato--muto { color: var(--inchiostro-3); }
 /* Foglio di lettura di una nota (apriLettura) */
-.lettura__persone { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-.lettura__testo { font-size: 16px; line-height: 1.55; margin-top: 12px; }
+/* Quando è stata scritta e chi l'ha letta: in corsivo, come la riga di contesto sotto i titoli. */
+.lettura__quando { font-family: var(--display); font-style: italic; font-size: 16px; line-height: 1.35; color: var(--inchiostro-2); }
+.lettura__quando .progetto { font-family: var(--ui); font-style: normal; }
+.lettura__persone { display: flex; gap: 0 22px; flex-wrap: wrap; margin-top: 4px; }
+.lettura__testo { font-family: var(--display); font-size: 18px; line-height: 1.55; margin-top: 14px; }
 /* Testo da leggere che si tocca per scriverlo lì (titolo e testo della nota, sintesi) */
 .scrivibile { cursor: text; }
 /* Titolo nel foglio della nota: una riga in Instrument Serif sopra il testo, con la sola linea sotto */
 .nota__titolo-campo {
   width: 100%; border: none; border-bottom: 1px solid var(--linea); background: transparent; color: inherit;
-  font-family: var(--display); font-size: 24px; line-height: 1.25; padding: 4px 0 8px; outline: none; border-radius: 0;
+  font-family: var(--display); font-size: 28px; line-height: 1.2; padding: 4px 0 8px; outline: none; border-radius: 0;
 }
 .nota__titolo-campo:focus { border-bottom: 2px solid var(--accento); padding-bottom: 7px; }
 .nota__titolo-campo::placeholder { color: var(--inchiostro-3); font-style: italic; }
@@ -708,21 +748,23 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .tema__testa .spazio { flex: 1; }
 .tema__testa > svg { width: 16px; height: 16px; color: var(--inchiostro-3); flex: none; transition: transform .15s; }
 .tema--aperto .tema__testa > svg { transform: rotate(180deg); }
-.tema__nome { font-size: 16.5px; font-weight: 500; }
+.tema__nome { font-family: var(--display); font-size: 22px; line-height: 1.2; min-width: 0; }
+/* Accanto al nome del tema, quante note e lo stato restano su una riga: se manca spazio va a capo il nome. */
+.tema__testa > :not(.tema__nome) { white-space: nowrap; }
 .tema__stato { font-size: 12px; color: var(--inchiostro-3); }
 .tema__stato--bene { color: var(--verde); }
 .tema__stato--male { color: var(--frutto); }
 .tema__corpo { padding: 0 0 10px; }
 .tema > .tema__corpo:first-child { padding-top: 12px; }
 .tema__lezioni { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 14px; }
-.tema__lezioni .pillola { font-size: 12px; padding: 4px 10px; }
+.tema__lezioni .pillola { font-size: 13px; color: var(--inchiostro-2); text-decoration: underline dotted; text-underline-offset: 4px; }
 
 /* Eventi del calendario della casa (modules/calendario, e «Prossimi giorni» nel Diario): come le lezioni,
    il giorno in Instrument Serif a sinistra. */
 .evento { display: flex; gap: 14px; width: 100%; text-align: left; padding: 12px 0; border-bottom: 1px solid var(--linea); color: inherit; }
-.evento__giorno { width: 40px; flex: none; text-align: center; padding-top: 2px; }
-.evento__giorno b { display: block; font-size: 21px; line-height: 1; font-weight: 400; }
-.evento__giorno small { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 3px; }
+.evento__giorno { width: var(--colonna); flex: none; text-align: center; padding-top: 1px; }
+.evento__giorno b { display: block; font-size: 25px; line-height: 1; font-weight: 400; }
+.evento__giorno small { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-3); margin-top: 4px; }
 .evento__testo { flex: 1; min-width: 0; }
 .evento__titolo { font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .evento__quando { font-size: 13.5px; color: var(--inchiostro-2); margin-top: 2px; line-height: 1.4; }
@@ -730,16 +772,13 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 /* Un evento che non è della casa porta il nome del suo calendario, nel suo colore (data-colore sulla riga) */
 .evento__quando .progetto { margin-right: 7px; }
 .evento[data-colore] .progetto { color: var(--c-testo); }
-/* Foglio «Calendari»: un calendario scelto ha il pallino nel suo colore e, sotto il nome, i colori tra cui scegliere */
-.pallino--colore { background: var(--c-pieno); color: var(--c-su); border-color: transparent; }
+/* Foglio «Calendari»: un calendario scelto ha l'icona nel suo colore e, sotto il nome, i colori tra cui scegliere */
 .colori--piccoli { gap: 6px; padding-top: 9px; flex-wrap: nowrap; }
 .colori--piccoli .colore { width: 20px; height: 20px; position: relative; }
 .colori--piccoli .colore::after { content: ""; position: absolute; inset: -4px; } /* zona del tocco più larga del pallino */
 .colori--piccoli .colore svg { width: 11px; height: 11px; }
-.pillola .colore--pallino { width: 10px; height: 10px; margin: 0; }
-/* Pillola di un progetto (pillolaProgetto in ui.js, 7/11): il pallino del colore e, scelta, piena del colore. */
-.pillola--progetto[data-colore].on { background: var(--c-pieno); border-color: var(--c-pieno); color: var(--c-su); }
-.pillola--progetto[data-colore].on .colore--pallino { display: none; } /* piena del colore, il pallino non serve */
+/* Un progetto tra le scelte (pillolaProgetto in ui.js): scelto, la sottolineatura è del suo colore. */
+.pillola--progetto[data-colore].on { box-shadow: inset 0 -2px 0 var(--c-pieno); }
 
 /* Foglio dell'evento (7/11, richiesta di Mattia): la struttura di quello di Google Calendar con la grammatica
    dell'app. Gruppi separati da filetti (titolo e calendari · quando · luogo e descrizione), a sinistra la colonna
@@ -752,7 +791,6 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .ev-riga { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 4px 0; text-align: left; color: inherit; }
 .ev-riga > svg { width: 20px; height: 20px; flex: none; color: var(--inchiostro-2); }
 .ev-riga__testo { flex: 1; min-width: 0; font-size: 16px; }
-.ev-riga .spunta { width: 30px; height: 30px; }
 .ev-riga[disabled] { cursor: default; }
 .ev-riga[disabled] .ev-riga__testo { color: var(--inchiostro-2); font-size: 14.5px; }
 .ev-riga--rientro { padding-left: 36px; min-height: 44px; }
@@ -765,10 +803,8 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .ev-riga--campo .linea-input { flex: 1; min-width: 0; border-bottom-color: var(--linea); }
 .ev-riga--campo textarea { resize: none; field-sizing: content; min-height: 0; line-height: 1.45; }
 .ev-progetti { flex: 1; min-width: 0; flex-wrap: wrap; padding: 4px 0; }
-/* Progetto di un evento (7/11): nel suo colore, col pallino, nella riga del quando e nel foglio di sola lettura */
+/* Progetto di un evento (7/11): nel suo colore, nella riga del quando e nel foglio di sola lettura */
 .progetto--evento[data-colore] { color: var(--c-testo); }
-.progetto--evento[data-colore]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--c-pieno); margin-right: 5px; vertical-align: 1px; }
 .ev-opzioni { padding: 0 0 6px 36px; }
 .ev-opzione { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 0;
   text-align: left; font-size: 15px; color: var(--inchiostro-2); border-top: 1px solid var(--linea); }
@@ -779,7 +815,7 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .prossimi .fascia { margin-top: 10px; }
 .prossimi .evento { padding: 9px 0; }
 .prossimi > .evento:last-child { border-bottom: none; }
-.prossimi__altri { display: block; padding: 2px 0 4px 54px; font-size: 12.5px; color: var(--accento); text-align: left; }
+.prossimi__altri { display: block; padding: 2px 0 4px 58px; font-size: 12.5px; color: var(--accento); text-align: left; }
 
 /* ───────────── Prodotti dal codice a barre (components/prodotto.js) ─────────────
    Fasce dell'indice: colori dell'app (verde, verdolino delle tessere, arancio, frutto). */
@@ -787,24 +823,24 @@ html[data-colore] .pagina-progetto .btn--piatto svg { color: var(--c-testo); }
 .indice--buono { --indice: var(--tessera-verde); }
 .indice--mediocre { --indice: var(--c-arancio); }
 .indice--scarso { --indice: var(--frutto); }
-.indice-pallino { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; background: var(--indice, var(--linea-forte)); }
+.indice-pallino { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; background: var(--indice, var(--linea-forte)); }
 /* Cronologia dei prodotti scansionati (modules/scansioni): il pallino della fascia con l'indice sotto il nome */
 .scansione__indice { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--inchiostro-2); }
 /* Pallino della fascia sulla tessera: piccolo, ma è un pulsante grande quanto l'angolo (34 px) e apre la scheda */
 .tessera__indice { position: absolute; left: 0; top: 0; width: 34px; height: 34px; padding: 7px; display: flex;
-  align-items: flex-start; justify-content: flex-start; border-radius: 10px 0 12px 0; }
-.tessera__indice .indice-pallino { width: 11px; height: 11px; box-shadow: 0 0 0 2px rgba(255,255,255,.75); }
+  align-items: flex-start; justify-content: flex-start; }
+.tessera__indice .indice-pallino { width: 9px; height: 9px; border-radius: 1px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
 button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255,255,.18); }
 .tessera:has(.tessera__indice:active, .altro:active) { transform: none; }
-@media (min-width: 420px) { .tessera__indice { padding: 9px; } .tessera__indice .indice-pallino { width: 12px; height: 12px; } }
+@media (min-width: 420px) { .tessera__indice { padding: 9px; } }
 
 .scanner { position: relative; margin-top: 14px; border-radius: var(--r-g); overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
 .scanner__video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.scanner__mirino { position: absolute; inset: 26% 12%; border: 1.5px solid rgba(255,255,255,.85); border-radius: 10px; pointer-events: none; }
+.scanner__mirino { position: absolute; inset: 26% 12%; border: 1.5px solid rgba(255,255,255,.85); border-radius: var(--r); pointer-events: none; }
 
 .prodotto__testa { display: flex; align-items: center; gap: 16px; margin: 16px 0 10px; }
 .prodotto__indice {
-  width: 76px; height: 76px; border-radius: 50%; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 76px; height: 76px; border-radius: var(--r-g); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: var(--indice, var(--foglio-2)); color: var(--indice-su, #fff); border: 1px solid var(--linea);
 }
 .prodotto__indice:not([class*="indice--"]) { color: var(--inchiostro-2); }
@@ -817,7 +853,7 @@ button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255
 /* Attesa della scheda: l'anello dell'indice vuoto, con un arco sottile che gira (fermo con «riduci movimento»). */
 .prodotto__indice--attesa { position: relative; background: none; }
 .prodotto__indice--attesa::after {
-  content: ""; position: absolute; inset: -1px; border-radius: 50%;
+  content: ""; position: absolute; inset: 14px; border-radius: 50%;
   border: 1.5px solid transparent; border-top-color: var(--inchiostro-2); animation: gira .9s linear infinite;
 }
 @keyframes gira { to { transform: rotate(360deg); } }
@@ -827,9 +863,9 @@ button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255
 .contributo__riga { margin: 4px 0 6px; border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
 /* Contributo in pubblicazione: il pallino è un anello con un arco che gira, come l'attesa della scheda. */
 .contributo__inviato[role="status"] { cursor: default; }
-.contributo__segno { position: relative; background: none; color: var(--accento); }
+.contributo__segno { position: relative; color: var(--accento); }
 .contributo__segno--gira::after {
-  content: ""; position: absolute; inset: -1px; border-radius: 50%;
+  content: ""; position: absolute; width: 22px; height: 22px; left: 50%; top: 50%; margin: -11px 0 0 -11px; border-radius: 50%;
   border: 1.5px solid transparent; border-top-color: var(--accento); animation: gira .9s linear infinite;
 }
 /* «Rileggi» nella barra del foglio della scheda: con «Da comprare» accanto, solo l'icona. */
@@ -840,7 +876,7 @@ button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255
 .scanner--foto { aspect-ratio: 3 / 4; max-height: 56dvh; margin-left: auto; margin-right: auto; }
 .foto-miniature { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 .foto-miniature figure { margin: 0; width: 64px; }
-.foto-miniature img { width: 64px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--linea); display: block; }
+.foto-miniature img { width: 64px; height: 84px; object-fit: cover; border-radius: 3px; border: 1px solid var(--linea); display: block; }
 .foto-miniature figcaption { font-size: 11px; color: var(--inchiostro-3); margin-top: 3px; text-align: center; }
 /* Valori letti: righe come la tabella dell'etichetta, con i filetti; la cifra si corregge al tocco (linea d'accento). */
 .contributo__valori { margin-bottom: 18px; }
@@ -891,7 +927,7 @@ button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255
 .nutr .testo b, .additivo .testo b { display: block; font-weight: 500; font-size: 15px; line-height: 1.3; }
 .nutr .testo span, .additivo .testo span { display: block; font-size: 12.5px; color: var(--inchiostro-2); margin-top: 1px; }
 .nutr__valore { font-size: 14.5px; font-variant-numeric: tabular-nums; flex: none; }
-.nutr .indice-pallino, .additivo .indice-pallino { width: 12px; height: 12px; }
+.nutr .indice-pallino, .additivo .indice-pallino { width: 11px; height: 11px; }
 .nutr__apri { display: flex; flex: none; color: var(--inchiostro-3); }
 .nutr__apri svg { width: 17px; height: 17px; transition: transform .15s; }
 .nutr[aria-expanded="true"] .nutr__apri svg { transform: rotate(180deg); }
@@ -909,7 +945,7 @@ button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255
 .nova__intro { font-size: 13.5px; color: var(--inchiostro); margin-top: 2px; }
 .nova { list-style: none; margin: 8px 0 6px; padding: 0; font-size: 13px; line-height: 1.4; color: var(--inchiostro-3); }
 .nova li { position: relative; padding: 4px 0 4px 26px; }
-.nova li::before { content: attr(data-n); position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%;
+.nova li::before { content: attr(data-n); position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 3px;
   border: 1px solid var(--linea-forte); font-size: 11px; display: flex; align-items: center; justify-content: center; }
 .nova li b { font-weight: 500; }
 .nova li.on { color: var(--inchiostro); }
@@ -955,7 +991,7 @@ button.tessera__indice:active, .tessera .altro:active { background: rgba(255,255
 mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 3px; padding: 0 1px; }
 .cerca-esito { margin: 10px 0 0; font-size: 13px; color: var(--inchiostro-2); }
 .cerca-esito .link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.pillola.pillola--persona { background: var(--accento-tinta); color: var(--accento); border-color: var(--accento); }
+.pillola.pillola--persona { color: var(--accento); }
 .pillola.pillola--persona svg { width: 14px; height: 14px; }
 .voce__note { margin-top: 6px; }
 
@@ -965,6 +1001,7 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .ricetta__descrizione { font-size: 15.5px; line-height: 1.5; color: var(--inchiostro-2); margin-top: 10px; }
 .ricetta__porzioni { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .ricetta__porzioni .etichetta-campo { margin: 0 auto 0 0; }
+.ricetta__porzioni .tondo { border: 1px solid var(--linea-forte); color: var(--inchiostro); }
 .ricetta__porzioni .tondo[disabled] { opacity: .35; pointer-events: none; }
 .ricetta__quante { min-width: 44px; text-align: center; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
 .ricetta__originali { flex: none; background: none; border: 0; padding: 6px 0 6px 4px; font: inherit; font-size: 12.5px; color: var(--accento); }
@@ -984,6 +1021,6 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .passo__testo { font-size: 16px; line-height: 1.55; margin: 0; overflow-wrap: anywhere; }
 .passo__testo b { font-weight: 600; }
 .passo__tempo { margin-top: 8px; font-variant-numeric: tabular-nums; }
-.passo__tempo.on { background: var(--accento); border-color: var(--accento); color: var(--su-accento); }
+.passo__tempo.on { color: var(--accento); box-shadow: inset 0 -2px 0 var(--accento); }
 .ricetta__note { font-size: 15px; line-height: 1.5; color: var(--inchiostro-2); white-space: pre-wrap; margin: 4px 0 0; }
 .ricetta__aiuto { margin: -10px 0 18px; }

@@ -15,7 +15,7 @@
 // Il + scrive una nota nel progetto, come nel Diario. Le note restano note del diario: cambia solo
 // dove le guardi. In un progetto condiviso le note sono della casa (7/11, core/note.js): ci sono anche quelle
 // dell'altra persona, col suo nome, e le modificate tutti e due.
-import { el, icon, toast, fascia, vuoto, attesa, toDate, meseLungo, fab, testoRicco, puntoToccato } from "../../core/ui.js";
+import { el, icon, toast, fascia, vuoto, attesa, toDate, meseLungo, fab, testoRicco, puntoToccato, titoloPagina, quanti } from "../../core/ui.js";
 import { remove, watchVisible, VIS, where } from "../../core/db.js";
 import { seguiNote, notaMia } from "../../core/note.js";
 import { getHousehold, nomeDi } from "../../core/household.js";
@@ -30,7 +30,7 @@ import { bottoneDrive, bottoneDocumento } from "../../core/cartelle.js";
 
 export const id = "progetto";
 export const title = "Progetto";
-let nomeCorrente = ""; // il titolo in testata è il nome del progetto (lo legge app.js all'arrivo, poi render)
+let nomeCorrente = ""; // il titolo della pagina è il nome del progetto (lo legge app.js all'arrivo, poi render)
 export const titoloCorrente = () => nomeCorrente;
 export const nav = false;
 const navIcon = "cartella";
@@ -55,12 +55,11 @@ export function mount(container) {
   let vista = leggi(CHIAVE_VISTA, "sintesi");
   const inCorso = new Set();    // note in analisi
   const temiAperti = new Set(); // righe della sintesi aperte
-  const titolo = document.getElementById("page-title");
   const dati = attesa(["progetto", "note", "task"], () => render());
 
   const testa = el("div");
   const daConfermare = el("div"); // proposte del progetto che non nascono da una nota (22/11: da Drive, dalla chat)
-  const pillole = el("div.segmenti", { style: "padding-top:4px" });
+  const pillole = el("div.segmenti.segmenti--schede");
   const corpo = el("div");
   const piu = fab("Nuova nota", () => nuova());
 
@@ -197,14 +196,15 @@ export function mount(container) {
     const tra = scadenzaAnalisi(note);
     if (tra != null) timerAnalisi = setTimeout(render, tra);
     nomeCorrente = progetto.name;
-    if (titolo) titolo.textContent = progetto.name;
+    titoloPagina(container, progetto.name);
     // Il colore del progetto: sulla pagina e, per il titolo e il +, su <html>.
     if (progetto.colore) document.documentElement.dataset.colore = progetto.colore; else delete document.documentElement.dataset.colore;
     container.classList.add("pagina-progetto");
     const aperti = tasks.filter((t) => !t.done).length;
+    // La riga di contesto del progetto, a parole come sotto gli altri titoli (1/12).
     const riga = [
-      `${note.length} ${note.length === 1 ? "nota" : "note"}`,
-      aperti ? `${aperti} da fare` : null,
+      note.length ? quanti(note.length, "una nota", "note") : "nessuna nota",
+      aperti ? `${quanti(aperti, "una cosa", "cose")} da fare` : null,
       progetto.visibility === VIS.SHARED ? "condiviso" : null,
     ].filter(Boolean).join(" · ");
     testa.replaceChildren(el("div.progetto__riga", {},
@@ -223,8 +223,10 @@ export function mount(container) {
 
   container.append(testa, daConfermare, pillole, corpo, piu);
 
+  // Al posto della pagina, un avviso: resta solo il titolo grande, che è del guscio.
+  const solo = (nodo) => { for (const n of [...container.children]) if (!n.classList.contains("intestazione")) n.remove(); container.append(nodo); };
   if (!progettoId) {
-    container.replaceChildren(vuoto("Nessun progetto scelto", "Apri un progetto dal menu, dal Diario o dai Task."));
+    solo(vuoto("Nessun progetto scelto", "Apri un progetto dal menu, dal Diario o dai Task."));
     return () => {};
   }
   const stop1 = watchVisible("projects", {}, (docs) => {
@@ -232,8 +234,7 @@ export function mount(container) {
     const p = docs.find((x) => x.id === progettoId);
     if (!p) {
       if (progetto) { vaiA("task"); return; }
-      container.replaceChildren(vuoto("Progetto non trovato", "Forse è stato eliminato."));
-      piu.remove();
+      solo(vuoto("Progetto non trovato", "Forse è stato eliminato."));
       return;
     }
     progetto = p;

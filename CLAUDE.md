@@ -58,11 +58,11 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 
 | file | cosa fa |
 |---|---|
-| `app.js` | guscio: accesso, barra in basso, router, service worker, versione nuova al ritorno nell'app, azioni in testata |
+| `app.js` | guscio: accesso, barra in basso, router, service worker, versione nuova al ritorno nell'app, titolo grande in cima alla vista, azioni in testata |
 | `core/barra.js` | sezioni della barra in basso per persona (`users.barra`, al più 5, anche i progetti `progetto-<id>`) |
 | `core/router.js` | router a hash: `vaiA` / `richiesto`, `sostituisci` (pagina già montata), passaggi con View Transitions |
 | `core/scorrimento.js` | scorrimento col dito tra le sezioni della barra, con la pagina accanto montata a lato |
-| `core/ui.js` | `el()`, icone, date, importi, `colonnaGiorno`, pillole e colori dei progetti, `fab` / `fabDoppio`, `attesa`, `puntoToccato` |
+| `core/ui.js` | `el()`, icone, date, importi, `colonnaGiorno`, scelte e colori dei progetti, `fab` / `fabDoppio`, `attesa`, `puntoToccato`, `contesto` / `titoloPagina`, `quanti` |
 | `core/db.js` | scritture con visibilità, ascolti condivisi (aperti 10 min dopo l'uscita), `segnala` per le notifiche |
 | `core/note.js` | chi vede le note: visibilità dal progetto, `seguiNote`, `seguiTutteLeNote`, `allineaProgetto` / `allineaNote` |
 | `core/cerca.js` | ricerca locale nelle note (senza accenti, evidenziata, estratti) e note di una persona, `mostraNoteDi` |
@@ -101,10 +101,14 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 
 ## Regole di lavoro
 
-1. **Design**: Mattia è preciso. Grammatica presa dall'app cura-del-verde: Instrument Sans/Serif,
-   icone a linea sottile, righe con filetti invece di riquadri, campi con la sola linea sotto,
-   pillole, fogli a tutta altezza. Colori solo dalle variabili in `css/base.css`.
-   Identità visiva definitiva ancora da decidere (l'icona sì, docs/STORIA.md 26/10): non inventarla senza che lo chieda.
+1. **Design**: Mattia è preciso, e usa il tema scuro: si prova prima lì. Veste «Quaderno» (1/12, scelta sua tra cinque
+   famiglie, docs/STORIA.md): Newsreader per titoli, note e numeri, Hanken Grotesk per l'interfaccia; icone a linea
+   sottile senza cerchi, righe con filetti invece di riquadri, campi con la sola linea sotto, fogli a tutta altezza.
+   **Niente pillole né tondi** («troppo stile Claude»): le scelte sono parole, quella presa è sottolineata (le classi
+   si chiamano ancora `.pillola` / `.segmenti`; in cima a una pagina `.segmenti--schede`); spunte e + quadrati; nomi
+   delle sezioni in corsivo. Titolo grande in cima alla pagina (`.intestazione`, la mette app.js) con la riga di
+   contesto (`contesto()` in ui.js; non in Congedi), e una barra stretta che resta. Colori solo dalle variabili in
+   `css/base.css`.
    Movimento come in Leghe Fantacalcio, solo opacità (durate `--t-*` in base.css): tra le sezioni
    della barra in basso nessun passaggio dalla barra, scorrimento che segue il dito col gesto (core/scorrimento.js); menu, pulsanti che portano altrove e fogli entrano sfumando
    sul fondo (uscita breve, poi entrata); indietro e chiusura con una dissolvenza breve. Niente
@@ -113,7 +117,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
    «Il diario è vuoto», «Niente da fare»… finché i dati non sono arrivati, e non compaiono a pezzi
    (`attesa` in ui.js); cambiando filtro non si svuota l'elenco. Le prove lo controllano
    (step «niente vuoto di passaggio»; il Firebase finto consegna la prima volta dopo 60 ms, come il telefono).
-2. Inserimento uniforme: in ogni pagina un + tondo in basso a destra (`fab()` in ui.js) apre il foglio
+2. Inserimento uniforme: in ogni pagina un + in basso a destra (`fab()` in ui.js) apre il foglio
    per scrivere. Invio salva appena hai scritto tutto ciò che è obbligatorio; se manca un campo
    obbligatorio, Invio ti porta lì. Quindi: spesa = descrizione → importo → salva; task, voce del
    manuale, progetto = Invio sul primo campo salva; lista = Invio aggiunge e resta aperto per la
@@ -219,10 +223,14 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
 - Ricerca nel Diario: lente in testata (scelta A del 14/11, scartati campo fisso in cima e pillola «Cerca»); toccare una
   persona nel foglio di lettura porta alle sue note (la scheda in rubrica da lì).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
+- Veste «Quaderno» (1/12, regola 1): riga di contesto sotto il titolo, **non in Congedi**; nel foglio della spesa le
+  scelte stanno dentro una frase («Pagato da te, diviso in parti uguali»); proposte con «Accetta · Scarta» a parole.
 
 ## Da verificare
 
 Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
+- **Veste «Quaderno»** (1/12): in scuro sul telefono: font caricati, titolo piccolo che compare scorrendo, scorrimento
+  tra le sezioni col titolo che segue, fogli con la tastiera, proposte strette nel Diario, tessere della Lista.
 - **Cartelle su Drive** (22/11): dopo scope `drive.file` in console e Google ricollegato da tutti e due: cartella in «D&D»
   condivisa o no; copia dopo una nota; «Apri come documento»; foto; documento cambiato e fermo 30 minuti → proposte;
   Chiedi su un documento. Consenso OAuth «In produzione» (Google Auth Platform → Pubblico).
@@ -258,8 +266,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 ## Aperti
 
 - Bozze confermate: finiscono in `notes`, che nessuna pagina mostra: una pagina, togliere la conferma o bozze vere in Gmail.
-- Riga di contesto per pagina, stile Leghe Fantacalcio (Task «2 in ritardo · 3 oggi», Spese «Ottobre · X ti deve…»).
-- Identità visiva definitiva (resto dell'app): da decidere con Mattia.
+- Veste «Quaderno»: tema chiaro da rivedere con Mattia (lui usa lo scuro); riga di contesto solo in Diario, Task, Spese,
+  Lista e Progetto; scelte dentro una frase solo nel foglio della spesa (negli altri fogli sono parole in riga).
 - Diario per progetto: lo storico delle lezioni dalle chat del progetto Claude si importa col connettore (22/11, una nota
   proposta per lezione), da fare; quante note precedenti servono;
   se la sintesi proposta rispetta le correzioni a mano. Da valutare: Fable 5.1 o Opus con `effort` alto per i progetti.

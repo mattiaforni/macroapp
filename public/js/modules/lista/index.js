@@ -14,7 +14,7 @@
 //                   puntini, troppo piccoli, e dal foglio Modifica)
 //
 // In testata, l'orologio apre la cronologia dei prodotti scansionati (modules/scansioni).
-import { el, icon, iconaDa, toast, fascia, vuoto, toDate, fab, fabDoppio } from "../../core/ui.js";
+import { el, icon, iconaDa, toast, fascia, vuoto, toDate, fab, fabDoppio, contesto, quanti } from "../../core/ui.js";
 import { vaiA } from "../../core/router.js";
 import { create, update, remove, watchVisible, VIS } from "../../core/db.js";
 import { session } from "../../core/auth.js";
@@ -295,6 +295,7 @@ export function mount(container) {
   const scansionaFab = el("button.fab.fab--sopra", { type: "button", "aria-label": "Scansiona un prodotto", title: "Scansiona un prodotto",
     onclick: () => scansionaInLista(() => items) }, icon("codice"));
   const lasciaDoppio = fabDoppio();
+  contesto(container, ""); // il posto della riga di contesto c'è da subito
 
   function compra(it) {
     update(COLL, it.id, { done: true, boughtAt: new Date(), doneBy: session.user.uid, count: (it.count || 0) + 1 });
@@ -308,6 +309,7 @@ export function mount(container) {
   function render() {
     const da = items.filter((i) => !i.done).sort((a, b) => quando(a, "addedAt") - quando(b, "addedAt"));
     const fatti = items.filter((i) => i.done).sort((a, b) => quando(b, "boughtAt") - quando(a, "boughtAt"));
+    contesto(container, da.length ? `${quanti(da.length, "una cosa", "cose")} da comprare` : "niente da comprare"); // riga di contesto (1/12)
 
     // Un gruppo per reparto, nell'ordine del giro; dentro, nell'ordine in cui le voci sono state aggiunte.
     const perReparto = new Map(REPARTI.map(([k]) => [k, []]));

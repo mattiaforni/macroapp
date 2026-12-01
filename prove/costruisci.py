@@ -14,13 +14,13 @@ fdir = os.path.join(SITE, "fonts"); os.makedirs(fdir)
 F = os.path.join(HERE, "node_modules", "@fontsource")
 faces = []
 for w in (400, 500, 600):
-    n = f"instrument-sans-latin-{w}-normal.woff2"
-    shutil.copy(os.path.join(F, "instrument-sans", "files", n), fdir)
-    faces.append(f'@font-face{{font-family:"Instrument Sans";font-weight:{w};src:url(/fonts/{n})}}')
-for st in ("normal", "italic"):
-    n = f"instrument-serif-latin-400-{st}.woff2"
-    shutil.copy(os.path.join(F, "instrument-serif", "files", n), fdir)
-    faces.append(f'@font-face{{font-family:"Instrument Serif";font-style:{st};src:url(/fonts/{n})}}')
+    n = f"hanken-grotesk-latin-{w}-normal.woff2"
+    shutil.copy(os.path.join(F, "hanken-grotesk", "files", n), fdir)
+    faces.append(f'@font-face{{font-family:"Hanken Grotesk";font-weight:{w};src:url(/fonts/{n})}}')
+for w, st in ((400, "normal"), (500, "normal"), (400, "italic")):
+    n = f"newsreader-latin-{w}-{st}.woff2"
+    shutil.copy(os.path.join(F, "newsreader", "files", n), fdir)
+    faces.append(f'@font-face{{font-family:"Newsreader";font-weight:{w};font-style:{st};src:url(/fonts/{n})}}')
 open(os.path.join(fdir, "fonts.css"), "w").write("\n".join(faces))
 
 im = '''<script type="importmap">{"imports":{

@@ -132,15 +132,15 @@ export function sceltaColore(value, onChange) {
 }
 
 /**
- * Pillola di un progetto (7/11, richiesta di Mattia: il colore caratterizza sempre il progetto): il pallino del suo
- * colore davanti al nome e, scelta, piena del colore (base.css, .pillola--progetto). Senza colore è una pillola come le altre.
+ * Un progetto tra le scelte (7/11, richiesta di Mattia: il colore caratterizza sempre il progetto): è una parola
+ * come le altre e, scelta, la sottolineatura è del suo colore (base.css, .pillola--progetto; fino al 1/12 una pillola
+ * col pallino, piena del colore quando scelta).
  */
 export function pillolaProgetto(p, { on = false, onclick } = {}) {
-  return el("button.pillola.pillola--progetto", { type: "button", class: on ? "on" : "", "data-colore": p.colore || null, onclick },
-    p.colore ? el("span.colore.colore--pallino") : null, p.name);
+  return el("button.pillola.pillola--progetto", { type: "button", class: on ? "on" : "", "data-colore": p.colore || null, onclick }, p.name);
 }
 
-/** Il "+" in basso a destra: lo stesso in ogni pagina. */
+/** Il "+" in basso a destra, quadrato: lo stesso in ogni pagina (la classe si chiama ancora fab--tondo). */
 export function fab(label, onclick) {
   return el("button.fab.fab--tondo", { type: "button", "aria-label": label, title: label, onclick }, icon("piu"));
 }
@@ -170,6 +170,39 @@ export function fascia(testo, extra) {
 export function vuoto(titolo, testo) {
   return el("div.vuoto", {}, el("b", {}, titolo), testo ? el("p", {}, testo) : null);
 }
+
+// ───────────── Titolo grande e riga di contesto ─────────────
+// Li mette app.js in cima alla vista (div.intestazione) prima di montare la pagina. Valgono anche per la pagina
+// montata a lato durante lo scorrimento tra le sezioni, che ha una vista sua: per questo si passa il contenitore.
+
+const intestazioneDi = (container) => [...(container?.children || [])].find((n) => n.classList?.contains("intestazione")) || null;
+
+/** Titolo della pagina montata in `container`, quando lo sa solo lei (la pagina Progetto: il nome del progetto). */
+export function titoloPagina(container, testo) {
+  const t = intestazioneDi(container)?.querySelector(".intestazione__titolo");
+  if (!t || t.textContent === testo) return;
+  t.textContent = testo;
+  const stretto = t.id === "page-title" ? document.getElementById("titolo-stretto") : null;
+  if (stretto) stretto.textContent = testo;
+}
+
+/**
+ * Riga di contesto sotto il titolo (1/12, scelta di Mattia): due parole su cosa c'è nella pagina («due in ritardo ·
+ * uno per oggi»). La pagina la chiede vuota appena montata (`contesto(container, "")`: il posto c'è già, niente
+ * salta) e la scrive quando ha i dati. Le pagine che non la chiamano non ce l'hanno (Congedi: no, per scelta).
+ */
+export function contesto(container, testo) {
+  const riga = intestazioneDi(container)?.querySelector(".intestazione__contesto");
+  if (!riga) return;
+  riga.hidden = false;
+  if (riga.textContent !== (testo || "")) riga.textContent = testo || "";
+}
+
+const IN_LETTERE = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci", "undici", "dodici"];
+/** Un numero come si scrive in una frase: in lettere fino a dodici, poi in cifre. */
+export const inLettere = (n) => IN_LETTERE[n] ?? String(n);
+/** «una nota», «due note», «14 note»: `uno` è il singolare, già col suo articolo. */
+export const quanti = (n, uno, tanti) => (n === 1 ? uno : `${inLettere(n)} ${tanti}`);
 
 /**
  * Prima comparsa di una pagina con più fonti di dati: si disegna quando sono arrivate tutte

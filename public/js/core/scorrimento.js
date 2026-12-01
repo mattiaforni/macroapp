@@ -2,7 +2,8 @@
 // dito e quella accanto entra dal lato (a sinistra la sezione dopo, a destra quella prima, nello
 // stesso ordine della barra); al rilascio si assesta, poi il router monta la sezione nuova. Vale
 // solo sulla pagina di una sezione, con foglio e menu chiusi; non parte dai bordi (lì c'è il gesto
-// «indietro» del telefono) né da un elenco che scorre in orizzontale. Testata e barra stanno ferme.
+// «indietro» del telefono) né da un elenco che scorre in orizzontale. La barra in alto e quella in basso stanno
+// ferme; il titolo grande, che sta in cima alla vista, si muove con la pagina.
 //
 // Come: la pagina accanto si monta davvero (`mount` del modulo) in un pannello fisso a lato
 // (`.scorro`), senza il suo + (`.scorro .fab` è nascosto: il + della pagina aperta resta fermo e
@@ -21,8 +22,9 @@ const riduci = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 /** Attiva il gesto sull'elemento (la vista) per le sezioni `ids`, nell'ordine della barra;
  *  `attuale()` dice la pagina aperta (all'avvio l'hash è vuoto, la sezione è quella predefinita),
- *  `moduloDi(id)` il modulo da montare accanto. */
-export function attivaScorrimento(elemento, ids, attuale, moduloDi) {
+ *  `moduloDi(id)` il modulo da montare accanto, `intesta(id, vista)` mette nella vista a lato il titolo grande
+ *  della pagina (lo fa il guscio, come per la vista vera): scorrendo, titolo e contenuto entrano insieme. */
+export function attivaScorrimento(elemento, ids, attuale, moduloDi, intesta) {
   const html = document.documentElement;
   let gesto = null; // { x, y, asse, verso, id, pannello, vista, smonta, finito, tracce: [{ x, t }] }
   let inCorso = false; // si sta assestando: niente gesti nuovi
@@ -61,6 +63,7 @@ export function attivaScorrimento(elemento, ids, attuale, moduloDi) {
     pannello.style.setProperty("--scorro-lato", `${g.verso * window.innerWidth}px`);
     pannello.append(vista);
     document.body.append(pannello);
+    intesta?.(id, vista);
     g.id = id; g.pannello = pannello; g.vista = vista;
     html.setAttribute("data-scorro", g.verso > 0 ? "avanti" : "indietro");
     // Il montaggio può essere asincrono: lo smontaggio si chiama quando c'è (anche a gesto già finito).
