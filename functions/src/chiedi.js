@@ -123,8 +123,9 @@ export const PROPONI_MCP = {
   description: "Propone un'azione nell'app «Debiti e Doveri»: compare tra le cose da confermare (pagina Proposte e, per un progetto, la sua pagina) e la persona la conferma con la spunta o la scarta: niente cambia senza di lei. Una chiamata per azione. Per un task da segnare fatto o da spostare e per un evento da modificare usa il codice trovato con gli strumenti task o eventi. Per una nota del diario (anche una lezione passata da importare) usa tipo «nota» con il testo, il giorno e il progetto.",
   input_schema: { ...PROPONI.input_schema, properties: {
     ...PROPONI.input_schema.properties,
-    tipo: { ...PROPONI.input_schema.properties.tipo, enum: [...PROPONI.input_schema.properties.tipo.enum, "nota", "ricetta"],
-      description: `${PROPONI.input_schema.properties.tipo.description} nota: una nota del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative).` },
+    tipo: { ...PROPONI.input_schema.properties.tipo, enum: [...PROPONI.input_schema.properties.tipo.enum, "nota", "ricetta", "congedo"],
+      description: `${PROPONI.input_schema.properties.tipo.description} nota: una nota del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative). congedo: i dati del piano dei congedi per una nascita (sezione Congedi): giorno = la nascita, prevista o avvenuta; dipendente; integrazione; reddito facoltativo. Se il piano c'è già, confermata ne corregge i dati (le cose spuntate restano).` },
+    giorno: { ...PROPONI.input_schema.properties.giorno, description: `${PROPONI.input_schema.properties.giorno.description} congedo: il giorno della nascita, previsto o vero.` },
     titolo: { type: "string", description: "nota: il titolo, una riga (facoltativo)." },
     testo: { ...PROPONI.input_schema.properties.testo, description: `${PROPONI.input_schema.properties.testo.description} nota: il testo intero della nota. ricetta: il nome della ricetta.` },
     progetto: { ...PROPONI.input_schema.properties.progetto, description: "task e nota: il nome di un progetto che c'è (facoltativo)." },
@@ -133,6 +134,10 @@ export const PROPONI_MCP = {
     // 29/11: i campi della ricetta, gli stessi della ricetta che Claude mostra in chat (porzioni di base, ingredienti con
     // quantità e unità, passi con il tempo): l'app adatta le dosi alle porzioni scelte.
     descrizione: { type: "string", description: "ricetta: una riga che la descrive (facoltativa)." },
+    // 1/12: il piano dei congedi. Chi è il genitore dipendente si dice rispetto a chi scrive in chat; l'altra è l'autonoma.
+    dipendente: { type: "string", enum: ["io", "altra"], description: "congedo: chi è il genitore dipendente, «io» (chi scrive in chat) o «altra» (l'altra persona della casa). L'altro genitore è l'autonoma in Gestione separata." },
+    integrazione: { type: "number", description: "congedo: punti percentuali che l'azienda del dipendente aggiunge all'indennità INPS del congedo parentale (es. 20; 0 se niente)." },
+    reddito: { type: "number", description: "congedo: reddito annuo dell'autonoma in euro, per le stime (facoltativo)." },
     porzioni: { type: "integer", description: "ricetta: per quante porzioni sono scritte le dosi (predefinito 4)." },
     ingredienti: { type: "array", description: "ricetta: gli ingredienti, nell'ordine in cui si usano.", items: { type: "object", properties: {
       nome: { type: "string", description: "Il nome, senza la dose («farina 00», «uova», «spicchi d'aglio» va scritto come nome «aglio» con unità «spicchio»)." },
@@ -172,9 +177,10 @@ function passoDi(nome, x = {}) {
  * modello (n1, s2, t3…) → { tipo, id, titolo, sotto, link? }, per le fonti della risposta.
  * `stabili` (connettore MCP, 22/11): ogni chiamata è a sé, quindi i codici portano l'id («n:<id>», «e:<calendario>|<id>»,
  * «d:<progetto>|<file>») e un codice non visto in questa chiamata si ritrova dal database, sempre tra le cose che la
- * persona vede. `conNota`: `proponi` accetta anche il tipo «nota»; `conRicetta` (29/11): anche il tipo «ricetta».
+ * persona vede. `conNota`: `proponi` accetta anche il tipo «nota»; `conRicetta` (29/11): anche il tipo «ricetta»;
+ * `conCongedo` (1/12): anche il tipo «congedo», i dati del piano dei congedi.
  */
-export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, tokenPer = null, casa = {}, utente = {}, stabili = false, conNota = false, conRicetta = false }) {
+export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, tokenPer = null, casa = {}, utente = {}, stabili = false, conNota = false, conRicetta = false, conCongedo = false }) {
   const fonti = new Map();
   const conta = {};
   const documentiVisti = new Map(); // codice → { f, p } (per leggi_documento)
@@ -443,6 +449,23 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
           // La ricetta è della casa, salvo che si dica di no: confermata entra nella Cucina, dove le dosi si adattano.
           p = { kind: "recipe", payload: { nome: testo.slice(0, 120), descrizione: s(x.descrizione).slice(0, 600), porzioni: porzioni >= 1 && porzioni <= 100 ? porzioni : 4,
             ingredienti: ingr, passi, note: s(x.note).slice(0, 3000), visibilita: x.condivisa === false || !hid ? "private" : "shared" } };
+          break;
+        }
+        case "congedo": {
+          if (!conCongedo) return { errore: `Tipo sconosciuto: ${tipo}.` };
+          if (!g) return { errore: "congedo: manca il giorno della nascita (AAAA-MM-GG)." };
+          const chi = s(x.dipendente) || "io";
+          if (!["io", "altra"].includes(chi)) return { errore: "congedo: dipendente è «io» o «altra»." };
+          const altra = (casa.members || []).find((m) => m !== uid) || null;
+          if (chi === "altra" && !altra) return { errore: "congedo: nella casa non c'è un'altra persona: il dipendente può essere solo chi scrive." };
+          const quota = x.integrazione == null || x.integrazione === "" ? 0 : Number(x.integrazione);
+          if (!Number.isFinite(quota) || quota < 0 || quota > 70) return { errore: "congedo: integrazione in punti percentuali, da 0 a 70." };
+          const reddito = x.reddito == null || x.reddito === "" ? null : Number(x.reddito);
+          if (reddito != null && !(Number.isFinite(reddito) && reddito >= 0 && reddito < 10000000)) return { errore: "congedo: reddito annuo in euro." };
+          // Un piano per casa: se c'è già, la proposta ne corregge i dati (le spunte restano).
+          const gia = (await visibili("leave_plans", "createdAt", 5))[0] || null;
+          p = { kind: "leave_plan", payload: { nascita: g, dipendente: chi === "io" ? uid : altra, integrazione: quota, reddito: reddito || null,
+            pianoId: gia?.id || null, visibilita: hid ? "shared" : "private" } };
           break;
         }
         default:

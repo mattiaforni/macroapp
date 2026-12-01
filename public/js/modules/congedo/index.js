@@ -9,9 +9,13 @@
 // Il modulo è di tutti e due: chi guarda è «Tu», l'altra persona ha il suo nome (dalla casa), e i testi dei fogli le parlano
 // in seconda persona (core/congedo.js, `persona`). In alto tre pillole, come nella pagina Progetto: Insieme, Tu e l'altra
 // persona, in quest'ordine per chiunque guardi (la vista ricordata è il ruolo, `dip` o `aut`). Ogni vista ha
-// le sue scadenze, con il giorno a sinistra e la spunta a destra come i task (le spunte sono della casa: le vedete in
-// due), e sotto «Cosa spetta»: righe che aprono un foglio di sola lettura. In Insieme ci sono le scadenze di tutti,
-// con il nome di chi tocca, i sostegni, le cose da verificare, le fonti e i dati del piano.
+// (sera del 1/12, richiesta di Mattia: «l'artifact è molto più figo», «ci volevo i link alle pagine dei servizi»), dall'alto:
+// «Adesso» (le scadenze in ritardo o entro 45 giorni), «Il primo anno» (i periodi su una linea, dai tre mesi prima della
+// nascita ai dodici dopo, con la nascita e oggi), «Quanto entra» (le righe di «Cosa spetta» con la percentuale pagata a
+// destra; in Insieme quelle di tutti e due, sotto il nome di ciascuno), «Più avanti», «Fatte» e, in Insieme, «Per tutti
+// e due» (incastro dei mesi, sostegni, verifiche, fonti) e i dati del piano. Le scadenze hanno il giorno a sinistra e la
+// spunta a destra come i task (le spunte sono della casa: le vedete in due) e, dove c'è, il link alla pagina del servizio;
+// i fogli di «Cosa spetta» finiscono con le pagine dove si fa la domanda.
 // Senza piano: il + in basso a destra apre il foglio dei dati (data, chi è dipendente, integrazione, reddito). Con il
 // piano il + non c'è: non c'è niente da aggiungere, i dati si correggono dalla riga «Dati del piano».
 import { el, icon, toast, fascia, vuoto, fab, attesa, colonnaGiorno, testoRicco, nomeProprio } from "../../core/ui.js";
@@ -19,7 +23,7 @@ import { create, update, remove, watchVisible, VIS } from "../../core/db.js";
 import { session } from "../../core/auth.js";
 import { getHousehold } from "../../core/household.js";
 import { openSheet } from "../../components/sheet.js";
-import { giorno, dataLunga, scadenze, strumenti, integrazione, FONTI, persona } from "../../core/congedo.js";
+import { giorno, dataLunga, scadenze, strumenti, integrazione, FONTI, persona, anno } from "../../core/congedo.js";
 
 export const id = "congedo";
 export const title = "Congedi";
@@ -56,9 +60,17 @@ function persone(piano, casa, dipendente = piano?.dipendente) {
     ordine: aut === io ? ["insieme", "aut", "dip"] : ["insieme", "dip", "aut"] };
 }
 
-/** Foglio di sola lettura di una riga di «Cosa spetta». */
+/** Una pagina di un servizio come riga che apre il sito (fuori dall'app). */
+const rigaPagina = (f) => el("a.riga", { href: f.url, target: "_blank", rel: "noopener" },
+  el("div.testo", {}, el("b", {}, f.nome)), icon("freccia", "riga__freccia"));
+
+/** Foglio di sola lettura di una riga di «Cosa spetta», con le pagine dove si fa la domanda in fondo. */
 function apriStrumento(s) {
-  openSheet({ title: s.titolo, body: el("div.sintesi-testo", { style: "margin-top:14px" }, ...testoRicco(s.testo)) });
+  openSheet({ title: s.titolo, body: [
+    el("div.sintesi-testo", { style: "margin-top:14px" }, ...testoRicco(s.testo)),
+    s.pagine?.length ? fascia("Dove si chiede") : null,
+    ...(s.pagine || []).map(rigaPagina),
+  ].filter(Boolean) });
 }
 
 function apriFonti() {
@@ -66,10 +78,42 @@ function apriFonti() {
     title: "Fonti",
     body: [
       el("p.meta", { style: "margin-top:14px" }, "Le pagine lette il 1° dicembre 2026 per scrivere queste regole. CCNL, manovra e misura regionale vengono da fonti secondarie."),
-      ...FONTI.map((f) => el("a.riga", { href: f.url, target: "_blank", rel: "noopener" },
-        el("div.testo", {}, el("b", {}, f.nome)), icon("freccia", "riga__freccia"))),
+      ...FONTI.map(rigaPagina),
     ],
   });
+}
+
+/**
+ * Il primo anno su una linea: mesi in alto (il nome ogni due, con l'anno a gennaio), una riga per periodo col nome sopra
+ * la barra, la nascita a tratti e oggi. Le barre di chi guarda hanno il colore d'accento, quelle dell'altra persona
+ * l'inchiostro, le ipotesi sono a tratti. `ruolo` filtra i periodi di una persona («insieme» = tutti).
+ */
+export function lineaAnno(piano, chi, ruolo = "insieme") {
+  const a = anno(piano);
+  if (!a) return null;
+  const tot = a.fine - a.inizio;
+  const x = (d) => `${Math.max(0, Math.min(100, ((d - a.inizio) / tot) * 100)).toFixed(2)}%`;
+  const righe = a.righe.filter((r) => ruolo === "insieme" || r.chi === ruolo);
+  const chiDi = (r) => (r.chi === "insieme" ? "insieme" : chi[r.chi]?.tu ? "tu" : "altra");
+  const oggi = new Date();
+  const MESI3 = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+  return el("div.anno", { role: "img", "aria-label": `Il primo anno: ${righe.map((r) => r.nome).join(", ")}` },
+    // Un mese sì e uno no; l'anno sul primo nome e sul primo di ogni anno nuovo.
+    el("div.anno__mesi", {}, ...a.mesi.map((m, i, tutti) => {
+      const nome = i % 2 === 0;
+      const anno = nome && (i === 0 || tutti[i - 2]?.getFullYear() !== m.getFullYear());
+      return el("span", { style: `left:${x(m)}`, class: nome ? "anno__nome-mese" : "" },
+        nome ? `${MESI3[m.getMonth()]}${anno ? ` ${String(m.getFullYear()).slice(2)}` : ""}` : "");
+    })),
+    el("div.anno__righe", {},
+      ...righe.map((r) => el("div.anno__riga", { "data-id": r.id, class: `anno__riga--${chiDi(r)}${r.ipotesi ? " anno__riga--ipotesi" : ""}` },
+        el("span.anno__nome", { style: `margin-left:min(${x(r.da)}, calc(100% - 13em))` }, r.nome),
+        el("span.anno__barra", { style: `left:${x(r.da)};width:calc(${x(r.a)} - ${x(r.da)})` }))),
+      el("span.anno__segno.anno__segno--nascita", { style: `left:${x(a.nascita)}` }, el("small", {}, "nascita")),
+      // «oggi» a sinistra della sua riga (di solito viene prima della nascita), a destra se è troppo vicino al bordo.
+      oggi >= a.inizio && oggi < a.fine ? el("span.anno__segno.anno__segno--oggi", { style: `left:${x(oggi)}`,
+        class: (oggi - a.inizio) / tot < 0.12 ? "" : "anno__segno--sinistra" }, el("small", {}, "oggi")) : null,
+    ));
 }
 
 /** Foglio dei dati del piano: nuovo (dal +) o da correggere. Invio sulla data salva: è l'unico campo obbligatorio. */
@@ -143,14 +187,16 @@ export function mount(container) {
       s.data && s.data.getFullYear() !== oggi.getFullYear() ? String(s.data.getFullYear()) : null].filter(Boolean).join(" · ");
     return el("div.riga.riga--task.riga--a-capo", { class: fatta ? "fatta" : "", "data-id": s.id },
       colonna,
-      el("div.testo", {}, el("b", {}, s.testo), sotto ? el("span", {}, sotto) : null),
+      el("div.testo", {}, el("b", {}, s.testo), sotto ? el("span", {}, sotto) : null,
+        s.pagina && !fatta ? el("a.riga__link", { href: s.pagina.url, target: "_blank", rel: "noopener" },
+          /inps\.it\//.test(s.pagina.url) ? "Apri la scheda INPS" : "Apri la pagina", icon("freccia")) : null),
       el("button.spunta", { type: "button", "aria-label": fatta ? "Riapri" : "Fatto", onclick: () => spunta(s, fatta) }, icon("spunta")));
   }
 
   const rigaStrumento = (s) => el("div.riga", { "data-id": s.id, onclick: () => apriStrumento(s) },
     el("div.pallino", {}, icon(s.icona)),
     el("div.testo", {}, el("b", {}, s.titolo), el("span", {}, s.sotto)),
-    icon("freccia", "riga__freccia"));
+    s.valore ? el("div.riga__valore.display", {}, s.valore) : icon("freccia", "riga__freccia"));
 
   function render() {
     if (!dati.pronta()) return;
@@ -172,18 +218,32 @@ export function mount(container) {
     const mie = scadenze(piano).filter((s) => vista === "insieme" || s.chi === vista);
     const aperte = mie.filter((s) => !fatte.has(s.id));
     const chiuse = mie.filter((s) => fatte.has(s.id));
-    const cose = strumenti(piano, p.chi).filter((s) => s.chi === vista);
+    // Adesso: in ritardo o entro 45 giorni; il resto più avanti.
+    const entro = new Date(); entro.setHours(0, 0, 0, 0); entro.setDate(entro.getDate() + 45);
+    const adesso = aperte.filter((s) => s.data && s.data <= entro);
+    const avanti = aperte.filter((s) => !adesso.includes(s));
+    const tutte = strumenti(piano, p.chi);
+    const cose = (ruolo) => tutte.filter((s) => s.chi === ruolo);
     const n = giorno(piano.nascita);
     const quota = integrazione(piano);
+    // Quanto entra: in Insieme le cose di tutti e due, prima chi guarda, ognuna sotto il nome.
+    const ruoli = vista === "insieme" ? p.ordine.filter((r) => r !== "insieme") : [vista];
+    const quanto = ruoli.flatMap((r) => [vista === "insieme" ? el("div.quanto__chi", {}, p.nomi[r]) : null, ...cose(r).map(rigaStrumento)]);
 
     corpo.replaceChildren(...[
-      fascia("Scadenze"),
-      ...aperte.map((s) => rigaScadenza(s, p, fatte)),
-      !aperte.length ? el("p.meta", { style: "padding:12px 0" }, "Tutto fatto.") : null,
+      adesso.length ? fascia("Adesso") : null,
+      ...adesso.map((s) => rigaScadenza(s, p, fatte)),
+      fascia("Il primo anno"),
+      lineaAnno(piano, p.chi, vista),
+      fascia("Quanto entra"),
+      ...quanto,
+      avanti.length ? fascia(adesso.length ? "Più avanti" : "Scadenze") : null,
+      ...avanti.map((s) => rigaScadenza(s, p, fatte)),
+      !aperte.length ? el("p.meta", { style: "padding:12px 0" }, "Scadenze: tutto fatto.") : null,
       chiuse.length ? fascia("Fatte") : null,
       ...chiuse.map((s) => rigaScadenza(s, p, fatte)),
-      fascia(vista === "insieme" ? "Per tutti e due" : "Cosa spetta"),
-      ...cose.map(rigaStrumento),
+      vista === "insieme" ? fascia("Per tutti e due") : null,
+      ...(vista === "insieme" ? cose("insieme").map(rigaStrumento) : []),
       vista === "insieme" ? el("div.riga", { "data-id": "fonti", onclick: apriFonti },
         el("div.pallino", {}, icon("info")), el("div.testo", {}, el("b", {}, "Fonti"), el("span", {}, "schede INPS e pagine lette")),
         icon("freccia", "riga__freccia")) : null,

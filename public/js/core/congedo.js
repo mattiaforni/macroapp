@@ -50,27 +50,53 @@ export const stimaMaternita = (reddito) => (reddito / 365) * 0.8 * 151;
 export const stimaParentale = (reddito) => (reddito / 365) * 0.3 * 30;
 
 /**
- * Le cose da fare, con la data calcolata dalla nascita: [{ id, chi, data (Date | null), testo, sotto }], in ordine di
+ * Le cose da fare, con la data calcolata dalla nascita: [{ id, chi, data (Date | null), testo, sotto, pagina? }], in ordine di
  * data; quelle senza un giorno preciso in fondo. Gli id restano fermi: sono quelli segnati in `piano.fatte`.
  */
 export function scadenze(piano) {
   const n = giorno(piano?.nascita);
   if (!n) return [];
   const voci = [
-    { id: "maternita", chi: "aut", data: piuMesi(n, -2), testo: "Domanda di indennità di maternità", sotto: "all'INPS, meglio prima che inizi il periodo; il medico invia il certificato di gravidanza" },
-    { id: "paternita-inizio", chi: "dip", data: piuMesi(n, -2), testo: "Primo giorno utile per la paternità", sotto: "i 10 giorni si possono usare da qui" },
+    { id: "maternita", chi: "aut", data: piuMesi(n, -2), testo: "Domanda di indennità di maternità", sotto: "all'INPS, meglio prima che inizi il periodo; il medico invia il certificato di gravidanza", pagina: PAGINE.maternita },
+    { id: "paternita-inizio", chi: "dip", data: piuMesi(n, -2), testo: "Primo giorno utile per la paternità", sotto: "i 10 giorni si possono usare da qui", pagina: PAGINE.paternita },
     { id: "paternita-avviso", chi: "dip", data: piuGiorni(n, -5), testo: "Comunicare all'azienda i giorni di paternità", sotto: "per iscritto, almeno 5 giorni prima" },
     { id: "nascita", chi: "insieme", data: n, testo: "Nascita", sotto: "dichiarazione in ospedale o in Comune, codice fiscale" },
-    { id: "riposi", chi: "dip", data: piuGiorni(n, 1), testo: "Domanda dei riposi giornalieri", sotto: "a INPS e azienda, prima del primo giorno d'uso" },
-    { id: "parto", chi: "aut", data: piuGiorni(n, 30), testo: "Comunicare all'INPS la data del parto", sotto: "entro 30 giorni" },
-    { id: "isee", chi: "insieme", data: piuGiorni(n, 40), testo: "ISEE con il neonato nel nucleo", sotto: "serve per assegno unico, bonus e nido" },
+    { id: "riposi", chi: "dip", data: piuGiorni(n, 1), testo: "Domanda dei riposi giornalieri", sotto: "a INPS e azienda, prima del primo giorno d'uso", pagina: PAGINE.riposi },
+    { id: "parto", chi: "aut", data: piuGiorni(n, 30), testo: "Comunicare all'INPS la data del parto", sotto: "entro 30 giorni", pagina: PAGINE.maternita },
+    { id: "isee", chi: "insieme", data: piuGiorni(n, 40), testo: "ISEE con il neonato nel nucleo", sotto: "serve per assegno unico, bonus e nido", pagina: PAGINE.isee },
     { id: "maternita-fine", chi: "aut", data: piuMesi(n, 3), testo: "Fine dell'indennità di maternità", sotto: "un mese dopo con il periodo flessibile" },
-    { id: "assegno", chi: "insieme", data: piuGiorni(n, 120), testo: "Assegno unico e bonus nuovi nati", sotto: "entro 120 giorni dalla nascita" },
+    { id: "assegno", chi: "insieme", data: piuGiorni(n, 120), testo: "Assegno unico e bonus nuovi nati", sotto: "entro 120 giorni dalla nascita", pagina: PAGINE.assegno },
     { id: "paternita-fine", chi: "dip", data: piuMesi(n, 5), testo: "Ultimo giorno per i 10 giorni di paternità", sotto: "cinque mesi dalla nascita" },
     { id: "riposi-fine", chi: "dip", data: piuMesi(n, 12), testo: "Fine dei riposi giornalieri", sotto: "primo compleanno" },
-    { id: "nido", chi: "insieme", data: null, testo: "Iscrizione al nido e bando Nidi gratis", sotto: "in primavera, per settembre" },
+    { id: "nido", chi: "insieme", data: null, testo: "Iscrizione al nido e bando Nidi gratis", sotto: "in primavera, per settembre", pagina: PAGINE.nidiGratis },
   ];
   return voci.sort((a, b) => (a.data ? a.data.getTime() : Infinity) - (b.data ? b.data.getTime() : Infinity));
+}
+
+/**
+ * Il primo anno su una linea (1/12, come nella pagina fatta in chat): dai tre mesi prima della nascita ai dodici dopo.
+ * Ritorna { inizio, fine, nascita, mesi: [Date] (primo di ogni mese), righe: [{ id, chi, nome, da, a, ipotesi }] };
+ * null senza una data di nascita valida. Le ipotesi (parentale dopo la maternità, nido a settembre) si disegnano a tratti.
+ */
+export function anno(piano) {
+  const n = giorno(piano?.nascita);
+  if (!n) return null;
+  const p = percentuali(piano);
+  const inizio = new Date(n.getFullYear(), n.getMonth() - 3, 1);
+  const fine = new Date(n.getFullYear(), n.getMonth() + 13, 1);
+  const mesi = [];
+  for (let d = new Date(inizio); d < fine; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) mesi.push(d);
+  // Il nido: il primo settembre in cui il bambino ha almeno tre mesi (Nidi gratis va dai 3 ai 36 mesi).
+  const tre = piuMesi(n, 3);
+  const nido = new Date(tre.getMonth() <= 8 && !(tre.getMonth() === 8 && tre.getDate() > 1) ? tre.getFullYear() : tre.getFullYear() + 1, 8, 1);
+  const righe = [
+    { id: "maternita", chi: "aut", nome: "Indennità di maternità, 80%", da: piuMesi(n, -2), a: piuMesi(n, 3) },
+    { id: "paternita", chi: "dip", nome: "Paternità, finestra dei 10 giorni", da: piuMesi(n, -2), a: piuMesi(n, 5) },
+    { id: "riposi", chi: "dip", nome: "Riposi giornalieri, 2 ore al giorno", da: n, a: piuMesi(n, 12) },
+    { id: "parentale", chi: "dip", nome: `Parentale al ${p.alta}%, un'ipotesi`, da: piuMesi(n, 3), a: piuMesi(n, 6), ipotesi: true },
+    { id: "nido", chi: "insieme", nome: "Nido, se l'ISEE lo consente", da: nido, a: fine, ipotesi: true },
+  ].filter((r) => r.da < fine);
+  return { inizio, fine, nascita: n, mesi, righe };
 }
 
 /**
@@ -89,7 +115,8 @@ export function persona({ tu = false, nome = "" } = {}) {
 }
 
 /**
- * Cosa spetta, come righe che si aprono: [{ id, chi, icona, titolo, sotto, testo }]. `sotto` è la riga breve sotto il
+ * Cosa spetta, come righe che si aprono: [{ id, chi, icona, titolo, sotto, valore?, testo, pagine? }]. `valore` è la
+ * percentuale pagata, a destra della riga; `pagine` le pagine dei servizi in fondo al foglio. `sotto` è la riga breve sotto il
  * titolo, `testo` il foglio di lettura. Senza una data di nascita valida i periodi restano senza date.
  */
 export function strumenti(piano, chi = { dip: { tu: true }, aut: { tu: false } }) {
@@ -103,7 +130,7 @@ export function strumenti(piano, chi = { dip: { tu: true }, aut: { tu: false } }
 
   return [
     {
-      id: "paternita", chi: "dip", icona: "calendario", titolo: "Congedo di paternità", sotto: "10 giorni lavorativi · 100%",
+      id: "paternita", chi: "dip", icona: "calendario", titolo: "Congedo di paternità", sotto: "10 giorni lavorativi, anche separati", valore: "100%", pagine: [PAGINE.paternita],
       testo: `10 giorni lavorativi pagati al 100%, dal ${il(n && piuMesi(n, -2))} al ${il(n && piuMesi(n, 5))}.
 
 - A giorni, anche separati. Non a ore.
@@ -115,7 +142,7 @@ export function strumenti(piano, chi = { dip: { tu: true }, aut: { tu: false } }
 ${D.Fa("Comunichi", "comunica")} all'azienda le date per iscritto, almeno 5 giorni prima. Nessuna domanda all'INPS: l'indennità arriva in busta paga.`,
     },
     {
-      id: "parentale", chi: "dip", icona: "persone", titolo: "Congedo parentale", sotto: `3 mesi al ${p.alta}% · poi ${p.bassa}% fino al sesto`,
+      id: "parentale", chi: "dip", icona: "persone", titolo: "Congedo parentale", sotto: `3 mesi, poi ${p.bassa}% fino al sesto`, valore: `${p.alta}%`, pagine: [PAGINE.parentale, PAGINE.ccnl],
       testo: `${D.Fa("Hai", "ha")} fino a 6 mesi, 7 se ne ${D.v("prendi", "prende")} almeno 3. Dal giorno dopo la nascita fino ai 14 anni.
 
 ## Quanto
@@ -137,7 +164,7 @@ ${D.Fa("Comunichi", "comunica")} all'azienda le date per iscritto, almeno 5 gior
 - L'azienda anticipa l'indennità. L'INPS ha 55 giorni per rispondere, ma non serve aspettare.`,
     },
     {
-      id: "riposi", chi: "dip", icona: "orologio", titolo: "Riposi giornalieri", sotto: `2 ore al giorno · 100%${n ? ` · fino al ${dataBreve(piuMesi(n, 12))}` : ""}`,
+      id: "riposi", chi: "dip", icona: "orologio", titolo: "Riposi giornalieri", sotto: `2 ore al giorno${n ? ` fino al ${dataBreve(piuMesi(n, 12))}` : ""}`, valore: "100%", pagine: [PAGINE.riposi, PAGINE.circolare140],
       testo: `2 ore al giorno pagate al 100% fino al ${il(n && piuMesi(n, 12))}. Spettano ${D.a} perché ${A.fa("sei autonoma", "è autonoma")}.
 
 - 2 ore con un orario giornaliero di almeno 6 ore, 1 ora sotto.
@@ -149,12 +176,12 @@ ${D.Fa("Comunichi", "comunica")} all'azienda le date per iscritto, almeno 5 gior
 Domanda online all'INPS e all'azienda, prima del primo giorno. Si usano subito, senza attendere l'esito. Con l'azienda si concorda se entrare dopo o uscire prima.`,
     },
     {
-      id: "malattia", chi: "dip", icona: "salute", titolo: "Malattia del figlio", sotto: "senza limite fino a 3 anni · non retribuita",
+      id: "malattia", chi: "dip", icona: "salute", titolo: "Malattia del figlio", sotto: "senza limite fino a 3 anni, non retribuita", valore: "0%",
       testo: `Fino ai 3 anni senza limite di giorni; dai 3 ai 14 anni, 10 giorni l'anno per genitore. Non retribuita, con il certificato del pediatra.`,
     },
     {
       id: "maternita", chi: "aut", icona: "calendario", titolo: "Indennità di maternità",
-      sotto: r ? `5 mesi · 80% del reddito · circa ${euro(stimaMaternita(r))}` : "5 mesi · 80% del reddito",
+      sotto: r ? `5 mesi, circa ${euro(stimaMaternita(r))} lordi` : "5 mesi, anche lavorando", valore: "80%", pagine: [PAGINE.maternita, PAGINE.freelance],
       testo: `5 mesi più il giorno del parto, all'80% del reddito, pagati dall'INPS con bonifico. ${A.Fa("Puoi", "può")} continuare a lavorare e fatturare.
 
 ## Periodo
@@ -178,7 +205,7 @@ Domanda online all'INPS e all'azienda, prima del primo giorno. Si usano subito, 
     },
     {
       id: "dopo", chi: "aut", icona: "scambio", titolo: "Dopo la maternità",
-      sotto: r ? `parentale al 30%: circa ${euro(stimaParentale(r))} al mese` : "riprendere, parentale al 30% o contributo",
+      sotto: r ? `parentale: circa ${euro(stimaParentale(r))} al mese` : "parentale al 30% o contributo nido", valore: "30%", pagine: [PAGINE.parentaleGS, PAGINE.manovra],
       testo: `Tre strade, anche combinate.
 
 ## Riprendere a lavorare
@@ -208,7 +235,7 @@ Mentre ${D.fa("usi i tuoi", "usa i suoi")} mesi di parentale pagati al ${p.alta}
 Regola d'incastro: quando ${A.fa("sei", "è")} in congedo parentale, ${D.fa("perdi", "perde")} i riposi giornalieri.`,
     },
     {
-      id: "sostegni", chi: "insieme", icona: "regalo", titolo: "Sostegni da chiedere", sotto: "assegno unico, bonus nuovi nati, nido",
+      id: "sostegni", chi: "insieme", icona: "regalo", titolo: "Sostegni da chiedere", sotto: "assegno unico, bonus nuovi nati, nido", pagine: [PAGINE.assegno, PAGINE.bonus, PAGINE.isee, PAGINE.bonusNido, PAGINE.nidiGratis, PAGINE.toscana],
       testo: `## Assegno unico
 Mensile, in base all'ISEE; spetta anche senza ISEE, all'importo minimo. Fa domanda uno dei due, dopo la nascita. Decorre dal settimo mese di gravidanza: entro il ${il(n && piuGiorni(n, 120))} per non perdere gli arretrati.
 
@@ -225,7 +252,7 @@ Nidi gratis della Regione più bonus nido INPS: fino a 800 euro al mese, con ISE
 100 euro l'anno su una posizione INPS intestata al bambino, per i nati dal 2027.`,
     },
     {
-      id: "verifiche", chi: "insieme", icona: "avviso", titolo: "Da verificare", sotto: "manovra 2027, cassa, ISEE",
+      id: "verifiche", chi: "insieme", icona: "avviso", titolo: "Da verificare", sotto: "manovra 2027, cassa, ISEE", pagine: [PAGINE.manovra, PAGINE.toscana],
       testo: `Al 1° dicembre 2026 la manovra 2027 è in Commissione Bilancio alla Camera e va approvata entro il 31 dicembre. Fino ad allora il piano si regge sui 3 mesi all'80%.
 
 - ${A.v("La tua iscrizione", `L'iscrizione di ${A.nome}`)} alla Gestione separata: conferma dal cassetto previdenziale.
@@ -242,18 +269,27 @@ Ricognizione su fonti pubbliche, non una consulenza.`,
   ];
 }
 
+/**
+ * Le pagine dei servizi (1/12, richiesta di Mattia: «ci volevo i link alle pagine dei servizi»): le schede INPS dove si
+ * fa la domanda e le pagine di Regione e Comune. Le usano le scadenze, i fogli di «Cosa spetta» e le Fonti.
+ */
+export const PAGINE = {
+  paternita: { nome: "INPS, congedo di paternità obbligatorio", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.congedo-di-paternit-obbligatorio-58988.congedo-di-paternit-obbligatorio.html" },
+  parentale: { nome: "INPS, congedo parentale dei dipendenti", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50583.indennit-di-congedo-parentale-per-lavoratrici-e-lavoratori-dipendenti.html" },
+  riposi: { nome: "INPS, riposi giornalieri", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50581.indennit-per-riposi-giornalieri-per-padri-e-madri-dipendenti.html" },
+  circolare140: { nome: "INPS, circolare 140/2019: riposi del padre con madre autonoma", url: "https://servizi2.inps.it/CircolariZIP/Circolare%20numero%20140%20del%2018-11-2019.pdf" },
+  maternita: { nome: "INPS, maternità della Gestione separata", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.indennit-di-maternit-paternit-per-lavoratrici-e-lavoratori-iscritti-alla-gestione-separata-58666.indennit-di-maternit-paternit-per-lavoratrici-e-lavoratori-iscritti-alla-gestione-separata.html" },
+  freelance: { nome: "INPS, maternità e paternità da freelance", url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2025.09.maternit-e-paternit-da-freelance.html" },
+  parentaleGS: { nome: "INPS, congedo parentale della Gestione separata", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50290.indennit-per-congedo-parentale-per-lavoratrici-e-lavoratori-iscritti-alla-gestione-separata.html" },
+  assegno: { nome: "INPS, assegno unico", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-unico-e-universale-per-i-figli-a-carico-55984.assegno-unico-e-universale-per-i-figli-a-carico.html" },
+  bonus: { nome: "INPS, bonus nuovi nati", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.bonus-nuovi-nati.html" },
+  isee: { nome: "INPS, ISEE precompilato", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.Portale-unico-ISEE.html" },
+  bonusNido: { nome: "INPS, bonus asilo nido", url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2026.03.bonus-asilo-nido-2026-attivo-il-servizio-per-la-domanda.html" },
+  nidiGratis: { nome: "Nidi gratis, Regione Toscana (ANCI Toscana)", url: "https://ancitoscana.it/nidi-gratis-2026-bando-per-le-famiglie/" },
+  toscana: { nome: "«Si nasce in Toscana» (intoscana)", url: "https://www.intoscana.it/it/si-nasce-in-toscana-dalla-regione-dieci-milioni-di-euro-per-sostenere-la-natalita/" },
+  ccnl: { nome: "CCNL Terziario, art. 198 (Lexplain)", url: "https://www.lexplain.it/congedo-parentale-dopo-il-rinnovo-del-contratto-commercio-2024/" },
+  manovra: { nome: "Manovra 2027 articolo per articolo (Ticonsiglio)", url: "https://www.ticonsiglio.com/legge-di-bilancio-2027/" },
+};
+
 /** Le pagine lette per scrivere le regole: [{ nome, url }]. */
-export const FONTI = [
-  { nome: "INPS, congedo di paternità obbligatorio", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.congedo-di-paternit-obbligatorio-58988.congedo-di-paternit-obbligatorio.html" },
-  { nome: "INPS, congedo parentale dei dipendenti", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50583.indennit-di-congedo-parentale-per-lavoratrici-e-lavoratori-dipendenti.html" },
-  { nome: "INPS, riposi giornalieri", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50581.indennit-per-riposi-giornalieri-per-padri-e-madri-dipendenti.html" },
-  { nome: "INPS, circolare 140/2019: riposi del padre con madre autonoma", url: "https://servizi2.inps.it/CircolariZIP/Circolare%20numero%20140%20del%2018-11-2019.pdf" },
-  { nome: "INPS, maternità e paternità da freelance", url: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2025.09.maternit-e-paternit-da-freelance.html" },
-  { nome: "INPS, congedo parentale della Gestione separata", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50290.indennit-per-congedo-parentale-per-lavoratrici-e-lavoratori-iscritti-alla-gestione-separata.html" },
-  { nome: "INPS, bonus nuovi nati", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.bonus-nuovi-nati.html" },
-  { nome: "INPS, assegno unico", url: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-unico-e-universale-per-i-figli-a-carico-55984.assegno-unico-e-universale-per-i-figli-a-carico.html" },
-  { nome: "CCNL Terziario, art. 198 (Lexplain)", url: "https://www.lexplain.it/congedo-parentale-dopo-il-rinnovo-del-contratto-commercio-2024/" },
-  { nome: "Manovra 2027 articolo per articolo (Ticonsiglio)", url: "https://www.ticonsiglio.com/legge-di-bilancio-2027/" },
-  { nome: "«Si nasce in Toscana» (intoscana)", url: "https://www.intoscana.it/it/si-nasce-in-toscana-dalla-regione-dieci-milioni-di-euro-per-sostenere-la-natalita/" },
-  { nome: "Nidi gratis 2026/27 (ANCI Toscana)", url: "https://ancitoscana.it/nidi-gratis-2026-bando-per-le-famiglie/" },
-];
+export const FONTI = Object.values(PAGINE);

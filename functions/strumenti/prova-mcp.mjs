@@ -148,6 +148,8 @@ assert.equal(strumenti.find((x) => x.name === "cerca_note").annotations.readOnly
 assert.equal(strumenti.find((x) => x.name === "proponi").annotations.readOnlyHint, false);
 assert.ok(strumenti.find((x) => x.name === "proponi").inputSchema.properties.tipo.enum.includes("nota"));
 assert.ok(strumenti.find((x) => x.name === "proponi").inputSchema.properties.tipo.enum.includes("ricetta"));
+assert.ok(strumenti.find((x) => x.name === "proponi").inputSchema.properties.tipo.enum.includes("congedo"));
+assert.deepEqual(strumenti.find((x) => x.name === "proponi").inputSchema.properties.dipendente.enum, ["io", "altra"]);
 assert.equal(strumenti.find((x) => x.name === "proponi").inputSchema.properties.ingredienti.type, "array");
 assert.equal((await rpc("metodo/inventato")).error.code, -32601);
 
@@ -223,6 +225,21 @@ const composta = componi(rb.payload);
 assert.deepEqual(composta.passi.map((x) => x.secondi), [120, 600]);
 assert.equal(composta.passi[0].testo, `Sciogli {${composta.ingredienti[0].id}} e unisci {${composta.ingredienti[1].id}}.`);
 for (const x of ricetteProposte) delete DATI.proposals[Object.keys(DATI.proposals).find((k) => DATI.proposals[k] === x)];
+
+// 8c. Piano dei congedi (1/12): i dati del piano sono una proposta della casa; le regole e le scadenze le fa l'app.
+assert.equal((await call("proponi", { tipo: "congedo", riassunto: "Piano dei congedi", giorno: "2027-03-10", dipendente: "io", integrazione: 20 })).dati.ok, true);
+await call("proponi", { tipo: "congedo", riassunto: "Piano, dipendente lei", giorno: "2027-03-10", dipendente: "altra", reddito: 24000 });
+assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", dipendente: "io" })).dati.errore, "senza la nascita: no");
+assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-02-30" })).dati.errore, "giorno che non c'è: no");
+assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-03-10", integrazione: 120 })).dati.errore, "integrazione oltre 70: no");
+assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-03-10", dipendente: "lui" })).dati.errore, "dipendente sconosciuto: no");
+const congedi = Object.values(DATI.proposals).filter((x) => x.kind === "leave_plan");
+assert.equal(congedi.length, 2);
+assert.deepEqual(congedi[0].payload, { nascita: "2027-03-10", dipendente: "io", integrazione: 20, reddito: null, pianoId: null, visibilita: "shared" });
+assert.equal(congedi[0].visibility, "private", "la proposta la vede solo chi l'ha chiesta");
+assert.deepEqual([congedi[1].payload.dipendente, congedi[1].payload.integrazione, congedi[1].payload.reddito], ["lei", 0, 24000]);
+assert.ok(!DATI.leave_plans || !Object.keys(DATI.leave_plans).length, "nessun piano scritto senza conferma");
+for (const x of congedi) delete DATI.proposals[Object.keys(DATI.proposals).find((k) => DATI.proposals[k] === x)];
 
 // 9. Rinnovo con rotazione: il vecchio token di rinnovo non vale più; un token scaduto dà 401.
 const r9 = await chiama("POST", "/oauth/token", { body: { grant_type: "refresh_token", refresh_token: t.body.refresh_token, client_id: CID } });

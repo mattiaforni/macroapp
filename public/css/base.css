@@ -1024,3 +1024,36 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .passo__tempo.on { color: var(--accento); box-shadow: inset 0 -2px 0 var(--accento); }
 .ricetta__note { font-size: 15px; line-height: 1.5; color: var(--inchiostro-2); white-space: pre-wrap; margin: 4px 0 0; }
 .ricetta__aiuto { margin: -10px 0 18px; }
+
+/* ───────────── Congedi (modules/congedo, 1/12) ───────────── */
+/* Il primo anno su una linea: mesi in alto con un filetto verticale, una riga per periodo (nome sopra, barra sotto),
+   la nascita a tratti e oggi. Le barre di chi guarda sono d'accento, quelle dell'altra persona d'inchiostro, quelle della
+   casa più chiare; le ipotesi a tratti. */
+.anno { position: relative; margin: 6px 0 4px; padding: 20px 0 22px; }
+.anno__mesi { position: absolute; inset: 0 0 18px; pointer-events: none; }
+/* Una tacca corta per ogni mese, il nome un mese sì e uno no: niente righe verticali su tutta l'altezza. */
+.anno__mesi span { position: absolute; top: 0; height: 11px; border-left: 1px solid var(--linea-forte); padding-left: 4px;
+  font-size: 10.5px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-3); white-space: nowrap; }
+.anno__mesi span:not(.anno__nome-mese) { height: 5px; border-left-color: var(--linea); }
+.anno__righe { position: relative; }
+.anno__riga { position: relative; height: 40px; }
+.anno__nome { display: inline-block; max-width: 100%; margin-top: 7px; padding-right: 4px; background: var(--carta);
+  font-size: 12.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
+.anno__barra { position: absolute; top: 29px; height: 4px; border-radius: 1px; background: currentColor; }
+.anno__riga--tu { color: var(--accento); }
+.anno__riga--altra { color: var(--inchiostro-2); }
+.anno__riga--insieme { color: var(--inchiostro-3); }
+.anno__riga--ipotesi .anno__barra { background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px); }
+.anno__segno { position: absolute; top: -6px; bottom: -22px; width: 0; border-left: 1px dashed var(--inchiostro); }
+.anno__segno small { position: absolute; bottom: 0; left: 5px; font-family: var(--display); font-style: italic; font-size: 13px;
+  line-height: 1; color: var(--inchiostro); white-space: nowrap; }
+.anno__segno--oggi { border-left: 1px solid var(--frutto); }
+.anno__segno--oggi small { color: var(--frutto); }
+.anno__segno--sinistra small { left: auto; right: 5px; }
+/* Quanto entra: la percentuale pagata a destra della riga, in serif come gli importi; sopra ogni gruppo il nome. */
+.riga__valore { flex: none; font-size: 21px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--inchiostro); }
+.quanto__chi { margin: 14px 0 0; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-3); }
+/* Il link alla pagina del servizio sotto una scadenza: una parola d'accento sottolineata, con la freccia. */
+.riga__link { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 12.5px; color: var(--accento);
+  text-decoration: underline; text-underline-offset: 3px; }
+.riga__link svg { width: 12px; height: 12px; }
