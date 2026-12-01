@@ -96,6 +96,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/spese` · `modules/banca` | saldo, pareggio, ricorrenti, uscite della banca da confermare · collegamento con la banca |
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
 | `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
+| `modules/congedo` · `core/congedo.js` | Congedi (1/12): piano dei congedi per una nascita, pillole Insieme · Tu · l'altra, testi a chi guarda, scadenze con spunta · regole e conti |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -228,6 +229,7 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Connettore claude.ai** (22/11): aggiunto (README); in chat dal telefono; una lezione importata come nota proposta.
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
+- **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
   Backup, «Da fare una volta in console»: oggi il backup prende 403); poi Diagnosi con `backup` e `backupora`, un Ripristino
   di prova, il PITR attivo (Diagnosi), il primo backup del lunedì.

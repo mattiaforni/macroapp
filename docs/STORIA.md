@@ -678,3 +678,29 @@ fila su sua richiesta, un passo per commit.
   doppione, campi mancanti, `componi` sulla proposta), prova.py (ricetta scritta a mano, porzioni, dose a mano, lista,
   conto alla rovescia, modifica che tiene gli id, proposta dalla chat confermata). Le regole sull'emulatore non si sono
   potute provare in sessione (download dell'emulatore bloccato): girano nel flusso delle prove.
+
+## 1 dicembre
+
+- **Congedi** (richiesta di Mattia, dalla chat del progetto «Congedo»): il piano dei congedi per la nascita, fatto prima
+  come pagina in chat (regole lette sulle schede INPS, manovra 2027 ancora in discussione), entra nell'app come modulo
+  `congedo` (menu → Casa, o in barra). Mattia ha chiesto le schede in alto per scegliere a chi ci si riferisce, invece
+  della barra in basso della paginetta: tre pillole come nella pagina Progetto, Insieme e le due persone. Scelte di
+  Mattia: **regole nel codice, dati in Firestore** (il repository è pubblico, regola 6: data della nascita, chi è
+  dipendente, integrazione dell'azienda, reddito e spunte stanno in `leave_plans`, un documento per casa); consegna su un
+  ramo con pull request, non su `main`. Scelte fatte senza chiedere, da rivedere se non vanno: scadenze come righe dei
+  task con la spunta della casa (le vedete in due), le fatte in fondo; «Cosa spetta» in fogli di sola lettura; il + solo
+  finché il piano non c'è (poi non c'è niente da aggiungere: i dati si correggono da «Dati del piano»); niente scadenze
+  scritte a mano (le «scadenze» come modulo sono tra le idee scartate il 27/10); niente proposte dall'AI né connettore;
+  stime in euro solo se il reddito è scritto. Il caso coperto è uno solo (padre dipendente del privato, madre in Gestione
+  separata): altre combinazioni non ci sono. Le regole portano la data in cui sono state lette: soglie 2026 e manovra
+  2027 vanno rilette a gennaio. Prove: prova.py (piano dal +, data obbligatoria, pillole, scadenze in ordine e per
+  persona, spunta nel documento, percentuali con l'integrazione, stima dal reddito, data corretta senza perdere le
+  spunte, fonti), prova-regole.mjs (un caso). Le regole sull'emulatore non si sono potute provare in sessione (download
+  dell'emulatore bloccato): girano nel flusso delle prove.
+- **Congedi a chi guarda** (stesso giorno, richiesta di Mattia: «il modulo deve essere impersonale», con il «tu» a chi lo
+  visualizza, chiunque dei due sia): i testi dei fogli non dicono più padre e madre, ma parlano in seconda persona a chi
+  legge e chiamano l'altra persona col nome della casa (`persona` in core/congedo.js; nessun nome nel codice). Pillole
+  nell'ordine Insieme · Tu · l'altra per chiunque guardi; nel foglio dei dati le etichette di integrazione e reddito
+  dicono di chi sono. Prove: prova.py controlla i testi dai due punti di vista (seconda e terza persona, niente «padre» né
+  «madre» rimasti); la vista dell'altra persona sulla pagina vera si verifica dal telefono (la casa delle prove ha un
+  membro solo).

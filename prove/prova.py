@@ -1,3 +1,4 @@
+import re
 import http.server, threading, functools, os, sys, json, base64
 from playwright.sync_api import sync_playwright
 
@@ -2601,6 +2602,97 @@ with sync_playwright() as p:
         pg.click("#foglio button[aria-label='Indietro']")
         pg.wait_for_timeout(200)
         shot(pg, "31d-cucina")
+
+        # ── Congedi (1/12): il piano dei congedi per una nascita. Senza piano il + apre i dati; poi tre pillole in alto
+        #    (Insieme e le due persone), scadenze calcolate dalla data con la spunta della casa, fogli di «Cosa spetta» ──
+        step[0] = "congedi"
+        menu(pg, "Congedi")
+        pg.wait_for_selector("#page-title >> text=Congedi")
+        pg.wait_for_selector("#view .vuoto >> text=Nessun piano dei congedi")
+        pg.click("#view > button.fab")
+        pg.wait_for_selector("#foglio h2 >> text=Nuovo piano")
+        conferma(pg)  # senza la data il foglio resta aperto
+        pg.wait_for_timeout(150)
+        assert pg.locator("#foglio h2").inner_text() == "Nuovo piano" and pg.evaluate("window.__finto.coll('leave_plans').size") == 0
+        pg.fill("#foglio input[type=date]", "2027-03-10")
+        pg.fill("#foglio input[inputmode=decimal]", "20")
+        pg.fill("#foglio input[inputmode=numeric]", "24.000")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=Piano creato")
+        piano_db = lambda: pg.evaluate("[...window.__finto.coll('leave_plans')].map(([id, r]) => ({ id, nascita: r.nascita, dipendente: r.dipendente, integrazione: r.integrazione, reddito: r.reddito, fatte: r.fatte, visibility: r.visibility }))[0]")
+        piano = piano_db()
+        assert piano["nascita"] == "2027-03-10" and piano["dipendente"] == "uid-test" and piano["integrazione"] == 20 and piano["reddito"] == 24000, piano
+        assert piano["visibility"] == "shared" and piano["fatte"] == [], piano
+        pg.wait_for_selector("#view .segmenti .pillola.on >> text=Insieme")
+        pillole = pg.locator("#view .segmenti .pillola").all_inner_texts()
+        assert pillole[:2] == ["Insieme", "Tu"] and len(pillole) == 3, pillole
+        assert pg.locator("#view > button.fab").is_hidden(), "con il piano il + non c'è"
+        ids = lambda: pg.evaluate("[...document.querySelectorAll('#view .riga--task')].map((r) => r.dataset.id)")
+        assert ids()[:4] == ["maternita", "paternita-inizio", "paternita-avviso", "nascita"] and ids()[-1] == "nido", ids()
+        mat = pg.locator("#view .riga--task[data-id='maternita']")
+        assert mat.locator(".riga__giorno b").inner_text() == "10" and pillole[2] in mat.locator(".testo span").inner_text(), mat.inner_text()
+        assert pg.locator("#view .riga--task[data-id='assegno'] .riga__giorno b").inner_text() == "8", "120 giorni dal 10 marzo: 8 luglio"
+        mat.locator("button.spunta").click()
+        pg.wait_for_selector("#view .riga--task.fatta[data-id='maternita']")
+        assert piano_db()["fatte"] == ["maternita"] and ids()[-1] == "maternita", (piano_db(), ids())
+        pg.wait_for_timeout(150)
+        shot(pg, "32-congedi")
+        pg.click("#view .segmenti .pillola[data-vista='dip']")
+        pg.wait_for_selector("#view .riga[data-id='parentale']")
+        assert set(ids()) == {"paternita-inizio", "paternita-avviso", "riposi", "paternita-fine", "riposi-fine"}, ids()
+        assert "3 mesi al 100% · poi 50% fino al sesto" in pg.locator("#view .riga[data-id='parentale']").inner_text()
+        pg.click("#view .riga[data-id='parentale']")
+        pg.wait_for_selector("#foglio h2 >> text=Congedo parentale")
+        testo = pg.locator("#foglio .sintesi-testo").inner_text()
+        assert "100% (80% INPS + 20% azienda)" in testo and "10 marzo 2033" in testo and "10 marzo 2041" in testo, testo
+        assert pg.locator("#foglio .foglio__barra").count() == 0, "foglio di sola lettura: niente barra"
+        pg.wait_for_timeout(150)
+        shot(pg, "32b-congedi-parentale")
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.click("#view .riga:not(.riga--task)[data-id='riposi']")  # la riga di «Cosa spetta», non la scadenza
+        pg.wait_for_selector("#foglio h2 >> text=Riposi giornalieri")
+        testo = pg.locator("#foglio .sintesi-testo").inner_text()
+        assert "Spettano a te perché l'altra persona è autonoma." in testo, testo
+        pg.click("#foglio button[aria-label='Indietro']")
+        # I testi parlano a chi guarda, chiunque sia (1/12): in seconda persona a chi legge, col nome all'altra.
+        testi = pg.evaluate("""async () => {
+          const c = await import('/js/core/congedo.js');
+          const piano = { nascita: '2027-03-10', integrazione: 20, reddito: 24000 };
+          const io = Object.fromEntries(c.strumenti(piano, { dip: { tu: true, nome: 'Marco' }, aut: { tu: false, nome: 'Giulia' } }).map((s) => [s.id, s.testo]));
+          const lei = Object.fromEntries(c.strumenti(piano, { dip: { tu: false, nome: 'Marco' }, aut: { tu: true, nome: 'Giulia' } }).map((s) => [s.id, s.testo]));
+          return { io, lei };
+        }""")
+        io, lei = testi["io"], testi["lei"]
+        assert io["parentale"].startswith("Hai fino a 6 mesi, 7 se ne prendi almeno 3.") and "Se Giulia usa solo i suoi 3, arrivi a 6." in io["parentale"], io["parentale"]
+        assert lei["parentale"].startswith("Marco ha fino a 6 mesi, 7 se ne prende almeno 3.") and "Se usi solo i tuoi 3, Marco arriva a 6." in lei["parentale"], lei["parentale"]
+        assert "Spettano a Marco perché sei autonoma." in lei["riposi"] and "Spettano a te perché Giulia è autonoma." in io["riposi"]
+        assert "Puoi continuare a lavorare" in lei["maternita"] and "Giulia può continuare a lavorare" in io["maternita"]
+        assert "Quando sei in congedo parentale, Marco perde i riposi giornalieri: conviene prenderlo quando Marco è già in congedo." in lei["dopo"], lei["dopo"]
+        assert "**Nascita**: Marco prende i 10 giorni di paternità; ricevi l'indennità di maternità e riduci il lavoro" in lei["incastro"], lei["incastro"]
+        for vista in (io, lei):
+            for k, t in vista.items():
+                assert not re.search(r"\b(padre|madre|undefined|null)\b", t), (k, t)
+        pg.click("#view .segmenti .pillola[data-vista='aut']")
+        cosa = pg.locator("#view .riga:not(.riga--task)[data-id='maternita']")
+        cosa.wait_for()
+        assert "circa 7.943 €" in cosa.inner_text(), cosa.inner_text()
+        assert ids() == ["parto", "maternita-fine", "maternita"], ids()
+        pg.click("#view .segmenti .pillola[data-vista='insieme']")
+        pg.click("#view .riga[data-id='dati']")
+        pg.wait_for_selector("#foglio h2 >> text=Dati del piano")
+        assert pg.input_value("#foglio input[type=date]") == "2027-03-10" and pg.input_value("#foglio input[inputmode=decimal]") == "20"
+        pg.fill("#foglio input[type=date]", "2027-03-15")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=Piano aggiornato")
+        pg.wait_for_function("document.querySelector('#view .riga--task[data-id=\"nascita\"] .riga__giorno b')?.textContent === '15'")
+        assert piano_db()["fatte"] == ["maternita"], "correggere la data non tocca le spunte"
+        pg.click("#view .riga[data-id='fonti']")
+        pg.wait_for_selector("#foglio h2 >> text=Fonti")
+        assert pg.locator("#foglio a.riga").count() == 12
+        pg.click("#foglio button[aria-label='Indietro']")
+        nulli = pg.evaluate("""() => { const g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const out = [];
+          for (let t = g.nextNode(); t; t = g.nextNode()) if (t.textContent.trim() === 'null') out.push(t.parentElement.className); return out; }""")
+        assert not nulli, f"«null» scritto in: {nulli}"
         pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
         pg.wait_for_selector("#page-title >> text=Diario")
 

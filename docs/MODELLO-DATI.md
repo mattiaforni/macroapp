@@ -85,6 +85,16 @@ passo «{id}» è un ingrediente, mostrato con la dose adattata; `secondi` è il
 `quantita: null` = senza dose («sale», «q.b.»): non si adatta. `fonte: "chat"` = arrivata da una proposta del connettore.
 Conti e formato: `public/js/core/ricette.js`.
 
+
+## `leave_plans` (1/12)
+
+Piano dei congedi per una nascita (pagina Congedi), un documento per casa, della casa (`shared`); privato solo per chi non
+ha una casa. Le regole stanno nel codice (`core/congedo.js`), qui solo ciò che è vostro:
+`nascita` («AAAA-MM-GG»: la data prevista, poi quella vera), `dipendente` (uid del genitore dipendente: l'altro membro è
+l'autonoma), `integrazione` (punti percentuali che l'azienda aggiunge all'indennità INPS, 0 se niente), `reddito` (annuo
+dell'autonoma, per le stime; `null` se non scritto), `fatte` (id delle scadenze spuntate, quelli di `scadenze()`).
+Indici come le altre collezioni della casa (`householdId+visibility+createdAt`, `ownerUid+createdAt`).
+
 ## `expenses`
 `amount, description, paidBy, split: "equal"|"full", date, category, source: "manual"|"recurring"|"agent"|"bank", type?: "settlement", recurringId?, bankTxId?`
 `split: "full"` = tutta a carico di chi non ha pagato. Il pareggio è una spesa `type: "settlement"` pagata da chi deve, tutta a carico dell'altro.
