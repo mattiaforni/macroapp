@@ -2,7 +2,8 @@
 //
 // Cosa fa: la chat legge i dati dell'app con gli strumenti di sola lettura di Chiedi (src/chiedi.js: note, sintesi,
 // task, eventi, spese, manuale, lista, documenti di Drive dei progetti) e scrive solo `proposals` (strumento `proponi`,
-// anche il tipo «nota» per importare le lezioni passate e, dal 29/11, «ricetta» per la Cucina), che la persona conferma
+// anche il tipo «nota» per importare le lezioni passate e, dal 29/11, «ricetta» per la Cucina, dal 1/12 «congedo» per i dati
+// del piano dei congedi), che la persona conferma
 // nell'app: CLAUDE.md, regola 5. Stesse regole di Chiedi: ogni strumento vede solo ciò che la persona vede nell'app.
 //
 // Come (requisiti di claude.ai verificati il 22/11: claude.com/docs/connectors/building, …/authentication):
@@ -209,7 +210,10 @@ giorno in cui è successa e il progetto: confermate, l'agente dell'app le legge 
 Per mandare una ricetta nella sezione Cucina, una «proponi» di tipo ricetta con gli stessi dati della ricetta che mostri in
 chat: nome (testo), porzioni di base, ingredienti con quantità e unità separate, passi con i minuti di attesa o cottura e,
 nel testo dei passi, gli ingredienti tra graffe ({burro}) al posto delle dosi: l'app adatta le dosi alle porzioni scelte,
-anche dentro i passi. Prima guarda con «ricette» se c'è già.`;
+anche dentro i passi. Prima guarda con «ricette» se c'è già.
+Per i dati del piano dei congedi (sezione Congedi: un genitore dipendente, l'altra autonoma in Gestione separata), una
+«proponi» di tipo congedo con il giorno della nascita, chi è dipendente, l'integrazione dell'azienda e, se lo sai, il
+reddito annuo dell'autonoma: le regole e le scadenze le calcola l'app.`;
 
 /** Gli strumenti come li vuole MCP: nome, titolo, descrizione, schema, annotazioni. */
 export async function elencoStrumenti() {
@@ -231,7 +235,7 @@ export async function chiamaStrumento(db, uid, nome, argomenti = {}, { clientGoo
   const permessi = new Map();
   const tokenPer = (u) => (permessi.has(u) ? permessi.get(u) : permessi.set(u, tokenServer(db, u, clientGoogle)).get(u));
   const { esegui, proposte } = strumentiDi(db, { uid, hid: ctx.hid, nomi: ctx.nomi, tokenGoogle: () => tokenPer(uid), tokenPer,
-    casa: ctx.casa, utente: ctx.utente, stabili: true, conNota: true, conRicetta: true });
+    casa: ctx.casa, utente: ctx.utente, stabili: true, conNota: true, conRicetta: true, conCongedo: true });
   if (nome === "proponi") {
     const n = (await db.collection("proposals").where("ownerUid", "==", uid).where("status", "==", "pending").get()).docs.filter((d) => d.data().source === "mcp").length;
     if (n >= MAX_IN_ATTESA) return risultato({ errore: `Ci sono già ${n} proposte della chat da confermare nell'app: aspetta che la persona le guardi.` });

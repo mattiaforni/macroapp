@@ -2699,6 +2699,26 @@ with sync_playwright() as p:
         nulli = pg.evaluate("""() => { const g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const out = [];
           for (let t = g.nextNode(); t; t = g.nextNode()) if (t.textContent.trim() === 'null') out.push(t.parentElement.className); return out; }""")
         assert not nulli, f"«null» scritto in: {nulli}"
+        # Dalla chat di claude.ai (connettore, 1/12): i dati del piano arrivano come proposta; confermata, corregge il piano
+        # che c'è e lascia le spunte
+        pg.evaluate("""(pid) => {
+          const F = window.__finto, hid = [...F.coll('households').keys()][0];
+          F.coll('proposals').set('congedo1', { ownerUid: 'uid-test', householdId: hid, visibility: 'private', source: 'mcp', status: 'pending', sourceEntryId: null,
+            kind: 'leave_plan', summary: 'Piano dei congedi', createdAt: new Date(),
+            payload: { nascita: '2027-03-12', dipendente: 'uid-test', integrazione: 25, reddito: null, pianoId: pid, visibilita: 'shared' } });
+          F.notify();
+        }""", piano_db()["id"])
+        menu(pg, "Azioni da confermare")
+        proposta = pg.locator("#view .azione", has_text="Dati del piano dei congedi")
+        proposta.wait_for()
+        assert "Piano dei congedi · dalla chat" in proposta.locator(".testo > small").text_content(), proposta.inner_text()
+        assert "nascita · tu sei dipendente · integrazione 25% · corregge il piano che c'è" in proposta.inner_text(), proposta.inner_text()
+        assert proposta.locator(".riga__giorno b").inner_text() == "12", proposta.inner_text()
+        proposta.locator("button.sì").click()
+        pg.wait_for_selector("#toast >> text=Piano dei congedi aggiornato")
+        piano = piano_db()
+        assert piano["nascita"] == "2027-03-12" and piano["integrazione"] == 25 and piano["reddito"] is None and piano["fatte"] == ["maternita"], piano
+        assert pg.evaluate("window.__finto.coll('leave_plans').size") == 1, "un piano solo"
         pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
         pg.wait_for_selector("#page-title >> text=Diario")
 

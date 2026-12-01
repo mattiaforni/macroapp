@@ -38,7 +38,7 @@ Documenti: `docs/ARCHITETTURA.md` (come funziona e perché), `docs/MODELLO-DATI.
   - `backupSettimanale` (lunedì 3:17: export di Firestore nel bucket `macroapp-b9bd0-backup`, `src/backup.js`;
     ripristino con il flusso Ripristino, docs/ARCHITETTURA.md, Backup);
   - `mcp` (22/11): connettore per claude.ai su `/mcp` (Hosting), OAuth col login di Firebase (`/collega-claude`),
-    strumenti di Chiedi e `proponi` (anche «nota» e, dal 29/11, «ricetta»): solo proposte (`src/mcp.js`; README).
+    strumenti di Chiedi e `proponi` (anche «nota», dal 29/11 «ricetta», dal 1/12 «congedo»): solo proposte (`src/mcp.js`; README).
 - **Pubblicazione**: push su `main` → `.github/workflows/deploy.yml` fa girare le prove (`prove.yml`: functions,
   regole di Firestore sull'emulatore, flusso dell'app in Chromium) e, solo se passano, pubblica hosting, regole, indici e
   functions (secret `FIREBASE_SERVICE_ACCOUNT`) e prepara il bucket dei backup. Prove non passate → niente pubblicazione,

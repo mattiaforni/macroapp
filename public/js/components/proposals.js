@@ -12,6 +12,8 @@
 //               fonte? } — «Avanzamento da Drive», o una nota proposta dalla chat di claude.ai)
 //               | "recipe" (29/11, dalla chat di claude.ai: una ricetta per la Cucina: payload { nome, descrizione, porzioni,
 //               ingredienti [{ nome, quantita, unita }], passi [{ titolo, testo, minuti }], note, visibilita })
+//               | "leave_plan" (1/12, dalla chat di claude.ai: i dati del piano dei congedi: payload { nascita, dipendente (uid),
+//               integrazione, reddito, pianoId (il piano che c'è già, da correggere), visibilita })
 //   source      "agent" | "bank" | "share" | "chiedi" (14/11: dalla risposta a una domanda, con domandaId e turno;
 //               sempre private come la domanda; payload.visibilita = visibilità della cosa da creare, task e manuale)
 //               | "drive" (22/11: un file della cartella del progetto cambiato, functions/src/google/novita.js; con
@@ -25,6 +27,7 @@
 
 import { el, icon, toast, toDate, testoRicco, colonnaGiorno, fmtMoney, fmtDate, isoGiorno } from "../core/ui.js";
 import { create, update, watchVisible, readVisible, VIS, where } from "../core/db.js";
+import { altraPersona } from "../core/household.js";
 import { session } from "../core/auth.js";
 import { aggiungiVoci } from "../modules/lista/index.js";
 import { risolviProgetto } from "../modules/task/index.js";
@@ -51,6 +54,7 @@ export const TIPI = {
   event_update: { nome: "Evento modificato", icona: "calendario" },
   journal_entry: { nome: "Nota", icona: "diario" },
   recipe: { nome: "Ricetta", icona: "forchetta" },
+  leave_plan: { nome: "Piano dei congedi", icona: "persone" },
 };
 
 /** Una proposta di Chiedi porta in `payload.visibilita` la visibilità della cosa da creare (la proposta è privata). */
@@ -181,6 +185,18 @@ const APPLICA = {
     create("recipes", { ...dati, fonte: "chat" }, visibilitaDi(p, session.householdId ? VIS.SHARED : VIS.PRIVATE));
     return "Ricetta aggiunta alla Cucina";
   },
+  // I dati del piano dei congedi (1/12, dalla chat): un piano per casa; se c'è già se ne correggono i dati, le spunte restano.
+  async leave_plan(p) {
+    const x = p.payload || {};
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x.nascita || "")) throw new Error("piano senza data di nascita");
+    const dati = { nascita: x.nascita, dipendente: x.dipendente || session.user.uid,
+      integrazione: Number(x.integrazione) >= 0 ? Number(x.integrazione) : 0, reddito: Number(x.reddito) > 0 ? Number(x.reddito) : null };
+    const piani = await readVisible("leave_plans");
+    const gia = piani.find((d) => d.id === x.pianoId) || piani[0];
+    if (gia) { update("leave_plans", gia.id, dati); return "Piano dei congedi aggiornato"; }
+    create("leave_plans", { ...dati, fatte: [] }, visibilitaDi(p, session.householdId ? VIS.SHARED : VIS.PRIVATE));
+    return "Piano dei congedi creato";
+  },
   // La sintesi proposta sostituisce quella del progetto (si legge e si corregge dal progetto).
   async project_summary(p) {
     const x = p.payload || {};
@@ -283,6 +299,7 @@ export function giornoDi(p) {
   if (p.kind === "expense") return toDate(x.date);
   if ((p.kind === "event" || p.kind === "task" || p.kind === "task_due") && /^\d{4}-\d{2}-\d{2}$/.test(x.due || "")) return new Date(`${x.due}T12:00:00`);
   if (p.kind === "journal_entry" && /^\d{4}-\d{2}-\d{2}$/.test(x.giorno || "")) return new Date(`${x.giorno}T12:00:00`);
+  if (p.kind === "leave_plan" && /^\d{4}-\d{2}-\d{2}$/.test(x.nascita || "")) return new Date(`${x.nascita}T12:00:00`);
   const g = p.kind === "event_update" ? x.nuovo?.giorno || x.prima?.giorno : "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(g || "")) return new Date(`${g}T12:00:00`);
   return null;
@@ -296,6 +313,7 @@ export function titoloDi(p) {
   if (p.kind === "event_update") return x.nuovo?.titolo || x.prima?.titolo || p.summary || "";
   if (p.kind === "journal_entry") return x.titolo || p.summary || "Nota";
   if (p.kind === "recipe") return x.nome || p.summary || "Ricetta";
+  if (p.kind === "leave_plan") return x.pianoId ? "Dati del piano dei congedi" : "Piano dei congedi";
   return p.summary || x.text || x.name || "";
 }
 
@@ -321,6 +339,12 @@ export function renderAzione(p) {
     dettagli = [`${r.porzioni} ${r.porzioni === 1 ? "porzione" : "porzioni"}`, `${r.ingredienti.length} ingredienti`, tempo ? durataBreve(tempo) : "",
       x.visibilita === VIS.PRIVATE ? "solo per te" : ""];
   }
+  // Il piano dei congedi (1/12): il giorno a sinistra è la nascita; qui chi è dipendente, l'integrazione e il reddito.
+  if (p.kind === "leave_plan") {
+    const dip = x.dipendente === session.user.uid ? "tu sei dipendente" : "l'altra persona è dipendente"; // il nome arriva sotto
+    dettagli = ["nascita", dip, `integrazione ${String(Number(x.integrazione) || 0).replace(".", ",")}%`,
+      Number(x.reddito) > 0 ? `reddito ${fmtMoney(Number(x.reddito))}` : "", x.pianoId ? "corregge il piano che c'è" : ""];
+  }
   // Da Drive (22/11): il file da cui nasce la proposta.
   if (p.source === "drive" && p.driveFile?.nome && p.kind !== "journal_entry") dettagli.push(`da «${p.driveFile.nome}»`);
   if (p.kind === "event_update") {
@@ -335,7 +359,7 @@ export function renderAzione(p) {
   if (p.kind === "expense") dettagli = [x.account, "da dividere a metà"];
   dettagli = dettagli.filter(Boolean);
   const importo = p.kind === "expense" && Number(x.amount) > 0 ? el("div.azione__importo", {}, fmtMoney(Number(x.amount))) : null;
-  return el("div.azione", { class: giorno ? "azione--giorno" : "" },
+  const riga = el("div.azione", { class: giorno ? "azione--giorno" : "" },
     giorno ? colonnaGiorno(giorno) : el("div.azione__icona", {}, icon(tipo.icona)),
     el("div.testo", {},
       el("small", {}, tipo.nome, p.source === "bank" ? " · dalla banca" : p.source === "drive" ? " · da Drive" : p.source === "mcp" ? " · dalla chat" : "", p.visibility === VIS.SHARED ? " · condiviso" : ""),
@@ -353,4 +377,10 @@ export function renderAzione(p) {
       el("button.no", { type: "button", onclick: () => reject(p) }, "Scarta"),
     ),
   );
+  // Piano dei congedi con l'altra persona dipendente: il suo nome al posto di «l'altra persona», appena la casa è letta.
+  if (p.kind === "leave_plan" && x.dipendente !== session.user.uid) altraPersona().then((a) => {
+    const d = riga.querySelector(".azione__dettagli");
+    if (d && a.uid === x.dipendente) d.textContent = d.textContent.replace("l'altra persona è", `${a.nome} è`);
+  }).catch(() => {});
+  return riga;
 }

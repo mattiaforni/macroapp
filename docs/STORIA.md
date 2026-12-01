@@ -738,3 +738,10 @@ fila su sua richiesta, un passo per commit.
   struttura con la sua tavolozza, senza un giro di disegno suo. Prove: prova.py aggiornata dove cambiano i comandi (la
   frase del foglio della spesa, `button.sì` / `button.no`, la scelta del progetto sottolineata e non più piena), font
   locali delle prove passati a Newsreader e Hanken Grotesk (`prove/package.json`, `costruisci.py`).
+- **Congedi dalla chat** (sera, Mattia: «la sezione è vuota, devi mettere le informazioni del piano»): il piano non
+  c'era perché va creato col + e i dati non erano entrati nell'app. Per non metterli nel codice (repository pubblico) né
+  scriverli senza conferma (regola 5), il connettore ha un tipo nuovo di `proponi`, «congedo» (nascita, chi è dipendente
+  rispetto a chi scrive, integrazione, reddito facoltativo; `conCongedo` in strumentiDi, solo per il connettore), che
+  diventa una proposta `leave_plan`; confermata crea il piano della casa o, se c'è già, ne corregge i dati lasciando le
+  spunte (`APPLICA.leave_plan` in components/proposals.js). Prove: prova-mcp.mjs (schema, errori, payload, niente scritto
+  senza conferma), prova.py (proposta che corregge il piano, spunte rimaste, un piano solo).
