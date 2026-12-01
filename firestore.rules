@@ -75,6 +75,13 @@ service cloud.firestore {
       allow update: if signedIn() && canWrite();
       allow delete: if signedIn() && canDelete();
     }
+    // Piano dei congedi (1/12): un documento per casa, come le altre cose della casa.
+    match /leave_plans/{id} {
+      allow read: if signedIn() && canRead();
+      allow create: if signedIn() && validNew();
+      allow update: if signedIn() && canWrite();
+      allow delete: if signedIn() && canDelete();
+    }
     match /expenses/{id} {
       allow read: if signedIn() && canRead();
       allow create: if signedIn() && validNew();

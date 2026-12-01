@@ -64,6 +64,7 @@ async function semina() {
     await setDoc(doc(f, "manual_entries", "voceB"), base(bB, B, "shared", { type: "info", name: "Wi-Fi" }));
     await setDoc(doc(f, "recipes", "paneA"), base(mA, A, "shared", { nome: "Pane", porzioni: 4, ingredienti: [], passi: [] }));
     await setDoc(doc(f, "recipes", "segretaM"), base(mA, A, "private", { nome: "Torta a sorpresa", porzioni: 8, ingredienti: [], passi: [] }));
+    await setDoc(doc(f, "leave_plans", "pianoA"), base(mA, A, "shared", { nascita: "2027-03-10", dipendente: mA, integrazione: 20, reddito: null, fatte: [] }));
     await setDoc(doc(f, "projects", "tennis"), base(mA, A, "shared", { name: "Tennis", cartella: { id: "cartellaTennis", link: "https://drive.google.com/drive/folders/cartellaTennis", condivisaCon: "giulia@example.com" } }));
 
     for (const coll of ["journal_entries", "journal_photos"]) {
@@ -131,6 +132,17 @@ await caso("ricette (29/11): quelle della casa le leggono e le correggono in due
   await si(setDoc(doc(db(gA), "recipes", "nuovaG"), base(gA, A, "shared", { nome: "Besciamella", porzioni: 4, ingredienti: [], passi: [] })));
   await si(getDocs(query(collection(db(gA), "recipes"), where("householdId", "==", A), where("visibility", "==", "shared"))));
   await si(deleteDoc(doc(db(gA), "recipes", "paneA")));
+});
+
+await caso("piano dei congedi (1/12): della casa, lo leggono e lo spuntano in due; da fuori niente", async () => {
+  await si(getDoc(doc(db(gA), "leave_plans", "pianoA")));
+  await si(updateDoc(doc(db(gA), "leave_plans", "pianoA"), { fatte: ["maternita"] }));
+  await no(updateDoc(doc(db(gA), "leave_plans", "pianoA"), { householdId: B }));
+  await no(getDoc(doc(db(bB), "leave_plans", "pianoA")));
+  await no(updateDoc(doc(db(bB), "leave_plans", "pianoA"), { fatte: [] }));
+  await no(setDoc(doc(db(bB), "leave_plans", "nuovoB"), base(bB, A, "shared", { nascita: "2027-01-01" })));
+  await si(getDocs(query(collection(db(gA), "leave_plans"), where("householdId", "==", A), where("visibility", "==", "shared"))));
+  await no(getDocs(query(collection(db(bB), "leave_plans"), where("householdId", "==", A), where("visibility", "==", "shared"))));
 });
 
 console.log("Documenti privati");
