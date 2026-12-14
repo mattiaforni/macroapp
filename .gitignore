@@ -10,3 +10,4 @@ prove/node_modules/
 prove/_sito/
 prove/_schermate/
 prove/package-lock.json
+__pycache__/
