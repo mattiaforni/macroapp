@@ -756,3 +756,41 @@ fila su sua richiesta, un passo per commit.
   chiedere: niente calcolatore del reddito nella pagina (la stima viene dal reddito nei dati del piano); nessuna riga di
   contesto sotto il titolo (decisione in vigore). Prove: prova.py (periodi della linea per vista, valori a destra, link
   della scadenza e del foglio, 15 fonti) e due schermate in scuro (`32c`, `32d`).
+
+## 14 dicembre
+
+- **Partite (tennis)** (richiesta di Mattia, dettata: organizzare le partite con gente del suo livello gli pesa — scrivere
+  a ognuno, guardare se ci sono campi — e vorrebbe «una sorta di agente»: dico che voglio giocare, mi cerca i campi, mi
+  prepara i messaggi, «se possibile» me li manda su WhatsApp). Prima un giro di ipotesi, poi «procedi». Due limiti detti
+  subito: **WhatsApp non lascia mandare da soli** dal proprio numero (API Business = altro numero e messaggi approvati;
+  librerie non ufficiali = rischio di blocco), quindi un tocco per persona con il testo già scritto (`wa.me`); **i campi**
+  stanno su Wansport, il sito del circolo, senza API e visibili solo dopo l'accesso.
+  Fatta la sezione `tennis`, che nel menu e nel titolo si chiama **«Partite»**: «Tennis» è già il progetto delle lezioni
+  (alla prima prova il menu apriva quello). Schede «Agenda» e «Giocatori». Giocatori con nome, telefono, livello e note
+  (scrivendo il nome arrivano i contatti che hanno un numero). **«Voglio giocare»** (il +): i prossimi sette giorni con
+  le ore delle abitudini (di base feriali 18–20, sabato e domenica 9–11; si cambiano in «Quando gioco di solito», con il
+  posto e il sito dei campi: `users.tennis`), barrate quelle già prese da un impegno di Google Calendar; «la settimana
+  dopo»; un orario a mano; durata; le persone, in cima chi non senti da più tempo; il messaggio, che si scrive da solo
+  dagli orari («Ciao {nome}! Ti va di giocare giovedì 17 alle 19 o sabato 19 alle 10? …») finché non lo correggi. Nel
+  messaggio sempre il giorno, mai «domani»: può partire il giorno dopo. **Foglio della partita**: il pulsante in basso a
+  destra è la prossima cosa da fare — «Scrivi a Luca» apre WhatsApp sulla sua chat e il foglio resta lì per «Scrivi a
+  Marco» —; le risposte a parole, «Sì · No · Riscrivi»; al sì (con più orari chiede quale) la partita è fissata, va nel
+  calendario personale («Tennis con Luca»), e il pulsante diventa «Conferma a Luca», poi «Avvisa Marco» per chi aspettava
+  ancora («ho già trovato»), poi «Fatto». «Campo prenotato» con la spunta e il link al sito; «Riapri»; «A tutti insieme»
+  (lo stesso testo senza nome, a più chat scelte in WhatsApp). Tutto privato di chi lo scrive (`tennis_players`,
+  `tennis_matches`: regole, indici, casi in prova-regole.mjs). Scelte fatte senza chiedere, da rivedere se non vanno: solo
+  singolo (una partita si fissa con una persona); l'app non sa se il messaggio è davvero partito (segna «in attesa» al
+  tocco); l'evento va nel calendario personale, non in quello della casa; niente AI in questa parte (i testi sono
+  composti dalle regole, non costano e non sbagliano orario).
+  **Campi**: la sessione non raggiungeva il sito (rete), Mattia ha approvato un ambiente «macroapp» che lo consente.
+  Visto da fuori: sito Joomla, modulo `user.login` con gettone, tutto il resto dietro l'accesso; gli script pubblici non
+  dicono come si chiedono le disponibilità. Mattia ha offerto il suo accesso: in chat le password non si chiedono, e la
+  lettura dalla sessione non serve all'app, quindi `functions/src/tennis/wansport.js` (accesso come il browser, provato
+  sul sito vero con credenziali finte: «credenziali»; `prova-wansport.mjs` con un sito finto) e l'**esploratore**
+  (`functions/strumenti/wansport-esplora.mjs`, flusso «Wansport»): con l'account nei secret di GitHub entra, apre le
+  pagine, legge gli script di dentro e scrive nelle annotazioni la sola struttura, coi testi mascherati (repository e
+  annotazioni sono pubblici; il nome del circolo non sta nel codice: è nel secret `WANSPORT_SITO`). Resta da fare, dopo i
+  secret: lettura dei campi liberi, ore col campo libero in «Voglio giocare», avviso quando se ne libera uno; poi la
+  paginetta per rispondere all'invito. Prove: prova.py (step «tennis»: frasi e messaggi a date fisse, giocatori, foglio
+  senza tastiera, orari, orario a mano, WhatsApp aperto per ciascuno, risposte, partita fissata, conferma, campo,
+  abitudini, riapri, elimina; schermate 33* in scuro).

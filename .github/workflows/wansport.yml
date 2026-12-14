@@ -1,0 +1,57 @@
+# Wansport (14/12): esplora il sito su cui il circolo tiene le prenotazioni dei campi, da dentro, per capire come
+# chiede le disponibilità (non ha API pubbliche). Entra con l'account messo nei secret del repository e scrive nelle
+# annotazioni del job un rapporto sulla sola struttura — indirizzi, moduli, comandi, forma delle risposte — con i testi
+# mascherati (functions/strumenti/wansport-esplora.mjs): il repository è pubblico, le annotazioni anche.
+#
+# Secret (Settings → Secrets and variables → Actions): WANSPORT_SITO (https://<circolo>.wansport.com),
+# WANSPORT_UTENTE, WANSPORT_PASSWORD. Senza, il flusso lo dice e si ferma lì.
+# Gira a mano (Actions → Wansport → Run workflow) e sui push dei rami di lavoro che toccano lo strumento, così una
+# sessione lo rilancia cambiando le richieste (functions/strumenti/wansport-richieste.json).
+# Annotazioni: gh api repos/<repo>/check-runs/<id del job>/annotations
+name: Wansport
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "functions/strumenti/wansport-*"
+      - "functions/src/tennis/wansport.js"
+      - ".github/workflows/wansport.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  esplora:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Esplora
+        env:
+          WANSPORT_SITO: ${{ secrets.WANSPORT_SITO }}
+          WANSPORT_UTENTE: ${{ secrets.WANSPORT_UTENTE }}
+          WANSPORT_PASSWORD: ${{ secrets.WANSPORT_PASSWORD }}
+        run: |
+          RICHIESTE=functions/strumenti/wansport-richieste.json
+          node functions/strumenti/wansport-esplora.mjs $([ -f "$RICHIESTE" ] && echo "--richieste $RICHIESTE") > "$RUNNER_TEMP/rapporto.txt" \
+            || echo "== lo strumento si è fermato ==" >> "$RUNNER_TEMP/rapporto.txt"
+          echo "$(wc -c < "$RUNNER_TEMP/rapporto.txt") caratteri di rapporto"
+
+      # Nove annotazioni per passo (GitHub ne tiene dieci per passo e cinquanta per job).
+      - name: Rapporto 1
+        run: node functions/strumenti/wansport-esplora.mjs --annota "$RUNNER_TEMP/rapporto.txt" 0
+      - name: Rapporto 2
+        run: node functions/strumenti/wansport-esplora.mjs --annota "$RUNNER_TEMP/rapporto.txt" 1
+      - name: Rapporto 3
+        run: node functions/strumenti/wansport-esplora.mjs --annota "$RUNNER_TEMP/rapporto.txt" 2
+      - name: Rapporto 4
+        run: node functions/strumenti/wansport-esplora.mjs --annota "$RUNNER_TEMP/rapporto.txt" 3
+      - name: Rapporto 5
+        run: node functions/strumenti/wansport-esplora.mjs --annota "$RUNNER_TEMP/rapporto.txt" 4

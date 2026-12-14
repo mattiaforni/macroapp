@@ -10,7 +10,7 @@ Campi comuni a tutte le collezioni di contenuto, compilati da `core/db.js`:
 | `createdAt`, `updatedAt` | timestamp | server |
 
 ## `users/{uid}`
-`displayName, email, photoURL, householdId, createdAt, google?: { collegato, scaduto, email, dal, permessi: { contatti, calendario, drive, cartelle } }, cartelleDrive?: { radice: { id, link } }, dispositivi?: { <id>: { token, nome, aggiornato } }, notifiche?: { spese, task, lista, calendario, promemoria, riepilogo, diario, banca, settimana, anticipo, silenzio }, modelli?: { note, progetti, domande }, calendari?: [{ id, nome, colore, modificabile }], barra?: [id]`
+`displayName, email, photoURL, householdId, createdAt, google?: { collegato, scaduto, email, dal, permessi: { contatti, calendario, drive, cartelle } }, cartelleDrive?: { radice: { id, link } }, dispositivi?: { <id>: { token, nome, aggiornato } }, notifiche?: { spese, task, lista, calendario, promemoria, riepilogo, diario, banca, settimana, anticipo, silenzio }, modelli?: { note, progetti, domande }, calendari?: [{ id, nome, colore, modificabile }], barra?: [id], tennis?: { … }` (abitudini della pagina Partite, più sotto)
 `google` lo scrive la funzione `google`: dice all'app se l'account Google è collegato, con quale account e quali
 delle spunte (contatti, calendario, Drive e, dal 22/11, `cartelle` = i file creati dall'app su Drive, scope `drive.file`)
 sono state date. `cartelleDrive.radice` (22/11): la cartella «D&D» nel Drive della persona, dove stanno le cartelle dei suoi
@@ -94,6 +94,21 @@ ha una casa. Le regole stanno nel codice (`core/congedo.js`), qui solo ciò che 
 l'autonoma), `integrazione` (punti percentuali che l'azienda aggiunge all'indennità INPS, 0 se niente), `reddito` (annuo
 dell'autonoma, per le stime; `null` se non scritto), `fatte` (id delle scadenze spuntate, quelli di `scadenze()`).
 Indici come le altre collezioni della casa (`householdId+visibility+createdAt`, `ownerUid+createdAt`).
+
+## `tennis_players` e `tennis_matches` (14/12)
+
+Pagina Partite (`modules/tennis`), tutto **privato** di chi lo scrive (`private`): l'altra persona della casa non li vede.
+`tennis_players`: `nome, telefono, livello, note, voceId?, googleId?` — le persone con cui si gioca; `voceId` / `googleId`
+se nome e numero vengono dalla rubrica o da Google Contatti (non si riallineano da soli).
+`tennis_matches`: `orari: [{ giorno "AAAA-MM-GG", ora "HH:MM" }], durata (minuti: 60, 90, 120), luogo, testo, inviti: [{ pid, nome, stato, quando (ms), confermato? }], stato: "aperta"|"fissata", giorno, ora, con (pid), conNome, evento?: { id, calId }, campo`
+— una partita cercata: gli orari proposti, il messaggio (`testo`, dove «{nome}» è il nome di chi lo riceve) e un invito
+per persona. `inviti[].stato`: `da_mandare` → `mandato` (WhatsApp aperto dall'app; se è partito lo sa solo la persona) →
+`si` | `no`, o `avvisato` («ho già trovato», quando la partita si fissa con un altro). Al sì la partita è `fissata` con
+`giorno`, `ora`, `con`; `evento` è l'evento messo su Google Calendar (nel calendario personale, se no in quello della casa),
+`campo: true` = campo prenotato (lo spunta la persona). Regole e testi: `public/js/core/tennis.js`.
+In `users/{uid}`: `tennis?: { feriali: ["18:00", …], festivi: [...], durata, luogo, sito }` — le abitudini: gli orari che
+«Voglio giocare» propone, il posto scritto nei messaggi, la pagina dove si prenotano i campi.
+Indici come le altre collezioni (`householdId+visibility+createdAt`, `ownerUid+createdAt`).
 
 ## `expenses`
 `amount, description, paidBy, split: "equal"|"full", date, category, source: "manual"|"recurring"|"agent"|"bank", type?: "settlement", recurringId?, bankTxId?`

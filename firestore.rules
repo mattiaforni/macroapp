@@ -82,6 +82,19 @@ service cloud.firestore {
       allow update: if signedIn() && canWrite();
       allow delete: if signedIn() && canDelete();
     }
+    // Tennis (14/12): giocatori e partite da organizzare, come le altre cose della casa (l'app li scrive privati).
+    match /tennis_players/{id} {
+      allow read: if signedIn() && canRead();
+      allow create: if signedIn() && validNew();
+      allow update: if signedIn() && canWrite();
+      allow delete: if signedIn() && canDelete();
+    }
+    match /tennis_matches/{id} {
+      allow read: if signedIn() && canRead();
+      allow create: if signedIn() && validNew();
+      allow update: if signedIn() && canWrite();
+      allow delete: if signedIn() && canDelete();
+    }
     match /expenses/{id} {
       allow read: if signedIn() && canRead();
       allow create: if signedIn() && validNew();

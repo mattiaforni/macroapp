@@ -97,6 +97,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
 | `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
 | `modules/congedo` · `core/congedo.js` | Congedi (1/12): piano dei congedi per una nascita, pillole Insieme · Tu · l'altra, testi a chi guarda, scadenze con spunta · regole e conti |
+| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario · frasi, messaggi, regole |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -187,6 +188,7 @@ node functions/strumenti/prova-contributo.mjs # «Completa» su Open Food Facts 
 node functions/strumenti/prova-backup.mjs   # backup settimanale con l'API di export finta
 node functions/strumenti/prova-drive.mjs    # cartelle, copia, novità da Drive (finti in strumenti/finti.mjs)
 node functions/strumenti/prova-mcp.mjs      # connettore per claude.ai
+node functions/strumenti/prova-wansport.mjs # accesso al sito dei campi (Wansport) con un sito finto
 python3 prove/additivi.py                   # rigenera la tabella degli additivi dalla tassonomia OFF
 ```
 Il Firebase finto di `prova.py` non applica le regole: per quelle c'è `prove/regole/prova-regole.mjs` (emulatore vero, due
@@ -222,6 +224,8 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
 - Backup: export settimanale (8 settimane) **più** ripristino a un momento passato (PITR, 7 giorni), scelto il 14/11.
 - Ricerca nel Diario: lente in testata (scelta A del 14/11, scartati campo fisso in cima e pillola «Cerca»); toccare una
   persona nel foglio di lettura porta alle sue note (la scheda in rubrica da lì).
+- WhatsApp: i messaggi li manda sempre la persona, un tocco ciascuno (14/12): niente invio automatico dal suo numero
+  (API Business = altro numero; librerie non ufficiali = rischio di blocco).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
 - Veste «Quaderno» (1/12, regola 1): riga di contesto sotto il titolo, **non in Congedi**; nel foglio della spesa le
   scelte stanno dentro una frase («Pagato da te, diviso in parti uguali»); proposte con «Accetta · Scarta» a parole.
@@ -238,6 +242,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
+- **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
+  testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
   Backup, «Da fare una volta in console»: oggi il backup prende 403); poi Diagnosi con `backup` e `backupora`, un Ripristino
   di prova, il PITR attivo (Diagnosi), il primo backup del lunedì.
@@ -265,6 +271,11 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 
 ## Aperti
 
+- Partite, campi liberi letti da soli (14/12): il sito del circolo (Wansport, senza API) si legge solo da dentro. Fatti
+  l'accesso (`functions/src/tennis/wansport.js`) e l'esploratore (flusso «Wansport», rapporto nelle annotazioni, solo
+  struttura); **Mattia mette i secret** `WANSPORT_SITO`, `WANSPORT_UTENTE`, `WANSPORT_PASSWORD` su GitHub, poi: lettura
+  delle disponibilità, ore col campo libero in «Voglio giocare», avviso quando se ne libera uno. Dopo: pagina pubblica
+  per rispondere all'invito. Il nome del circolo non va nel repository.
 - Bozze confermate: finiscono in `notes`, che nessuna pagina mostra: una pagina, togliere la conferma o bozze vere in Gmail.
 - Veste «Quaderno»: tema chiaro da rivedere con Mattia (lui usa lo scuro); riga di contesto solo in Diario, Task, Spese,
   Lista e Progetto; scelte dentro una frase solo nel foglio della spesa (negli altri fogli sono parole in riga).

@@ -64,6 +64,8 @@ async function semina() {
     await setDoc(doc(f, "manual_entries", "voceB"), base(bB, B, "shared", { type: "info", name: "Wi-Fi" }));
     await setDoc(doc(f, "recipes", "paneA"), base(mA, A, "shared", { nome: "Pane", porzioni: 4, ingredienti: [], passi: [] }));
     await setDoc(doc(f, "recipes", "segretaM"), base(mA, A, "private", { nome: "Torta a sorpresa", porzioni: 8, ingredienti: [], passi: [] }));
+    await setDoc(doc(f, "tennis_players", "lucaM"), base(mA, A, "private", { nome: "Luca", telefono: "3330000000", livello: "", note: "" }));
+    await setDoc(doc(f, "tennis_matches", "partitaM"), base(mA, A, "private", { orari: [{ giorno: "2026-12-17", ora: "19:00" }], durata: 60, inviti: [{ pid: "lucaM", nome: "Luca", stato: "da_mandare" }], stato: "aperta" }));
     await setDoc(doc(f, "leave_plans", "pianoA"), base(mA, A, "shared", { nascita: "2027-03-10", dipendente: mA, integrazione: 20, reddito: null, fatte: [] }));
     await setDoc(doc(f, "projects", "tennis"), base(mA, A, "shared", { name: "Tennis", cartella: { id: "cartellaTennis", link: "https://drive.google.com/drive/folders/cartellaTennis", condivisaCon: "giulia@example.com" } }));
 
@@ -119,6 +121,20 @@ await caso("B non spia i profili di A", async () => {
   await no(getDoc(doc(db(bB), "users", mA)));
   await no(getDoc(doc(db(gA), "users", mA)));
   await si(getDoc(doc(db(mA), "users", mA)));
+});
+
+await caso("tennis (14/12): giocatori e partite privati, solo di chi li scrive", async () => {
+  for (const [coll, id] of [["tennis_players", "lucaM"], ["tennis_matches", "partitaM"]]) {
+    await si(getDoc(doc(db(mA), coll, id)));
+    await si(updateDoc(doc(db(mA), coll, id), { note: "mancino" }));
+    await no(getDoc(doc(db(gA), coll, id)));
+    await no(updateDoc(doc(db(gA), coll, id), { note: "x" }));
+    await no(getDoc(doc(db(bB), coll, id)));
+    await no(setDoc(doc(db(bB), coll, "nuovoB"), base(bB, A, "private", { nome: "x" })));
+    await si(setDoc(doc(db(gA), coll, "suoG"), base(gA, A, "private", { nome: "Anna" })));
+    await si(deleteDoc(doc(db(gA), coll, "suoG")));
+    await no(deleteDoc(doc(db(gA), coll, id)));
+  }
 });
 
 await caso("ricette (29/11): quelle della casa le leggono e le correggono in due, la privata solo chi l'ha scritta, da fuori niente", async () => {

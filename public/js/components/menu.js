@@ -15,6 +15,7 @@ const GRUPPI = [
     { icona: "calendario", testo: "Calendario", vai: ["calendario"] },
     { icona: "forchetta", testo: "Cucina", vai: ["cucina"], nota: "ricette con le dosi adattate" },
     { icona: "persone", testo: "Congedi", vai: ["congedo"], nota: "nascita: permessi e scadenze" },
+    { icona: "racchetta", testo: "Partite", vai: ["tennis"], nota: "tennis: con chi giocare, messaggi pronti" },
     { icona: "manuale", testo: "Manuale e rubrica", vai: ["manuale"] },
     { icona: "ripeti", testo: "Spese ricorrenti", vai: ["spese", "ricorrenti"] },
     { icona: "cartella", testo: "Categorie del manuale", vai: ["manuale", "categorie"] },

@@ -378,6 +378,29 @@ Streamable HTTP, OAuth con scoperta dai metadati, registrazione del client autom
 - Il connettore non usa l'AI dell'app: il ragionamento è della chat (abbonamento Claude), non dei crediti API.
 Prova senza rete: `node functions/strumenti/prova-mcp.mjs`; la pagina di consenso è nel flusso di prova.py.
 
+## Partite di tennis e campi (14/12)
+
+La pagina Partite (`modules/tennis`, regole in `core/tennis.js`) organizza le partite senza server: giocatori e partite
+in Firestore, privati; gli orari proposti sono le abitudini della persona (`users.tennis`) meno gli impegni letti da
+Google Calendar; i messaggi partono da link `https://wa.me/<numero>?text=…`, che aprono WhatsApp sulla chat col testo
+scritto. **L'invio resta alla persona**: WhatsApp non lascia mandare da soli dal proprio numero (l'API Business usa un
+altro numero e messaggi approvati; le librerie non ufficiali rischiano il blocco). L'app quindi non sa se un messaggio è
+partito né legge le risposte: «mandato», «sì» e «no» si segnano con un tocco.
+
+**Campi liberi.** Il circolo tiene le prenotazioni su Wansport (un sito per circolo, `https://<circolo>.wansport.com`):
+niente API pubbliche, le disponibilità si vedono solo dopo l'accesso. È un sito Joomla: `functions/src/tennis/wansport.js`
+entra come il browser (GET della pagina col modulo, cookie di sessione, POST di `user.login` col campo nascosto
+anti-falsificazione, reindirizzamenti seguiti a mano) e tiene la sessione per le richieste dopo (`chiedi`); accetta solo
+indirizzi `*.wansport.com`. Quali comandi dia le disponibilità si scopre da dentro: `functions/strumenti/wansport-esplora.mjs`
+(flusso `.github/workflows/wansport.yml`, con l'account nei secret del repository) apre le pagine raggiungibili dopo
+l'accesso, legge gli script che il sito carica solo lì e scrive nelle annotazioni un rapporto sulla **sola struttura**
+(indirizzi, moduli, comandi `option`/`task`, forma delle risposte; testi → «xxx», numeri → «999», restano date e orari),
+perché annotazioni e repository sono pubblici. Dal secondo giro prova le richieste scritte in
+`functions/strumenti/wansport-richieste.json` (solo letture: quelle che sembrano prenotare o cambiare qualcosa le salta).
+Da lì: una function che legge i campi liberi con l'account della persona (tenuto come `off_account`, solo server), le ore
+col campo libero in «Voglio giocare» e un avviso quando se ne libera uno negli orari cercati. È una lettura fragile (se
+il sito cambia si rompe) e va tenuta rada, come farebbe una persona che guarda la pagina.
+
 ## Integrazioni previste
 
 - **Note vocali** del diario (27/10): il telefono registra (components/registratore.js), la function `trascrivi` manda l'audio

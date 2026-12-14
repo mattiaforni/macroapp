@@ -356,6 +356,7 @@ const D = {
   campana: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15L6 16.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   domanda: '<path d="M4.5 19.5V6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8z"/><path d="M10 8.8a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.2v.3"/><path d="M12 14.4v.1"/>',
   microfono: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
+  racchetta: '<ellipse cx="14.5" cy="8.5" rx="5" ry="6" transform="rotate(38 14.5 8.5)"/><path d="m10.6 13.2-6.1 7.3"/><circle cx="19" cy="18.5" r="1.7"/>',
   esci: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
   sole: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
   luna: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',

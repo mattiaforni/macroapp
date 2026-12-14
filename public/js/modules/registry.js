@@ -21,7 +21,8 @@ import * as barra from "./barra/index.js";
 import * as chiedi from "./chiedi/index.js";
 import * as cucina from "./cucina/index.js";
 import * as congedo from "./congedo/index.js";
+import * as tennis from "./tennis/index.js";
 
-export const modules = [diario, lista, spese, task, progetto, manuale, proposte, banca, notifiche, modelli, impostazioni, calendario, google, scansioni, barra, chiedi, cucina, congedo];
+export const modules = [diario, lista, spese, task, progetto, manuale, proposte, banca, notifiche, modelli, impostazioni, calendario, google, scansioni, barra, chiedi, cucina, congedo, tennis];
 export const navModules = modules.filter((m) => m.nav);
 export const DEFAULT_ROUTE = "diario"; // se non c'è nessuna scelta (core/barra.js)
