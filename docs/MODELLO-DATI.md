@@ -108,6 +108,15 @@ per persona. `inviti[].stato`: `da_mandare` → `mandato` (WhatsApp aperto dall'
 `campo: true` = campo prenotato (lo spunta la persona). Regole e testi: `public/js/core/tennis.js`.
 Dal 15/12 in `tennis_matches` anche `confermaTesto?`, `trovatoTesto?`: la conferma e l'avviso agli altri riscritti per quella partita.
 
+Dal 16/12, Telegram: in `tennis_players` `canale?: "telegram"` (gli scrivi lì; assente = WhatsApp) e `telegram?` (il suo
+nome utente, se non si trova dal numero); in `tennis_matches` `lette?: { <pid>: { testo, stato: "si"|"no"|"altro"|"ignoto", orario?: { giorno, ora }, quando, msg, letto } }`
+— ciò che il giocatore ha risposto su Telegram dopo l'invito, scritto dal server (`functions/src/telegram/risposte.js`):
+una proposta, `inviti[].stato` lo cambia solo la persona (`ignoto` = Telegram non trova quel giocatore). In `users.tennis`
+`telegram?: { nome, scaduta? } | null` (lo scrive il server: collegato, o sessione da rifare).
+`telegram_account/{uid}` (16/12, solo server, function `telegram` e `giroAvvisi`): `ownerUid, apiId, apiHash` (le chiavi
+dell'app di Telegram della persona, da my.telegram.org), `telefono, sessione` (vale quanto l'account), `stato: "codice"|"password"|"collegato"|"scaduta"`,
+`hash?` (del codice mandato), `nome, chat: { <pid>: { id, hash, da } }` (a chi corrisponde ogni giocatore), `riprova?` (ms), `aggiornato`.
+
 `tennis_account/{uid}` (15/12, solo server, function `campi`): `ownerUid, sito, utente, password, aggiornato` — l'accesso al sito del circolo per leggere i campi liberi. All'app resta `users.tennis.circolo: { utente, esclusi: [id dei campi che non contano] } | null`.
 In `users/{uid}`: `tennis?: { giorni: { "0"…"6": ["18:00", …] }, durata, luogo, sito, messaggi: { inviti: [testi], conferma, trovato } }`
 (15/12: ogni giorno della settimana le sue ore, 0 = domenica, anche nessuna; i testi con `{nome} {quando} {dove} {durata} {campo}`;

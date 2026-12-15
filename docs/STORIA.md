@@ -863,3 +863,17 @@ fila su sua richiesta, un passo per commit.
   minimale». Tre vesti a confronto sulle stesse due schermate (A com'è, B Tessere, C Tabellone col giallo): ha scelto
   **Tessere**, applicata a Partite e ai suoi fogli (classe `veste-tessere`, segno `.tessere-segno` nei fogli; scoperto
   che `.tessere` era già la griglia della Lista). Il resto dell'app resta com'è finché non vede le altre sezioni.
+- **Partite: le risposte lette su Telegram.** Mattia chiede se l'app può agire sul suo Telegram, «leggere messaggi in
+  particolare in chat precise»; poi dice per cosa: le risposte di Partite. Due strade spiegate: un bot (non vede le
+  chat private) o il suo account con l'API delle app di Telegram, che a differenza di WhatsApp è ufficiale; serve il
+  secondo. Proposto e accettato così: scelta per giocatore di dove gli si scrive, invito sempre mandato da lui, il
+  server che legge solo le chat dei giocatori con un invito in attesa e solo dopo l'invito, Claude che interpreta, e
+  **la risposta confermata da lui** con un tocco; sola lettura. Costruito: `functions/src/telegram/` con `teleproto`
+  (GramJS è archiviato: questo è il suo seguito), function `telegram`, il giro dei cinque minuti, `lette` sulla
+  partita, notifica «Lu ha risposto», foglio «Telegram» in Agenda, «Gli scrivo su» nella scheda del giocatore.
+  Cambiato rispetto a quanto detto a voce: le chiavi `api_id` e `api_hash` non vanno in Secret Manager ma si scrivono
+  nell'app, e restano sul server con la sessione (niente console, niente nuovo deploy, e un secret mancante avrebbe
+  fermato il deploy di tutte le functions). Scoperto: chiudere un foglio e aprirne un altro con `setTimeout` fa
+  arrivare al nuovo l'«indietro» del vecchio (si chiudeva da solo): il foglio dopo si apre dentro la conferma,
+  restando aperti. Non provato con Telegram vero: da questa sessione non si raggiunge, tutto gira su un Telegram finto
+  (Da verificare). Se i giocatori rispondono su WhatsApp, non cambia niente: lì si segna a mano.

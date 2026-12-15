@@ -219,7 +219,7 @@ export const COPERTURA = {
   drive_file: ["documenti", "leggi_documento"], drive_testi: ["leggi_documento"],
   journal_photos: "no: le foto delle note non passano dalla chat (leggi_nota dice solo il testo)",
   expense_rules: "no: regole di spesa apprese, non usate (CLAUDE.md, Decisioni in vigore)",
-  google_tokens: "no: segreti", off_account: "no: segreti", mcp_clienti: "no: accesso del connettore", mcp_codici: "no: accesso del connettore", mcp_token: "no: accesso del connettore",
+  google_tokens: "no: segreti", off_account: "no: segreti", telegram_account: "no: segreti (la sessione di Telegram); le risposte lette stanno nelle partite", mcp_clienti: "no: accesso del connettore", mcp_codici: "no: accesso del connettore", mcp_token: "no: accesso del connettore",
   avvisi_stato: "no: stato interno delle notifiche", drive_cartelle: "no: stato interno delle cartelle su Drive",
 };
 

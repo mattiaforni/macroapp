@@ -6,7 +6,8 @@
 // Contatti, Calendario, Drive),
 // cartella (cartelle dei progetti su Drive, 22/11), avvisa (notifiche push sulle cose condivise), trascrivi (nota vocale → testo, con Gemini), prodotto (scheda di un
 // prodotto da Open Food Facts), syncBank (lettura quotidiana), giroAvvisi (ogni 5 minuti: calendario, promemoria,
-// riepilogo del mattino), backupSettimanale (export di Firestore nel bucket del progetto, il lunedì), mcp (22/11:
+// riepilogo del mattino, risposte dei giocatori su Telegram), telegram (16/12: account di Telegram per le risposte
+// di Partite), backupSettimanale (export di Firestore nel bucket del progetto, il lunedì), mcp (22/11:
 // connettore per la chat di claude.ai, HTTP dietro Firebase Hosting).
 // All'avvio del container si caricano solo le dichiarazioni delle funzioni.
 // firebase-admin, l'agente e il client bancario vengono importati alla prima richiesta (import dinamico):
@@ -425,6 +426,32 @@ export const campi = onCall({ timeoutSeconds: 60 }, async (req) => {
   } catch (err) { throw tradotto(err); }
 });
 
+/**
+ * Telegram (16/12): l'account di Telegram della persona, per leggere le risposte dei giocatori a cui scrive lì
+ * (Partite). Le chiavi dell'app di Telegram (api_id, api_hash da my.telegram.org) e la sessione stanno in
+ * telegram_account/{uid}, che legge solo il server. Azioni: stato, codice, accedi, password, scollega, leggi
+ * (src/telegram/risposte.js → gestisci). Solo letture: niente messaggi mandati.
+ */
+export const telegram = onCall({ secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Accesso richiesto");
+  const db = await getDb();
+  const { gestisci } = await import("./src/telegram/risposte.js");
+  const { TelegramError } = await import("./src/telegram/telegram.js");
+  const { apri } = await import("./src/telegram/cliente.js");
+  const { reason } = await import("./src/ai/provider.js");
+  const { invia } = await import("./src/avvisi.js");
+  try {
+    return await gestisci(db, req.auth.uid, req.data || {}, { apri, reason, key: ANTHROPIC_API_KEY.value().trim(), invia });
+  } catch (err) {
+    if (err instanceof TelegramError) {
+      const codice = { chiavi: "invalid-argument", telefono: "invalid-argument", codice: "permission-denied", password: "permission-denied", sessione: "failed-precondition", attesa: "resource-exhausted" }[err.codice] || "unavailable";
+      throw new HttpsError(codice, err.message, { motivo: err.codice, secondi: err.secondi || 0 });
+    }
+    console.error("telegram", req.data?.azione, String(err.message || err).slice(0, 160));
+    throw new HttpsError("internal", "Telegram: operazione non riuscita");
+  }
+});
+
 // Quanto a lungo vale una scheda in cache: un prodotto trovato un mese (OFF cambia poco), uno
 // non trovato un giorno (qualcuno potrebbe aggiungerlo, o il codice era letto male).
 const CACHE_TROVATO_MS = 30 * 24 * 3600 * 1000;
@@ -703,6 +730,15 @@ export const giroAvvisi = onSchedule(
       const nv = await giroNovita(db, { client: clientGoogle(), tokenServer, key: ANTHROPIC_API_KEY.value().trim() });
       if (nv.letti) console.log(`giroAvvisi: ${nv.letti} file letti da Drive, ${nv.proposte} proposte`);
     } catch (err) { console.warn("giroAvvisi: cartelle", String(err.message).slice(0, 160)); }
+    // Telegram (16/12): le risposte dei giocatori agli inviti in attesa (solo chi ha collegato Telegram e ha inviti mandati lì).
+    try {
+      const { giroRisposte } = await import("./src/telegram/risposte.js");
+      const { apri } = await import("./src/telegram/cliente.js");
+      const { reason } = await import("./src/ai/provider.js");
+      const { invia } = await import("./src/avvisi.js");
+      const t = await giroRisposte(db, { apri, reason, key: ANTHROPIC_API_KEY.value().trim(), invia });
+      if (t.lette) console.log(`giroAvvisi: ${t.lette} risposte lette da Telegram`);
+    } catch (err) { console.warn("giroAvvisi: telegram", String(err.message).slice(0, 160)); }
   },
 );
 

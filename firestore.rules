@@ -205,6 +205,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Account di Telegram per leggere le risposte dei giocatori (16/12): chiavi dell'app di Telegram, numero e
+    // sessione, che vale quanto l'account. Lo legge e lo scrive solo il server (function `telegram`, giroAvvisi).
+    // Lo stato che serve all'app sta in users/{uid}.tennis.telegram.
+    match /telegram_account/{uid} {
+      allow read, write: if false;
+    }
+
     // Stato degli avvisi a orario per casa (ultimo giro, eventi annunciati, promemoria mandati, riepilogo del
     // giorno): solo la function `giroAvvisi`.
     match /avvisi_stato/{hid} {

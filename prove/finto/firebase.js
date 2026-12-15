@@ -257,8 +257,63 @@ async function campiFinti(data) {
   ]])) } };
 }
 
+// Function `telegram` finta (16/12), come il server (functions/src/telegram/risposte.js → gestisci): chiavi sbagliate
+// (api_id «0») → rifiuto; codice giusto «24680»; col numero che finisce per 9 serve anche la password («segreta»).
+// «leggi» scrive sulle partite aperte ciò che il giocatore su Telegram «ha risposto» (`finto.telegram.risposta`:
+// { testo, stato, orario? }) per gli inviti mandati, come farebbe il giro; con `finto.telegram.scaduta` risponde che
+// la sessione non vale più. Le chiamate restano in `finto.telegram` (senza chiavi né codici).
+async function telegramFinto(data) {
+  await new Promise((r) => setTimeout(r, 120));
+  const errore = (testo, code, motivo) => Object.assign(new Error(testo), { code: `functions/${code}`, details: { motivo, secondi: 0 } });
+  const leggi = (k, d) => JSON.parse(sessionStorage.getItem(k) || d);
+  const chiamate = leggi("finto.telegram", "[]");
+  chiamate.push({ azione: data.azione, conChiavi: "apiId" in data, telefono: data.telefono || null });
+  sessionStorage.setItem("finto.telegram", JSON.stringify(chiamate));
+  const conto = leggi("finto.telegram.conto", "null");
+  const tieni = (c) => (c ? sessionStorage.setItem("finto.telegram.conto", JSON.stringify(c)) : sessionStorage.removeItem("finto.telegram.conto"));
+  const utente = doc(null, "users", UID);
+  const fatto = async () => { tieni({ ...conto, stato: "collegato", nome: "Mattia" }); await updateDoc(utente, { "tennis.telegram": { nome: "Mattia" } }); return { data: { collegato: true, nome: "Mattia", passo: "collegato" } }; };
+  if (data.azione === "stato") return { data: { collegato: conto?.stato === "collegato", nome: conto?.nome || "", passo: conto?.stato || null } };
+  if (data.azione === "codice") {
+    if (!("apiId" in data) && !conto) throw errore("Mancano le chiavi", "invalid-argument", "chiavi");
+    if ("apiId" in data && (!/^[1-9]\d*$/.test(data.apiId) || !/^[0-9a-f]{32}$/i.test(data.apiHash || ""))) throw errore("Chiavi non valide", "invalid-argument", "chiavi");
+    if (String(data.telefono || "").replace(/\D/g, "").length < 8) throw errore("Numero non valido", "invalid-argument", "telefono");
+    tieni({ stato: "codice", telefono: data.telefono });
+    return { data: { collegato: false, nome: "", passo: "codice" } };
+  }
+  if (data.azione === "accedi") {
+    if (conto?.stato !== "codice" || String(data.codice).replace(/\D/g, "") !== "24680") throw errore("Codice sbagliato", "permission-denied", "codice");
+    if (/9$/.test(conto.telefono)) { tieni({ ...conto, stato: "password" }); return { data: { collegato: false, nome: "", passo: "password", serve: "password" } }; }
+    return fatto();
+  }
+  if (data.azione === "password") {
+    if (conto?.stato !== "password" || data.password !== "segreta") throw errore("Password sbagliata", "permission-denied", "password");
+    return fatto();
+  }
+  if (data.azione === "scollega") { tieni(null); await updateDoc(utente, { "tennis.telegram": null }); return { data: { collegato: false, nome: "", passo: null } }; }
+  if (data.azione === "leggi") {
+    if (conto?.stato !== "collegato" || sessionStorage.getItem("finto.telegram.scaduta")) throw errore("Non collegato", "failed-precondition", "sessione");
+    const risposta = leggi("finto.telegram.risposta", "null");
+    let lette = 0;
+    if (risposta) {
+      const giocatori = store.get("tennis_players") || new Map();
+      for (const [id, p] of store.get("tennis_matches") || []) {
+        if (p.stato === "fissata") continue;
+        for (const i of p.inviti || []) {
+          if (i.stato !== "mandato" || giocatori.get(i.pid)?.canale !== "telegram" || p.lette?.[i.pid]?.msg === risposta.msg) continue;
+          await updateDoc(doc(null, "tennis_matches", id), { [`lette.${i.pid}`]: { testo: risposta.testo, stato: risposta.stato, orario: risposta.orario || null, quando: Date.now(), msg: risposta.msg, letto: Date.now() } });
+          lette++;
+        }
+      }
+    }
+    return { data: { lette } };
+  }
+  throw errore("Azione sconosciuta", "unavailable", "rete");
+}
+
 export function httpsCallable(_f, name) {
   if (name === "campi") return campiFinti;
+  if (name === "telegram") return telegramFinto;
   if (name === "bank") return bankFinto;
   if (name === "avvisa") return async (data) => ({ data: avvisaFinto(data) });
   if (name === "prodotto") return prodottoFinto;

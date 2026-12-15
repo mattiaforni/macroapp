@@ -32,7 +32,7 @@ jobs:
 
       - name: Prove delle functions
         run: |
-          for t in prova-banca prova-avvisi prova-prodotti prova-chiedi prova-contributo prova-backup prova-drive prova-mcp prova-wansport; do
+          for t in prova-banca prova-avvisi prova-prodotti prova-chiedi prova-contributo prova-backup prova-drive prova-mcp prova-wansport prova-telegram; do
             echo "::group::$t"
             node functions/strumenti/$t.mjs || { echo "::error title=Prove delle functions::$t non passa"; exit 1; }
             echo "::endgroup::"

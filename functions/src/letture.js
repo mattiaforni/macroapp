@@ -91,16 +91,21 @@ export function lettureDi(c) {
       const scelte = partite.filter((p) => stato === "tutte" || (stato === "fissate" ? p.stato === "fissata" : p.stato !== "fissata"));
       return {
         giocatori: giocatori.map((g) => ({ codice: codice("g", { tipo: "giocatore", id: g.id, titolo: s(g.nome), sotto: s(g.livello) }),
-          nome: s(g.nome), soprannome: s(g.soprannome), livello: s(g.livello), telefono: s(g.telefono), note: s(g.note).slice(0, 300) })),
+          nome: s(g.nome), soprannome: s(g.soprannome), livello: s(g.livello), telefono: s(g.telefono), scrivo_su: g.canale === "telegram" ? "Telegram" : "WhatsApp", note: s(g.note).slice(0, 300) })),
         partite: scelte.slice(0, 30).map((p) => ({
           codice: codice("m", { tipo: "partita", id: p.id, titolo: p.stato === "fissata" ? `Partita con ${s(p.conNome)}` : "Partita cercata", sotto: p.stato === "fissata" ? `${s(p.giorno)} ${s(p.ora)}` : giorno(p.createdAt) }),
           stato: p.stato === "fissata" ? "fissata" : "aperta", cercata_il: giorno(p.createdAt), durata_minuti: p.durata || 60, luogo: s(p.luogo),
           ...(p.stato === "fissata" ? { giorno: s(p.giorno), ora: s(p.ora), con: s(p.conNome), campo_prenotato: !!p.campo, in_calendario: !!p.evento?.id }
             : { orari_proposti: (p.orari || []).map((o) => `${s(o.giorno)} ${s(o.ora)}`) }),
-          inviti: (p.inviti || []).map((i) => `${s(i.nome)}: ${{ da_mandare: "da mandare", mandato: "mandato, senza risposta", si: "disponibile", no: "no", avvisato: "avvisato che è già trovato" }[i.stato] || s(i.stato)}`),
+          // Dal 16/12: per chi è «mandato», ciò che ha risposto su Telegram (letto dal server, ancora da confermare nell'app).
+          inviti: (p.inviti || []).map((i) => {
+            const l = i.stato === "mandato" ? p.lette?.[i.pid] : null;
+            const detto = l?.testo ? `mandato; su Telegram ha risposto «${s(l.testo).slice(0, 200)}»${l.stato === "si" ? " (sembra un sì, da confermare nell'app)" : l.stato === "no" ? " (sembra un no, da confermare nell'app)" : ""}` : "mandato, senza risposta";
+            return `${s(i.nome)}: ${{ da_mandare: "da mandare", mandato: detto, si: "disponibile", no: "no", avvisato: "avvisato che è già trovato" }[i.stato] || s(i.stato)}`;
+          }),
         })),
         abitudini: { ore: Object.fromEntries(Object.entries(t.giorni || {}).filter(([, ore]) => Array.isArray(ore) && ore.length).map(([g, ore]) => [GIORNI[g] || g, ore])),
-          durata_minuti: t.durata || 60, luogo: s(t.luogo), circolo_collegato: !!t.circolo?.utente },
+          durata_minuti: t.durata || 60, luogo: s(t.luogo), circolo_collegato: !!t.circolo?.utente, telegram_collegato: !!t.telegram && !t.telegram.scaduta },
       };
     },
 

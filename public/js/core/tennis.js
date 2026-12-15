@@ -3,11 +3,14 @@
 // (le abitudini della persona meno ciò che è già in calendario), come si dicono in una frase, i messaggi pronti per
 // WhatsApp e la storia degli inviti di ciascun giocatore.
 //
-// tennis_players { nome, soprannome (come lo chiami nei messaggi), telefono, livello, note, voceId?, googleId? }
+// tennis_players { nome, soprannome (come lo chiami nei messaggi), telefono, livello, note, voceId?, googleId?,
+//                  canale? ("telegram": gli scrivi lì; se no WhatsApp), telegram? (il suo nome utente) }
 // tennis_matches { orari [{ giorno "AAAA-MM-GG", ora "HH:MM" }], durata (minuti), luogo, testo (con «{nome}»),
 //                  inviti [{ pid, nome, stato: da_mandare | mandato | si | no | avvisato, quando (ms), confermato? }],
 //                  stato: aperta | fissata, giorno, ora, con (pid), conNome, evento { id, calId }?, campo (prenotato),
-//                  confermaTesto?, trovatoTesto? (la conferma e l'avviso agli altri, se riscritti per questa partita) }
+//                  confermaTesto?, trovatoTesto? (la conferma e l'avviso agli altri, se riscritti per questa partita),
+//                  lette? { <pid>: { testo, stato: si | no | altro | ignoto, orario?, quando, msg } } (16/12: ciò che il
+//                  giocatore ha risposto su Telegram, letto dal server: una proposta, la risposta la segni tu) }
 // users.tennis   { giorni { "0"…"6": ["18:00", …] } (0 = domenica: ogni giorno le sue ore, anche nessuna), durata, luogo,
 //                  sito, messaggi { inviti [testi], conferma, trovato } } — le abitudini e i testi, per persona.
 //                  (Fino al 14/12 `feriali` e `festivi`: si leggono ancora, per chi non ha risalvato.)
@@ -76,6 +79,8 @@ export function abitudini(t) {
     messaggi: messaggi(x.messaggi),
     // Il sito del circolo collegato (15/12): con che utente, e i campi che non contano (il muro, quello all'aperto d'inverno).
     circolo: x.circolo && typeof x.circolo === "object" ? { utente: String(x.circolo.utente || ""), esclusi: Array.isArray(x.circolo.esclusi) ? x.circolo.esclusi.map(String) : [] } : null,
+    // Telegram collegato (16/12): lo scrive il server (function `telegram`); `scaduta` = la sessione non vale più, va ricollegato.
+    telegram: x.telegram && typeof x.telegram === "object" ? { nome: String(x.telegram.nome || ""), ...(x.telegram.scaduta ? { scaduta: true } : {}) } : null,
   };
 }
 
@@ -234,6 +239,41 @@ export function linkWhatsApp(telefono, testo) {
   return `https://wa.me/${numeroInternazionale(telefono)}?text=${encodeURIComponent(testo)}`;
 }
 
+// ───────────── Telegram (16/12) ─────────────
+// A un giocatore si scrive su WhatsApp o, se lo dice la sua scheda (`canale: "telegram"`), su Telegram: lì, con
+// Telegram collegato, il server legge cosa risponde (functions/src/telegram) e l'app lo propone.
+
+/** Il nome utente ripulito («@luca», «t.me/luca» → «luca»); "" se non lo è. Come sul server (telegram.js). */
+export function nomeUtenteTelegram(s) {
+  const m = /^(?:https?:\/\/)?(?:t\.me\/|telegram\.me\/)?@?([A-Za-z][A-Za-z0-9_]{3,31})\/?$/.exec(String(s || "").trim());
+  return m ? m[1] : "";
+}
+export const suTelegram = (g) => g?.canale === "telegram";
+export const canaleDi = (g) => (suTelegram(g) ? "Telegram" : "WhatsApp");
+
+/** Telegram aperto sulla sua chat col messaggio già scritto: dal nome utente, se no dal numero. */
+export function linkTelegram(g, testo) {
+  const u = nomeUtenteTelegram(g?.telegram);
+  const n = numeroInternazionale(g?.telefono);
+  const coda = testo ? `?text=${encodeURIComponent(testo)}` : "";
+  return u ? `https://t.me/${u}${coda}` : n ? `https://t.me/+${n}${coda}` : `https://t.me/share/url?url=${encodeURIComponent(testo || " ")}`;
+}
+/** La chat di quel giocatore col messaggio pronto, dove gli scrivi di solito. */
+export const linkPer = (g, testo) => (suTelegram(g) ? linkTelegram(g, testo) : linkWhatsApp(g?.telefono || "", testo));
+
+/**
+ * Ciò che il server ha letto su Telegram per un invito ancora in attesa: { testo, stato, orario, quando } o null.
+ * `orario` vale solo se è ancora uno di quelli proposti. `stato: "ignoto"` (Telegram non trova la persona) → { ignoto: true }.
+ */
+export function rispostaLetta(p, i) {
+  const l = i?.stato === "mandato" ? p?.lette?.[i.pid] : null;
+  if (!l) return null;
+  if (l.stato === "ignoto") return { ignoto: true };
+  if (!l.testo) return null;
+  const orario = l.stato === "si" && l.orario ? (p.orari || []).find((o) => o.giorno === l.orario.giorno && o.ora === l.orario.ora) || null : null;
+  return { testo: String(l.testo), stato: ["si", "no"].includes(l.stato) ? l.stato : "altro", orario, quando: l.quando || null };
+}
+
 // ───────────── Partite e giocatori ─────────────
 
 /** Quando si gioca (fissata) o il primo degli orari proposti. */
@@ -252,8 +292,8 @@ export function passata(p, ora = new Date()) {
 
 export const STATI = { da_mandare: "da scrivere", mandato: "in attesa", si: "sì", no: "no", avvisato: "avvisato" };
 
-/** «Luca da scrivere · Marco in attesa» */
-export const invitiInFrase = (p) => (p.inviti || []).map((i) => `${nomeProprio(i.nome)} ${STATI[i.stato] || ""}`.trim()).join(" · ");
+/** «Luca da scrivere · Marco in attesa · Anna ha risposto» (una risposta letta su Telegram, ancora da segnare) */
+export const invitiInFrase = (p) => (p.inviti || []).map((i) => `${nomeProprio(i.nome)} ${rispostaLetta(p, i)?.testo ? "ha risposto" : STATI[i.stato] || ""}`.trim()).join(" · ");
 
 /**
  * La storia di un giocatore nelle partite: { giocata: Date | null (l'ultima fissata con lui, già passata),
@@ -297,7 +337,8 @@ export function sottoGiocatore(g, partite, ora = new Date()) {
     s.giocata ? `giocato ${quantoFa(s.giocata, ora)}` : null,
     s.invitato && !s.prossima && (!s.giocata || s.invitato > s.giocata.getTime()) ? `sentito ${quantoFa(s.invitato, ora)}` : null,
     !s.inviti ? "mai invitato" : null,
-    !g.telefono ? "senza numero" : null,
+    suTelegram(g) ? "su Telegram" : null,
+    !g.telefono && !(suTelegram(g) && nomeUtenteTelegram(g.telegram)) ? "senza numero" : null,
   ].filter(Boolean).join(" · ");
 }
 

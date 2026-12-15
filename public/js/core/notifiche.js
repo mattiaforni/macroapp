@@ -34,6 +34,7 @@ export const GRUPPI = [
     ["diario", "Analisi del diario", "A fine analisi di una nota, se nel frattempo hai lasciato l'app", "scintilla"],
     ["settimana", "Revisione della settimana", "La domenica sera: com'è andata, scritta dall'AI (si apre in Chiedi). Spenta, non si scrive", "domanda"],
     ["banca", "Banca", "Spese da confermare, consenso interrotto o in scadenza: nel riepilogo, se è acceso", "banca"],
+    ["partite", "Risposte dei giocatori", "Quando un giocatore risponde su Telegram a un invito di Partite (con Telegram collegato)", "racchetta"],
   ] },
 ];
 export const CATEGORIE = GRUPPI.flatMap((g) => g.categorie);

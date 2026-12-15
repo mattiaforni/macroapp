@@ -1136,6 +1136,9 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .tennis__parola svg { width: 15px; height: 15px; stroke-width: 1.6; flex: none; }
 .tennis__durata { display: flex; align-items: center; gap: 14px; margin-top: 8px; font-size: 15px; color: var(--inchiostro-2); }
 .tennis__invito { flex-wrap: wrap; }
+/* Ciò che ha risposto su Telegram (16/12), letto dal server: la sua frase, da leggere prima di segnare la risposta. */
+.tennis__risposta { display: block; margin: 3px 0 2px; font-family: var(--display); font-size: 16.5px; line-height: 1.35; color: var(--inchiostro); quotes: "«" "»"; overflow-wrap: anywhere; }
+.tennis__risposta[data-letta="no"] { color: var(--inchiostro-2); }
 .tennis__quale { flex-basis: 100%; padding: 2px 0 6px; }
 .tennis__scelto .testo b { font-weight: 600; }
 /* Il foglio della partita: quando si gioca in grande, in serif. */

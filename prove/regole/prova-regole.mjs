@@ -78,6 +78,7 @@ async function semina() {
 
     await setDoc(doc(f, "off_account", mA), { ownerUid: mA, utente: "mattia", password: "segreta" });
     await setDoc(doc(f, "tennis_account", mA), { ownerUid: mA, sito: "https://circolo.wansport.com", utente: "mattia", password: "segreta" });
+    await setDoc(doc(f, "telegram_account", mA), { ownerUid: mA, apiId: 12345, apiHash: "0123456789abcdef0123456789abcdef", telefono: "393330000000", sessione: "segreta", stato: "collegato" });
     await setDoc(doc(f, "consumi", `${mA}_202611`), { ownerUid: mA, mese: "2026-11", claude: { usd: 1.2, chiamate: 10 } });
     await setDoc(doc(f, "consumi", `${gA}_202611`), { ownerUid: gA, mese: "2026-11", claude: { usd: 0.4, chiamate: 3 } });
     await setDoc(doc(f, "mcp_registro", "azioneM"), { ownerUid: mA, householdId: A, strumento: "scrivi_task", riassunto: "Task aggiunto", passi: [{ op: "crea", coll: "tasks", id: "x" }], creato: Timestamp.now() });
@@ -254,6 +255,13 @@ await caso("tennis_account: l'app non lo legge né lo scrive, nemmeno il proprio
   await no(updateDoc(doc(db(mA), "tennis_account", mA), { password: "z" }));
   await no(deleteDoc(doc(db(mA), "tennis_account", mA)));
   await no(getDoc(doc(db(gA), "tennis_account", mA)));
+});
+await caso("telegram_account (16/12): l'app non lo legge né lo scrive, nemmeno il proprio", async () => {
+  await no(getDoc(doc(db(mA), "telegram_account", mA)));
+  await no(setDoc(doc(db(mA), "telegram_account", mA), { ownerUid: mA, sessione: "x", stato: "collegato" }));
+  await no(updateDoc(doc(db(mA), "telegram_account", mA), { stato: "collegato" }));
+  await no(deleteDoc(doc(db(mA), "telegram_account", mA)));
+  await no(getDoc(doc(db(gA), "telegram_account", mA)));
 });
 await caso("consumi: ciascuno legge i propri mesi, anche uno ancora vuoto", async () => {
   await si(getDoc(doc(db(mA), "consumi", `${mA}_202611`)));

@@ -12,6 +12,9 @@
 // pronto (wa.me: l'invio lo fa sempre la persona, WhatsApp non lascia mandare da soli dal proprio numero). Le risposte
 // si segnano con «Disponibile» o «No» (parole con l'icona), e si cambiano con «Cambia risposta»; al sì la partita è fissata,
 // finisce in calendario e restano da mandare la conferma a chi gioca e un «ho già trovato» agli altri.
+// Telegram (16/12, richiesta di Mattia): a un giocatore si può scrivere su Telegram invece che su WhatsApp (lo dice la
+// sua scheda); con Telegram collegato (riga «Telegram» in Agenda: chiavi, numero, codice) il server legge cosa ha
+// risposto all'invito e qui compare la sua frase, con «Disponibile» o «No» già indicato: la risposta la segni tu.
 // Tutto privato di chi lo scrive. Regole, frasi e testi in core/tennis.js.
 import { el, icon, toast, fascia, vuoto, fab, colonnaGiorno, attesa, contesto, isoGiorno, nomeProprio, quanti } from "../../core/ui.js";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.3.0/firebase-firestore.js";
@@ -28,6 +31,7 @@ import {
   DURATE, ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
   orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer, prossimiCampi,
   linkWhatsApp, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
+  linkPer, canaleDi, suTelegram, nomeUtenteTelegram, rispostaLetta,
 } from "../../core/tennis.js";
 
 // Veste «Tessere» (16/12, scelta di Mattia per Partite tra tre: «troppo nero, non capisco cosa posso toccare»): ciò che
@@ -153,6 +157,129 @@ function apriCircolo(onFatto) {
   return sheet;
 }
 
+// ───────────── Telegram ─────────────
+
+// L'account di Telegram lo tiene il server (function `telegram`: chiavi, sessione); all'app resta `prefs.telegram`.
+const telegramFn = httpsCallable(functions, "telegram", { timeout: 130000 }); // la function ha 120 s
+const telegramAttivo = () => !!stato.prefs.telegram && !stato.prefs.telegram.scaduta;
+// Il foglio della partita aperto, per portargli le risposte che arrivano mentre lo guardi.
+let partitaAperta = null;
+let lettoTelegram = 0;
+/**
+ * Chiede al server di leggere adesso le risposte (il giro passa ogni cinque minuti): al più una volta al minuto.
+ * Ciò che trova arriva da sé sulla partita (`lette`). Una sessione che non vale più si segna qui.
+ */
+function leggiTelegram() {
+  if (!telegramAttivo() || Date.now() - lettoTelegram < 60e3) return;
+  lettoTelegram = Date.now();
+  telegramFn({ azione: "leggi" }).catch((e) => {
+    console.warn("tennis: telegram", e?.details?.motivo || e);
+    if (e?.details?.motivo === "sessione" && stato.prefs.telegram) { stato.prefs = { ...stato.prefs, telegram: { ...stato.prefs.telegram, scaduta: true } }; partitaAperta?.ridisegna(); }
+  });
+}
+const erroreTelegram = (e) => ({
+  chiavi: "Telegram non riconosce api_id e api_hash: ricontrollali su my.telegram.org",
+  telefono: "Telegram non riconosce il numero: scrivilo col prefisso (+39…)",
+  codice: "Codice sbagliato o scaduto",
+  password: "Password sbagliata",
+  attesa: `Telegram chiede di aspettare${e?.details?.secondi ? ` ${Math.ceil(e.details.secondi / 60)} minuti` : ""} prima di riprovare`,
+  sessione: "Telegram non è più collegato: ricollegalo",
+}[e?.details?.motivo] || "Telegram non risponde: riprova");
+
+/**
+ * Telegram (16/12): si collega una volta — le chiavi dell'app di Telegram (api_id e api_hash, da my.telegram.org), il
+ * numero, il codice che arriva su Telegram e, se c'è, la password dei due passaggi — e da lì il server legge le
+ * risposte dei giocatori a cui scrivi su Telegram. `passo`: "codice" | "password" dopo il primo foglio.
+ */
+function apriTelegram(onFatto, passo = null) {
+  const t = stato.prefs.telegram;
+  const fatto = (nome) => { stato.prefs = { ...stato.prefs, telegram: { nome } }; lettoTelegram = 0; onFatto?.(); toast("Telegram collegato"); };
+  const sbaglio = (e, campo) => { console.warn("tennis: telegram", e?.details?.motivo || e); toast(erroreTelegram(e), { ms: 5000 }); campo?.focus(); return false; };
+
+  if (passo === "codice") {
+    const codice = el("input", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", placeholder: "12345", enterkeyhint: "done" });
+    const sheet = openSheet({
+      title: "Telegram",
+      body: [el("p.meta", { style: "margin:14px 0 4px" }, "Telegram ti ha mandato un codice: lo trovi nell'app di Telegram, nella chat «Telegram» (o per SMS). Scrivilo qui."), campo("Codice", codice)],
+      confirmLabel: "Collega",
+      onConfirm: async () => {
+        if (!codice.value.trim()) { codice.focus(); return false; }
+        let r;
+        try { r = (await telegramFn({ azione: "accedi", codice: codice.value.trim() })).data; } catch (e) { return sbaglio(e, codice); }
+        // Il foglio dopo prende il posto di questo (dentro la conferma, e si resta aperti: chiudere e riaprire
+        // fa arrivare al foglio nuovo l'«indietro» di quello vecchio).
+        if (r.serve === "password") { apriTelegram(onFatto, "password"); return false; }
+        fatto(r.nome);
+      },
+    });
+    codice.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
+    return sheet;
+  }
+  if (passo === "password") {
+    const password = el("input", { type: "password", autocomplete: "off", enterkeyhint: "done" });
+    const sheet = openSheet({
+      title: "Telegram",
+      body: [el("p.meta", { style: "margin:14px 0 4px" }, "Il tuo account ha la verifica in due passaggi: serve anche la password di Telegram. Si usa adesso e non si salva."), campo("Password di Telegram", password)],
+      confirmLabel: "Collega",
+      onConfirm: async () => {
+        if (!password.value) { password.focus(); return false; }
+        try { fatto((await telegramFn({ azione: "password", password: password.value })).data.nome); } catch (e) { return sbaglio(e, password); }
+      },
+    });
+    password.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
+    return sheet;
+  }
+
+  const scollega = (sheet) => el("button.btn", { type: "button", "data-scollega": "", onclick: async () => {
+    try { await telegramFn({ azione: "scollega" }); } catch (e) { console.warn("tennis: telegram", e); toast("Non sono riuscito a scollegare: riprova"); return; }
+    stato.prefs = { ...stato.prefs, telegram: null };
+    sheet().close(); onFatto?.(); toast("Telegram scollegato");
+  } }, "Scollega");
+
+  if (t && !t.scaduta) {
+    const sheet = openSheet({
+      title: "Telegram",
+      body: [
+        el("p.meta", { style: "margin:14px 0 4px" }, `Collegato${t.nome ? ` come ${t.nome}` : ""}. Quando scrivi a un giocatore su Telegram, l'app legge cosa ti risponde e te lo mostra nella partita: «Disponibile» o «No» lo confermi tu.`),
+        el("p.meta", {}, "Legge solo le chat dei giocatori con un invito in attesa, e solo i messaggi dopo l'invito. Non manda messaggi e non li segna come letti. La trovi tra i «Dispositivi» di Telegram, e la puoi chiudere anche da lì."),
+        el("div.foglio__piede", {}, scollega(() => sheet)),
+      ],
+      confirmLabel: "Fatto",
+      onConfirm: () => true,
+    });
+    return sheet;
+  }
+
+  // Da collegare. Dopo una sessione scaduta le chiavi sono rimaste sul server: bastano numero e codice.
+  const apiId = el("input", { type: "text", inputmode: "numeric", placeholder: "1234567", autocomplete: "off" });
+  const apiHash = el("input", { type: "text", placeholder: "32 lettere e cifre", autocomplete: "off", autocapitalize: "none", spellcheck: false });
+  const numero = el("input", { type: "tel", inputmode: "tel", placeholder: "+39 333 1234567", autocomplete: "tel", enterkeyhint: "done" });
+  const sheet = openSheet({
+    title: "Telegram",
+    body: [
+      el("p.meta", { style: "margin:14px 0 4px" }, t?.scaduta
+        ? "Telegram non è più collegato (la sessione è stata chiusa). Per ricollegarlo bastano il numero e il codice."
+        : "Con il tuo account di Telegram l'app legge le risposte dei giocatori a cui scrivi lì: solo le loro chat, solo dopo un invito. Non manda messaggi."),
+      t?.scaduta ? null : el("p.meta", {}, "Telegram chiede a ogni app le sue chiavi: le crei una volta, con il tuo numero, e le copi qui."),
+      t?.scaduta ? null : el("a.riga__link", { href: "https://my.telegram.org/apps", target: "_blank", rel: "noopener", style: "margin:6px 0 16px" }, "my.telegram.org → API development tools", icon("freccia")),
+      t?.scaduta ? null : campo("api_id", apiId),
+      t?.scaduta ? null : campo("api_hash", apiHash),
+      campo("Il tuo numero su Telegram", numero),
+      t?.scaduta ? el("div.foglio__piede", {}, scollega(() => sheet)) : null,
+    ].filter(Boolean),
+    confirmLabel: "Manda il codice",
+    onConfirm: async () => {
+      for (const x of t?.scaduta ? [numero] : [apiId, apiHash, numero]) if (!x.value.trim()) { x.focus(); return false; }
+      try { await telegramFn({ azione: "codice", telefono: numero.value.trim(), ...(t?.scaduta ? {} : { apiId: apiId.value.trim(), apiHash: apiHash.value.trim() }) }); }
+      catch (e) { const m = e?.details?.motivo; return sbaglio(e, m === "chiavi" ? apiId : numero); }
+      apriTelegram(onFatto, "codice");
+      return false;
+    },
+  });
+  numero.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
+  return sheet;
+}
+
 /** Come chiamo questa persona nei messaggi e sui pulsanti: il soprannome, se no il nome proprio. */
 const soprannomeDi = (pid) => (stato.giocatori.find((g) => g.id === pid)?.soprannome || "").trim();
 const chiamo = (i) => soprannomeDi(i.pid) || nomeProprio(i.nome);
@@ -181,7 +308,13 @@ export function apriGiocatore(esistente = null) {
   let legame = { voceId: g.voceId || null, googleId: g.googleId || null };
   const nome = el("input.nota__titolo-campo", { value: g.nome || "", placeholder: "Nome", autofocus: true, enterkeyhint: "done", autocomplete: "off" });
   const soprannome = el("input", { value: g.soprannome || "", placeholder: "Nei messaggi, al posto del nome", autocomplete: "off", enterkeyhint: "done" });
-  const telefono = el("input", { value: g.telefono || "", type: "tel", inputmode: "tel", placeholder: "Per aprire la sua chat su WhatsApp", autocomplete: "off", enterkeyhint: "done" });
+  const telefono = el("input", { value: g.telefono || "", type: "tel", inputmode: "tel", placeholder: "Per aprire la sua chat", autocomplete: "off", enterkeyhint: "done" });
+  // Dove gli scrivi (16/12): WhatsApp, o Telegram — lì, con Telegram collegato, l'app legge cosa risponde.
+  let canale = suTelegram(g) ? "telegram" : "whatsapp";
+  const utenteTg = el("input", { value: g.telegram || "", placeholder: "@nome, se non lo trovi dal numero", autocomplete: "off", autocapitalize: "none", spellcheck: false, enterkeyhint: "done" });
+  const campoTg = campo("Nome utente su Telegram", utenteTg);
+  campoTg.hidden = canale !== "telegram";
+  const dove = el("div.campo", { "data-canale": "" }, el("label", {}, "Gli scrivo su"), parole([["whatsapp", "WhatsApp"], ["telegram", "Telegram"]], canale, (v) => { canale = v; campoTg.hidden = v !== "telegram"; }));
   const livello = el("input", { value: g.livello || "", placeholder: "4.1, come me, più forte…", autocomplete: "off", enterkeyhint: "done" });
   const note = el("textarea", { rows: 1, placeholder: "Quando può di solito, dove preferisce (facoltative)" }, g.note || "");
   note.style.minHeight = "0";
@@ -217,23 +350,27 @@ export function apriGiocatore(esistente = null) {
       el("div.campo", { style: "margin-top:14px" }, nome, suggeriti),
       campo("Come lo chiami", soprannome),
       campo("Telefono", telefono),
+      dove,
+      campoTg,
       campo("Livello", livello),
       campo("Note", note),
       esistente ? el("div.foglio__piede", {},
         el("button.btn.btn--pericolo", { type: "button", onclick: () => { sheet.close(); eliminaGiocatore(esistente); } }, icon("cestino"), "Elimina"),
-        esistente.telefono ? el("a.btn", { href: linkWhatsApp(esistente.telefono, ""), target: "_blank", rel: "noopener" }, icon("messaggio"), "WhatsApp") : null,
+        esistente.telefono || nomeUtenteTelegram(esistente.telegram) ? el("a.btn", { href: linkPer(esistente, ""), target: "_blank", rel: "noopener" }, icon(suTelegram(esistente) ? "telegram" : "messaggio"), canaleDi(esistente)) : null,
         el("button.btn", { type: "button", "data-invita": "", onclick: () => { sheet.close(); setTimeout(() => apriVoglio({ invita: [esistente.id] }), 0); } }, icon("racchetta"), "Invita"),
       ) : null,
     ].filter(Boolean),
     onConfirm: () => {
       smetti();
-      const dati = { nome: nome.value.trim().replace(/\s+/g, " "), soprannome: soprannome.value.trim().replace(/\s+/g, " "), telefono: telefono.value.trim(), livello: livello.value.trim(), note: note.value.trim(), ...legame };
+      const dati = { nome: nome.value.trim().replace(/\s+/g, " "), soprannome: soprannome.value.trim().replace(/\s+/g, " "), telefono: telefono.value.trim(), livello: livello.value.trim(), note: note.value.trim(), ...legame,
+        canale: canale === "telegram" ? "telegram" : null, telegram: canale === "telegram" ? utenteTg.value.trim() : "" };
       if (!dati.nome) { nome.focus(); return false; }
+      if (dati.telegram && !nomeUtenteTelegram(dati.telegram)) { toast("Il nome utente di Telegram è come @nome: lettere, cifre e _"); utenteTg.focus(); return false; }
       if (esistente) { update(GIOCATORI, esistente.id, dati); toast("Giocatore aggiornato"); }
       else { create(GIOCATORI, dati, VIS.PRIVATE); toast(dati.telefono ? "Giocatore aggiunto" : "Giocatore aggiunto, senza numero"); }
     },
   });
-  for (const c of [nome, soprannome, telefono, livello]) c.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
+  for (const c of [nome, soprannome, telefono, utenteTg, livello]) c.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
   return sheet;
 }
 
@@ -521,7 +658,7 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
       chi,
       el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio"), testo),
       el("div.tennis__sotto-messaggio", {},
-        el("p.meta", {}, "{nome} diventa il nome di ciascuno. Un tocco per persona: WhatsApp si apre col testo, tu premi invia."),
+        el("p.meta", {}, "{nome} diventa il nome di ciascuno. Un tocco per persona: la sua chat si apre col testo, tu premi invia."),
         prefs.messaggi.inviti.length > 1 ? el("button.tennis__parola", { type: "button", "data-altro-testo": "", onclick: () => { modello = unInvito(prefs.messaggi.inviti, modello); aMano = false; riscrivi(); if (!scelti.size) toast("Scegli un orario: il testo cambia"); } }, "Un altro testo") : null),
     ],
     confirmLabel: "Scrivi",
@@ -531,7 +668,7 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
       const chi = daInvitare();
       const corpo = testo.value.trim() || scritto();
       // Dentro il tocco: WhatsApp si apre subito sulla chat della prima persona; le altre dal foglio della partita.
-      window.open(linkWhatsApp(chi[0].telefono || "", perNome(corpo, chi[0].nome, chi[0].soprannome)), "_blank", "noopener");
+      window.open(linkPer(chi[0], perNome(corpo, chi[0].nome, chi[0].soprannome)), "_blank", "noopener");
       const dati = {
         orari: orari(), durata, luogo: prefs.luogo, testo: corpo,
         inviti: chi.map((g, n) => ({ pid: g.id, nome: g.nome, stato: n ? "da_mandare" : "mandato", quando: n ? null : Date.now() })),
@@ -570,7 +707,7 @@ export function apriPartita(p0) {
   const p = { ...p0, inviti: (p0.inviti || []).map((i) => ({ ...i })) };
   let chiede = null; // pid di chi ha detto sì, mentre si sceglie quale orario
   const corpo = el("div.tennis-partita");
-  const telefonoDi = (pid) => stato.giocatori.find((g) => g.id === pid)?.telefono || "";
+  const giocatoreDi = (pid) => stato.giocatori.find((g) => g.id === pid) || null;
   const fissata = () => p.stato === "fissata";
 
   function salva(dati) { Object.assign(p, dati); update(PARTITE, p.id, dati); disegna(); }
@@ -579,7 +716,8 @@ export function apriPartita(p0) {
   // La conferma e l'avviso agli altri: dai testi della persona, o come li ha riscritti per questa partita.
   const confermaTesto = () => (fissata() ? p.confermaTesto || testoConferma(p, new Date(), stato.prefs.messaggi.conferma) : "");
   const trovatoTesto = () => p.trovatoTesto || testoTrovato(stato.prefs.messaggi.trovato);
-  const per = (testo, i) => linkWhatsApp(telefonoDi(i.pid), perNome(testo, i.nome, soprannomeDi(i.pid)));
+  const per = (testo, i) => linkPer(giocatoreDi(i.pid), perNome(testo, i.nome, soprannomeDi(i.pid)));
+  const iconaDi = (i) => (suTelegram(giocatoreDi(i.pid)) ? "telegram" : "messaggio");
   const linkInvito = (i) => per(p.testo, i);
   const linkConferma = (i) => per(confermaTesto(), i);
   const linkTrovato = (i) => per(trovatoTesto(), i);
@@ -627,7 +765,8 @@ export function apriPartita(p0) {
   // Il collegamento si rifà al tocco: il testo può essere stato riscritto un attimo prima, senza ridisegnare.
   const apre = (testo, href, dopo, accento = false, icona = "messaggio") => el("a.tennis__parola", { class: accento ? "tennis__parola--accento" : "", href: href(), target: "_blank", rel: "noopener",
     onclick: (e) => { e.currentTarget.href = href(); setTimeout(dopo, 0); } }, icon(icona), testo);
-  const si = (i) => () => { if (p.orari.length > 1) { chiede = i.pid; disegna(); } else fissa(i.pid, p.orari[0]); };
+  // Se su Telegram ha detto quale orario, il sì lo prende senza chiedere.
+  const si = (i) => () => { const o = rispostaLetta(p, i)?.orario; if (o) fissa(i.pid, o); else if (p.orari.length > 1) { chiede = i.pid; disegna(); } else fissa(i.pid, p.orari[0]); };
 
   // Ogni riga dice a che punto è quella persona e, a parole, cosa puoi fare; una risposta segnata si può sempre
   // cambiare (15/12: un «sì» toccato per sbaglio restava): «Cambia risposta» la riporta in attesa.
@@ -635,27 +774,37 @@ export function apriPartita(p0) {
   function rigaInvito(i) {
     let sotto = STATI[i.stato] || "";
     let azioni = [];
+    let letta = null;
     if (fissata()) {
       if (i.pid === p.con) {
         sotto = i.confermato ? "disponibile: gioca con te · conferma mandata" : "disponibile: gioca con te";
-        azioni = [apre(i.confermato ? "Conferma ancora" : "Manda la conferma", () => linkConferma(i), () => segna(i.pid, { confermato: true }), !i.confermato), parola("Cambia risposta", riapri, false, "ripeti")];
-      } else if (i.stato === "mandato") { sotto = "non ha ancora risposto"; azioni = [apre("Avvisa che hai trovato", () => linkTrovato(i), () => segna(i.pid, { stato: "avvisato" }), true)]; }
+        azioni = [apre(i.confermato ? "Conferma ancora" : "Manda la conferma", () => linkConferma(i), () => segna(i.pid, { confermato: true }), !i.confermato, iconaDi(i)), parola("Cambia risposta", riapri, false, "ripeti")];
+      } else if (i.stato === "mandato") { sotto = "non ha ancora risposto"; azioni = [apre("Avvisa che hai trovato", () => linkTrovato(i), () => segna(i.pid, { stato: "avvisato" }), true, iconaDi(i))]; }
       else if (i.stato === "avvisato") { sotto = "avvisato che hai già trovato"; azioni = [parola("Non l'ho avvisato", inAttesa(i), false, "ripeti")]; }
       else if (i.stato === "da_mandare") sotto = "non invitato";
       else if (i.stato === "no") { sotto = "non può"; azioni = [parola("Cambia risposta", inAttesa(i), false, "ripeti")]; }
     } else if (i.stato === "da_mandare") {
       sotto = "messaggio da mandare";
-      azioni = [apre("Scrivi su WhatsApp", () => linkInvito(i), () => segna(i.pid, { stato: "mandato", quando: Date.now() }), true)];
+      azioni = [apre(`Scrivi su ${canaleDi(giocatoreDi(i.pid))}`, () => linkInvito(i), () => segna(i.pid, { stato: "mandato", quando: Date.now() }), true, iconaDi(i))];
     } else if (i.stato === "mandato") {
-      sotto = "messaggio mandato: cosa ha risposto?";
-      azioni = [parola("Disponibile", si(i), true, "spunta"), parola("No", () => segna(i.pid, { stato: "no", quando: Date.now() }), false, "chiudi"), apre("Scrivi ancora", () => linkInvito(i), () => {})];
+      // Su Telegram, con Telegram collegato, la risposta la legge il server (16/12): qui la sua frase, e la parola
+      // che sembra giusta è quella in evidenza. Segnarla resta un tocco tuo.
+      const tg = suTelegram(giocatoreDi(i.pid));
+      letta = rispostaLetta(p, i);
+      sotto = letta?.testo ? (letta.stato === "si" ? `sembra un sì${letta.orario ? ` per ${orarioBreve(letta.orario)}` : ""}: confermi?` : letta.stato === "no" ? "sembra un no: confermi?" : "ha risposto: cosa segno?")
+        : tg && letta?.ignoto ? "messaggio mandato · su Telegram non lo trovo: scrivi il suo nome utente nella scheda"
+        : tg && telegramAttivo() ? "messaggio mandato: la risposta la leggo su Telegram"
+        : tg && stato.prefs.telegram?.scaduta ? "messaggio mandato · Telegram è da ricollegare: cosa ha risposto?"
+        : "messaggio mandato: cosa ha risposto?";
+      azioni = [parola("Disponibile", si(i), letta?.stato !== "no", "spunta"), parola("No", () => segna(i.pid, { stato: "no", quando: Date.now() }), letta?.stato === "no", "chiudi"), apre("Scrivi ancora", () => linkInvito(i), () => {}, false, iconaDi(i))];
     } else if (i.stato === "no") {
       sotto = "non può";
       azioni = [parola("Cambia risposta", inAttesa(i), false, "ripeti")];
     }
     const sopra = soprannomeDi(i.pid);
-    return el("div.riga.tennis__invito", { "data-pid": i.pid, "data-stato": i.stato },
-      el("div.testo", {}, el("b", {}, i.nome, sopra && sopra !== nomeProprio(i.nome) ? el("small", {}, ` «${sopra}»`) : null), el("span", {}, sotto)),
+    return el("div.riga.tennis__invito", { "data-pid": i.pid, "data-stato": i.stato, "data-canale": suTelegram(giocatoreDi(i.pid)) ? "telegram" : "whatsapp" },
+      el("div.testo", {}, el("b", {}, i.nome, sopra && sopra !== nomeProprio(i.nome) ? el("small", {}, ` «${sopra}»`) : null),
+        letta?.testo ? el("q.tennis__risposta", { "data-letta": letta.stato }, letta.testo) : null, el("span", {}, sotto)),
       azioni.length ? el("div.tennis__parole.tennis__parole--sotto", {}, ...azioni) : null,
       chiede === i.pid ? el("div.tennis__quale", {}, el("span.etichetta-campo", {}, "Quando giocate?"),
         el("div.segmenti", { style: "padding-top:0;flex-wrap:wrap" }, ...p.orari.map((o) => el("button.pillola", { type: "button", onclick: () => fissa(i.pid, o) }, orarioBreve(o))),
@@ -691,7 +840,7 @@ export function apriPartita(p0) {
     const titolo = document.querySelector("#foglio .foglio__testa h2");
     if (titolo && sheet?.aperto()) titolo.textContent = fissata() ? "Partita fissata" : "Partita da fissare";
     riapriBtn.hidden = !fissata();
-    insiemeBtn.hidden = fissata() || !p.inviti.some((i) => i.stato === "da_mandare");
+    insiemeBtn.hidden = fissata() || !p.inviti.some((i) => i.stato === "da_mandare" && !suTelegram(giocatoreDi(i.pid)));
   }
 
   // I testi si salvano mentre li scrivi, senza ridisegnare il foglio: un'azione toccata subito dopo non si perde.
@@ -710,7 +859,8 @@ export function apriPartita(p0) {
   // Lo stesso messaggio, senza nome, a più chat insieme: WhatsApp chiede a chi mandarlo.
   const insiemeBtn = el("button.btn", { type: "button", title: "Lo stesso messaggio, senza il nome, a più chat: le scegli in WhatsApp", onclick: () => {
     window.open(linkWhatsApp("", perNome(p.testo, "", "")), "_blank", "noopener");
-    salva({ inviti: p.inviti.map((i) => (i.stato === "da_mandare" ? { ...i, stato: "mandato", quando: Date.now() } : i)) });
+    // Chi è su Telegram resta da scrivere: lì ognuno ha la sua chat.
+    salva({ inviti: p.inviti.map((i) => (i.stato === "da_mandare" && !suTelegram(giocatoreDi(i.pid)) ? { ...i, stato: "mandato", quando: Date.now() } : i)) });
   } }, icon("persone"), "A tutti insieme");
 
   let sheet = null;
@@ -726,12 +876,23 @@ export function apriPartita(p0) {
     onConfirm: () => {
       const da = prossima();
       if (!da) return true;
-      window.open(da.href, "_blank", "noopener"); // dentro il tocco: WhatsApp si apre sulla chat
+      window.open(da.href, "_blank", "noopener"); // dentro il tocco: WhatsApp (o Telegram) si apre sulla chat
       da.fatto();
       return false; // il foglio resta: tornando c'è la persona dopo
     },
   });
   disegna();
+  // Le risposte lette su Telegram arrivano sulla partita mentre il foglio è aperto: la pagina le porta qui.
+  const attendeTelegram = () => !fissata() && p.inviti.some((i) => i.stato === "mandato" && suTelegram(giocatoreDi(i.pid)));
+  partitaAperta = {
+    id: p.id,
+    ridisegna: () => { if (sheet.aperto()) disegna(); },
+    arriva: (nuova) => { if (!sheet.aperto()) { partitaAperta = null; return; } if (JSON.stringify(nuova.lette || null) !== JSON.stringify(p.lette || null)) { p.lette = nuova.lette || null; disegna(); } },
+  };
+  // All'apertura, e ogni volta che torni nell'app con il foglio aperto (dopo aver scritto su Telegram): leggi subito.
+  if (attendeTelegram()) leggiTelegram();
+  const alRitorno = () => { if (!sheet.aperto()) { document.removeEventListener("visibilitychange", alRitorno); return; } if (!document.hidden && attendeTelegram()) leggiTelegram(); };
+  document.addEventListener("visibilitychange", alRitorno);
   return sheet;
 }
 
@@ -826,7 +987,7 @@ export function mount(container) {
     return [
       ...quadro(),
       !vive.length && dati.ha("partite") ? vuoto("Nessuna partita in vista", stato.giocatori.length
-        ? "Tocca + e scegli quando: i messaggi per WhatsApp sono già scritti."
+        ? "Tocca + e scegli quando: i messaggi sono già scritti."
         : "Comincia dalla scheda Giocatori: aggiungi chi gioca con te.") : null,
       fissate.length ? fascia("In programma") : null,
       ...fissate.map(rigaPartita),
@@ -842,6 +1003,11 @@ export function mount(container) {
       el("div.riga.riga--a-capo", { "data-id": "circolo", onclick: () => apriCircolo(render) },
         el("div.pallino", {}, icon("racchetta")),
         el("div.testo", {}, el("b", {}, "Il circolo"), el("span", {}, stato.prefs.circolo ? "collegato: vedi i campi liberi quando scegli l'ora" : "collega il sito dove prenoti per vedere i campi liberi")),
+        icon("freccia", "riga__freccia")),
+      el("div.riga.riga--a-capo", { "data-id": "telegram", onclick: () => apriTelegram(render) },
+        el("div.pallino", {}, icon("telegram")),
+        el("div.testo", {}, el("b", {}, "Telegram"), el("span", { class: stato.prefs.telegram?.scaduta ? "tardi" : "" }, stato.prefs.telegram?.scaduta ? "da ricollegare: le risposte non si leggono più"
+          : stato.prefs.telegram ? "collegato: leggo le risposte dei giocatori a cui scrivi lì" : "collegalo per leggere le risposte dei giocatori a cui scrivi lì")),
         icon("freccia", "riga__freccia")),
       el("div.riga.riga--a-capo", { "data-id": "messaggi", onclick: () => apriMessaggi(render) },
         el("div.pallino", {}, icon("messaggio")),
@@ -884,6 +1050,10 @@ export function mount(container) {
   container.append(schede, corpo, piu);
   leggiAbitudini().then((p) => { stato.prefs = p; }).catch((e) => console.warn("tennis: abitudini", e)).finally(() => { dati.arriva("prefs"); render(); });
   const stop1 = watchVisible(GIOCATORI, {}, (docs) => { stato.giocatori = docs; dati.arriva("giocatori"); render(); });
-  const stop2 = watchVisible(PARTITE, {}, (docs) => { stato.partite = docs; dati.arriva("partite"); render(); });
+  const stop2 = watchVisible(PARTITE, {}, (docs) => {
+    stato.partite = docs; dati.arriva("partite"); render();
+    const sua = partitaAperta && docs.find((p) => p.id === partitaAperta.id);
+    if (sua) partitaAperta.arriva(sua);
+  });
   return () => { stop1(); stop2(); dati.ferma(); piu.remove(); container.classList.remove("veste-tessere"); };
 }

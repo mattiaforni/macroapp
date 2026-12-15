@@ -430,6 +430,26 @@ dall'ora), con i nomi dei campi per le ore scelte; ciò che è letto vale cinque
 che prenotano, disdicono o pagano esistono nel sito (`prenotazioni.creaNuovaPrenotazione`…) ma il codice non li chiama.
 Da fare: l'avviso quando si libera un campo.
 
+**Risposte su Telegram (16/12).** A un giocatore si può scrivere su Telegram invece che su WhatsApp (`tennis_players.canale`;
+il messaggio lo manda sempre la persona, con `t.me/<nome>?text=…` o `t.me/+<numero>?text=…`). WhatsApp non si può
+leggere; Telegram sì, con l'API delle sue app (MTProto) usata **come account della persona**: un bot non vedrebbe le
+chat private. Libreria `teleproto` (il seguito mantenuto di GramJS), in tre file di `functions/src/telegram/`:
+`cliente.js` (il filo: apre con chiavi e sessione, manda una richiesta, chiude; niente connessioni vive tra le
+chiamate), `telegram.js` (accesso in tre passi — codice mandato, codice, password dei due passaggi con SRP —, a chi
+corrisponde un giocatore, i suoi messaggi dopo un momento), `risposte.js` (il conto, le azioni della function
+`telegram`, il giro). Le chiavi dell'app di Telegram (`api_id`, `api_hash`: ognuno le crea su my.telegram.org) le
+scrive la persona nell'app e stanno con la sessione in `telegram_account/{uid}`, solo server: niente Secret Manager,
+niente nuovo deploy. Ogni cinque minuti (`giroAvvisi` → `giroRisposte`), e subito quando si apre o si torna sul foglio
+di una partita (azione `leggi`, al più una al minuto): per le partite da fissare e non passate, per i soli giocatori
+su Telegram con un invito «mandato», i messaggi **loro** arrivati **dopo** l'invito (`GetHistory`, che non segna
+niente come letto). Senza inviti in attesa non ci si collega. Claude Haiku dice sì, no o altro e quale orario
+(consumi, voce `partite`); l'esito va in `tennis_matches.lette.<pid>` con la frase, parte la notifica (categoria
+`partite`) e nel foglio compare la frase con «Disponibile» o «No» in evidenza: **la risposta la segna la persona**
+(regola 5). Sessione chiusa da Telegram → conto `scaduta`, `users.tennis.telegram.scaduta`, una notifica; per
+ricollegare bastano numero e codice. `FLOOD_WAIT` → non si riprova fino ad allora. **Solo letture**: la prova
+(`strumenti/prova-telegram.mjs`, con un Telegram finto e i costruttori veri della libreria) si ferma se nel codice
+compare una richiesta diversa dalle otto usate.
+
 ## Integrazioni previste
 
 - **Note vocali** del diario (27/10): il telefono registra (components/registratore.js), la function `trascrivi` manda l'audio

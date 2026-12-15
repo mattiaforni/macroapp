@@ -35,6 +35,9 @@ Documenti: `docs/ARCHITETTURA.md` (come funziona e perché), `docs/MODELLO-DATI.
     7:30, `src/avvisi-calendario.js`);
   - `campi` (15/12): campi liberi del circolo letti dal sito delle prenotazioni (Wansport, senza API) entrando con
     l'account della persona, tenuto in `tennis_account/{uid}` (solo server); solo letture (`src/tennis/wansport.js`);
+  - `telegram` (16/12): l'account di Telegram della persona (MTProto, `teleproto`), per leggere le risposte dei giocatori
+    a cui scrive lì; chiavi e sessione in `telegram_account/{uid}` (solo server); `giroAvvisi` legge ogni 5 minuti →
+    `tennis_matches.lette`, da confermare nell'app; solo letture (`src/telegram/`);
   - `prodotto` (scheda da Open Food Facts / Open Beauty Facts con l'indice, cache `prodotti/{ean}`, `src/prodotti/`) e
     `contribuisci` («Completa» su OFF con l'account dell'utente in `off_account/{uid}`, `src/prodotti/contributo.js`);
   - `backupSettimanale` (lunedì 3:17: export di Firestore nel bucket `macroapp-b9bd0-backup`, `src/backup.js`;
@@ -101,7 +104,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
 | `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
 | `modules/congedo` · `core/congedo.js` | Congedi (1/12): piano dei congedi per una nascita, pillole Insieme · Tu · l'altra, testi a chi guarda, scadenze con spunta · regole e conti |
-| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore, quadro del prossimo campo libero in cima; veste «Tessere» · frasi, messaggi, regole, `campiPer` |
+| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore, quadro del prossimo campo libero in cima; veste «Tessere»; Telegram (16/12): a chi scrivi lì, la risposta letta dal server compare da confermare · frasi, messaggi, regole, `campiPer`, `linkPer`, `rispostaLetta` |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -197,6 +200,7 @@ node functions/strumenti/prova-backup.mjs   # backup settimanale con l'API di ex
 node functions/strumenti/prova-drive.mjs    # cartelle, copia, novità da Drive (finti in strumenti/finti.mjs)
 node functions/strumenti/prova-mcp.mjs      # connettore per claude.ai
 node functions/strumenti/prova-wansport.mjs # sito dei campi (Wansport) finto: accesso, ore libere di un giorno
+node functions/strumenti/prova-telegram.mjs # Telegram finto: accesso, risposte lette e proposte, solo letture
 python3 prove/additivi.py                   # rigenera la tabella degli additivi dalla tassonomia OFF
 ```
 Il Firebase finto di `prova.py` non applica le regole: per quelle c'è `prove/regole/prova-regole.mjs` (emulatore vero, due
@@ -237,6 +241,8 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
 - Partite in veste «Tessere» (16/12, scelta tra tre: «troppo nero, non capisco cosa posso toccare»): ciò che si tocca è
   un blocco, intestazioni a etichetta colorata, verde = campo libero (`.veste-tessere` in base.css). Il resto dell'app
   resta «Quaderno» finché non vede come verrebbe (Aperti).
+- Telegram (16/12): come account di Mattia (non un bot), **sola lettura** e solo le chat dei giocatori con un invito in
+  attesa, dopo l'invito; la risposta letta resta da confermare con un tocco. Niente messaggi mandati dal server.
 - WhatsApp: i messaggi li manda sempre la persona, un tocco ciascuno (14/12): niente invio automatico dal suo numero
   (API Business = altro numero; librerie non ufficiali = rischio di blocco).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
@@ -261,6 +267,9 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Campi del circolo** (15–16/12; collegamento e lettura verificati da Mattia il 16/12): il quadro «Prossimo campo
   libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Tessere sul telefono; un
   giorno oltre la finestra del sito.
+- **Telegram** (16/12, mai provato con Telegram vero): chiavi da my.telegram.org e collegamento dal telefono (codice, password
+  dei due passaggi); che Telegram non chiuda la sessione aperta da un server; un invito a un giocatore su Telegram, la
+  sua risposta letta entro 5 minuti e subito tornando nell'app; trovato dal numero o serve il nome utente; la notifica.
 - **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
   testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
@@ -295,7 +304,7 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - Partite, campi del circolo (15/12): la lettura e il quadro in cima ci sono. Restano: l'avviso (notifica) quando si
   libera un campo nelle sue ore; prenotare dall'app: Mattia lo
   vorrebbe, il sito ha il comando, ma finché non lo dice lui nessuna prova di prenotazione. Dopo: pagina pubblica per
-  rispondere all'invito. Il nome del circolo non va nel repository.
+  rispondere all'invito. Telegram (16/12): se regge, usarlo anche in Chiedi e nel connettore (chat scelte); gruppi. Il nome del circolo non va nel repository.
 - Bozze confermate: finiscono in `notes`, che nessuna pagina mostra: una pagina, togliere la conferma o bozze vere in Gmail.
 - Veste «Quaderno»: tema chiaro da rivedere con Mattia (lui usa lo scuro); riga di contesto solo in Diario, Task, Spese,
   Lista e Progetto; scelte dentro una frase solo nel foglio della spesa (negli altri fogli sono parole in riga).

@@ -1873,14 +1873,14 @@ with sync_playwright() as p:
         utente = pg.evaluate("(() => { const s = JSON.parse(sessionStorage.getItem('finto.firestore')); return new Map(s.store.find(([c]) => c === 'users')[1]).get('uid-test'); })()")
         disp = list((utente.get("dispositivi") or {}).values())
         assert len(disp) == 1 and disp[0]["token"] == "token-finto", f"token salvato: {utente.get('dispositivi')}"
-        assert pg.locator(".spunta.on").count() == 10, "nove categorie (dal 14/11 anche la revisione della settimana) e il silenzio di notte, accesi all'inizio"
+        assert pg.locator(".spunta.on").count() == 11, "dieci categorie (dal 14/11 la revisione della settimana, dal 16/12 le risposte dei giocatori) e il silenzio di notte, accesi all'inizio"
         titoli = pg.locator(".blocco h3").all_inner_texts()
         assert titoli[:4] == ["Questo telefono", "Dall'altra persona", "Per te", "Di notte"], f"gruppi: {titoli}"
-        assert pg.locator(".blocco:has(h3:text-is(\"Dall'altra persona\")) .riga").count() == 4 and pg.locator(".blocco:has(h3:text-is('Per te')) .riga").count() == 5
+        assert pg.locator(".blocco:has(h3:text-is(\"Dall'altra persona\")) .riga").count() == 4 and pg.locator(".blocco:has(h3:text-is('Per te')) .riga").count() == 6
         assert pg.locator(".riga:has-text('Promemoria degli eventi') .anticipo .pillola.on").inner_text() == "1 ora", "anticipo predefinito: un'ora"
         pg.click(".riga:has-text('Lista della spesa')")
         pg.wait_for_selector(".riga:has-text('Lista della spesa') .spunta:not(.on)")
-        assert pg.locator(".spunta.on").count() == 9
+        assert pg.locator(".spunta.on").count() == 10
         # Anticipo: la pillola cambia la scelta e non spegne la categoria
         pg.click(".anticipo .pillola >> text=30 min")
         pg.wait_for_selector(".anticipo .pillola.on >> text=30 min")
@@ -3100,6 +3100,126 @@ with sync_playwright() as p:
         pg.click("#foglio [data-scollega]")
         pg.wait_for_selector("#foglio", state="hidden")
         assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.circolo") is None
+        # ── Telegram (16/12): si collega (chiavi, numero, codice, password dei due passaggi), a un giocatore si scrive
+        #    su Telegram, e la risposta letta dal server compare nella partita come proposta: la segna la persona ──
+        step[0] = "tennis telegram"
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'notte')")
+        assert "collegalo per leggere le risposte" in pg.inner_text("#view .riga[data-id='telegram']")
+        pg.click("#view .riga[data-id='telegram']")
+        pg.wait_for_selector("#foglio h2 >> text=Telegram")
+        assert pg.inner_text("#foglio .btn--conferma").strip() == "Manda il codice"
+        assert pg.get_attribute("#foglio a.riga__link", "href") == "https://my.telegram.org/apps"
+        campi_tg = pg.locator("#foglio .campo input")
+        assert campi_tg.count() == 3
+        campi_tg.nth(0).fill("0"); campi_tg.nth(1).fill("0123456789abcdef0123456789abcdef"); campi_tg.nth(2).fill("+39 333 111 2229")
+        conferma(pg)
+        pg.wait_for_selector(".toast >> text=non riconosce api_id")
+        assert pg.locator("#foglio h2").inner_text() == "Telegram" and campi_tg.count() == 3, "chiavi rifiutate: si resta sul primo foglio"
+        campi_tg.nth(0).fill("1234567")
+        pg.wait_for_timeout(150)
+        shot(pg, "tennis-telegram-collega")
+        conferma(pg)
+        pg.wait_for_selector("#foglio input[autocomplete='one-time-code']")
+        pg.fill("#foglio input[autocomplete='one-time-code']", "11111")
+        conferma(pg)
+        pg.wait_for_selector(".toast >> text=Codice sbagliato o scaduto")
+        pg.fill("#foglio input[autocomplete='one-time-code']", "24680")
+        conferma(pg)
+        pg.wait_for_selector("#foglio input[type='password']")  # il numero di prova ha i due passaggi
+        assert not pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.telegram"), "senza la password non è collegato"
+        pg.fill("#foglio input[type='password']", "segreta")
+        conferma(pg)
+        pg.wait_for_selector(".toast >> text=Telegram collegato")
+        pg.wait_for_selector("#foglio", state="hidden")
+        pg.wait_for_selector("#view .riga[data-id='telegram'] >> text=collegato: leggo le risposte")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.telegram") == {"nome": "Mattia"}
+        chiamate_tg = json.loads(pg.evaluate("sessionStorage.getItem('finto.telegram')"))
+        assert [c["azione"] for c in chiamate_tg] == ["codice", "codice", "accedi", "accedi", "password"], chiamate_tg
+        # Le abitudini salvate dopo non tolgono il collegamento (tutto `users.tennis` si riscrive insieme)
+        pg.click("#view .riga[data-id='messaggi']")
+        pg.wait_for_selector("#foglio h2 >> text=I miei messaggi")
+        conferma(pg)
+        pg.wait_for_selector("#foglio", state="hidden")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.telegram") == {"nome": "Mattia"}
+        # A Luca si scrive su Telegram: lo dice la sua scheda
+        pg.click("#view [data-scheda='giocatori']")
+        pg.click(f"#view .riga[data-id='{luca['id']}']")
+        pg.wait_for_selector("#foglio h2 >> text=Giocatore")
+        assert pg.locator("#foglio [data-canale] .pillola.on").inner_text() == "WhatsApp" and not pg.locator("#foglio input[placeholder^='@nome']").is_visible()
+        pg.click("#foglio [data-canale] .pillola >> text=Telegram")
+        pg.fill("#foglio input[placeholder^='@nome']", "luca b")
+        conferma(pg)
+        pg.wait_for_selector(".toast >> text=Il nome utente di Telegram")
+        pg.fill("#foglio input[placeholder^='@nome']", "@lucab")
+        conferma(pg)
+        pg.wait_for_selector("#foglio", state="hidden")
+        luca_db = pg.evaluate(f"window.__finto.coll('tennis_players').get('{luca['id']}')")
+        assert luca_db["canale"] == "telegram" and luca_db["telegram"] == "@lucab", luca_db
+        pg.wait_for_selector(f"#view .riga[data-id='{luca['id']}'] >> text=su Telegram")
+        # Una partita da fissare con Luca ancora da invitare
+        orari_tg = pg.evaluate("""(pid) => { const F = window.__finto, U = 'uid-test', hid = F.coll('users').get(U).householdId;
+          const g = (n) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+          const orari = [{ giorno: g(2), ora: '19:00' }, { giorno: g(4), ora: '10:00' }];
+          F.coll('tennis_matches').set('partitaTg', { ownerUid: U, householdId: hid, visibility: 'private', createdAt: new Date(), orari, durata: 60, luogo: 'Borgo', testo: 'Ciao {nome}! Si gioca?',
+            inviti: [{ pid, nome: 'Luca Bianchi', stato: 'da_mandare', quando: null }], stato: 'aperta', giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false });
+          F.notify(); return orari; }""", luca["id"])
+        pg.click("#view [data-scheda='partite']")
+        pg.click("#view .riga[data-id='partitaTg']")
+        pg.wait_for_selector("#foglio h2 >> text=Partita da fissare")
+        riga_tg = pg.locator(f"#foglio .tennis__invito[data-pid='{luca['id']}']")
+        assert riga_tg.get_attribute("data-canale") == "telegram" and "Scrivi su Telegram" in riga_tg.inner_text(), riga_tg.inner_text()
+        assert not pg.locator("#foglio .foglio__piede button", has_text="A tutti insieme").is_visible(), "«A tutti insieme» è di WhatsApp"
+        ctx.route("https://t.me/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Telegram</p>"))
+        url = apre_whatsapp(lambda: conferma(pg))
+        assert url == "https://t.me/lucab?text=Ciao%20Lu!%20Si%20gioca%3F", url
+        pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='mandato']")
+        assert "la risposta la leggo su Telegram" in riga_tg.inner_text(), riga_tg.inner_text()
+        assert riga_tg.locator(".tennis__risposta").count() == 0
+        # Tornando nell'app il server legge: la frase di Luca compare, col sì già indicato per l'orario che ha detto
+        pg.evaluate("(o) => sessionStorage.setItem('finto.telegram.risposta', JSON.stringify({ testo: 'Ciao! Sabato alle 10 ci sono', stato: 'si', orario: o, msg: 13 }))", orari_tg[1])
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        pg.wait_for_selector("#foglio .tennis__risposta[data-letta='si']")
+        assert riga_tg.locator(".tennis__risposta").inner_text() == "Ciao! Sabato alle 10 ci sono"
+        assert "sembra un sì per" in riga_tg.inner_text() and "alle 10: confermi?" in riga_tg.inner_text(), riga_tg.inner_text()
+        assert riga_tg.locator(".tennis__parola--accento").all_inner_texts() == ["Disponibile"]
+        partita_tg = lambda: pg.evaluate("window.__finto.coll('tennis_matches').get('partitaTg')")
+        assert partita_tg()["stato"] == "aperta" and partita_tg()["inviti"][0]["stato"] == "mandato", "letta, non segnata: la risposta la conferma la persona"
+        pg.wait_for_timeout(150)
+        shot(pg, "tennis-telegram-risposta-scuro")
+        assert pg.evaluate("document.documentElement.scrollWidth") <= 390
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_selector("#foglio", state="hidden")
+        pg.wait_for_selector("#view .riga[data-id='partitaTg'] >> text=Luca ha risposto")
+        # Un secondo messaggio cambia idea: «No» in evidenza; il sì resta possibile
+        pg.evaluate("sessionStorage.setItem('finto.telegram.risposta', JSON.stringify({ testo: 'Anzi no, sabato non riesco', stato: 'no', msg: 14 }))")
+        pg.evaluate("window.__finto.coll('tennis_matches').get('partitaTg').lette = { [arguments[0]]: { testo: 'Anzi no, sabato non riesco', stato: 'no', orario: null, quando: Date.now(), msg: 14 } }; window.__finto.notify()".replace("arguments[0]", json.dumps(luca["id"])))
+        pg.click("#view .riga[data-id='partitaTg']")
+        pg.wait_for_selector("#foglio .tennis__risposta[data-letta='no']")
+        assert riga_tg.locator(".tennis__parola--accento").all_inner_texts() == ["No"] and "sembra un no: confermi?" in riga_tg.inner_text()
+        # …e torna il sì, mentre il foglio è aperto: un tocco su «Disponibile» fissa all'orario detto, senza chiedere quale
+        pg.evaluate("(a) => { window.__finto.coll('tennis_matches').get('partitaTg').lette = { [a[0]]: { testo: 'Scherzavo: sabato alle 10 ci sono', stato: 'si', orario: a[1], quando: Date.now(), msg: 15 } }; window.__finto.notify(); }", [luca["id"], orari_tg[1]])
+        pg.wait_for_selector("#foglio .tennis__risposta[data-letta='si'] >> text=Scherzavo")
+        riga_tg.locator("button:text-is('Disponibile')").click()
+        pg.wait_for_selector("#foglio h2 >> text=Partita fissata")
+        fissata_tg = partita_tg()
+        assert fissata_tg["stato"] == "fissata" and fissata_tg["giorno"] == orari_tg[1]["giorno"] and fissata_tg["ora"] == "10:00" and fissata_tg["inviti"][0]["stato"] == "si", fissata_tg
+        assert pg.locator("#foglio .tennis__risposta").count() == 0, "segnata la risposta, la frase letta non serve più"
+        # La conferma va sulla stessa chat di Telegram
+        url = apre_whatsapp(lambda: conferma(pg))
+        assert url.startswith("https://t.me/lucab?text=Perfetto%20Lu"), url
+        pg.click("#foglio button[aria-label='Elimina partita']")
+        pg.wait_for_selector("#foglio", state="hidden")
+        ctx.unroute("https://t.me/**")
+        # Scollegato: la riga torna a proporlo, il giocatore resta su Telegram (si segna a mano)
+        pg.click("#view .riga[data-id='telegram']")
+        pg.wait_for_selector("#foglio >> text=Collegato come Mattia")
+        pg.wait_for_timeout(150)
+        shot(pg, "tennis-telegram-collegato-scuro")
+        pg.click("#foglio [data-scollega]")
+        pg.wait_for_selector("#foglio", state="hidden")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.telegram") is None
+        assert "collegalo per leggere le risposte" in pg.inner_text("#view .riga[data-id='telegram']")
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'giorno')")
         ctx.unroute("https://wa.me/**")
         pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
         pg.wait_for_selector("#page-title >> text=Diario")
