@@ -222,6 +222,7 @@ for (const p of daVedere) {
 // Gli script che il sito carica solo da dentro: i comandi che usano.
 scrivi("", `== script visti solo dopo l'accesso: ${scriptVisti.size} ==`);
 let letti = 0;
+const testiScript = new Map(); // per «cerca» nel file delle richieste
 const contesti = [];
 const LEGGE = /planning|disponib|tslot|slot|risors|calendar|orari|campi|sport|get|load|lista|elenco/i;
 const SCRIVE = /prenota(?!zioni)|salva|elimina|cancella|disdi|paga|acquist|delete|save|remove|update|insert|upload|set[A-Z]|aggiungi|rimuovi|conferm|invia/;
@@ -230,6 +231,7 @@ for (const [percorso, src] of scriptVisti) {
   letti++;
   try {
     const r = await chiedi(s, src);
+    testiScript.set(percorso, r.testo);
     const c = comandiJs(r.testo);
     // Prima tutti i nomi (pochi caratteri), poi il codice attorno solo a quelli che leggono campi, orari, disponibilità.
     scrivi("", `-- ${percorso} (${r.testo.length} caratteri, ${c.size} comandi)`, `  ${[...c.keys()].join(", ")}`);
@@ -241,8 +243,27 @@ scrivi("", `== comandi che leggono (${contesti.length}, i primi 40) ==`, ...cont
 // Dal secondo giro: richieste scelte a mano, di sola lettura.
 const iRichieste = process.argv.indexOf("--richieste");
 if (iRichieste > 0) {
+  // Il file: un elenco di richieste, o { cerca: [testi da trovare negli script, col codice attorno], richieste: [...] }.
   let richieste = [];
-  try { richieste = JSON.parse(readFileSync(process.argv[iRichieste + 1], "utf8")); } catch (e) { scrivi("", `(richieste non leggibili: ${e.message})`); }
+  let cerca = [];
+  try {
+    const f = JSON.parse(readFileSync(process.argv[iRichieste + 1], "utf8"));
+    richieste = Array.isArray(f) ? f : f.richieste || [];
+    cerca = Array.isArray(f) ? [] : f.cerca || [];
+    if (!Array.isArray(f) && f.solo) out.splice(1); // solo cerca e richieste: il rapporto generale è già stato letto
+  } catch (e) { scrivi("", `(richieste non leggibili: ${e.message})`); }
+  // Codice del sito (uguale per tutti, nessun dato): dove compare ciascun testo, col codice attorno. «testo|N» = le prime N volte.
+  for (const voce of cerca) {
+    const [ago, quante = "2"] = String(voce).split("|");
+    let trovati = 0;
+    for (const [percorso, js] of testiScript) {
+      for (let i = js.indexOf(ago); i >= 0 && trovati < Number(quante); i = js.indexOf(ago, i + ago.length)) {
+        trovati++;
+        scrivi("", `== cerca «${ago}» [${percorso.split("/").pop()} @${i}] ==`, js.slice(Math.max(0, i - 250), i + 1300).replace(/\s+/g, " "));
+      }
+    }
+    if (!trovati) scrivi("", `== cerca «${ago}» == non trovato`);
+  }
   const oggi = new Date();
   const giorno = (n) => new Date(oggi.getTime() + n * 864e5).toISOString().slice(0, 10);
   const conDate = (x) => JSON.parse(JSON.stringify(x).replace(/\{oggi([+-]\d+)?\}/g, (_, n) => giorno(Number(n || 0))).replace(/\{oggi_it([+-]\d+)?\}/g, (_, n) => giorno(Number(n || 0)).split("-").reverse().join("/")));

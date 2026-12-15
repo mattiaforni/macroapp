@@ -1,0 +1,22 @@
+{
+  "solo": true,
+  "cerca": [
+    "aggiornaPannello=function|2",
+    "aggiornaPannello:function|2",
+    "findAvailableResources|2",
+    "initEventOrganizationsFinder|1",
+    "getAvailabilityProgramsByPlayer|1",
+    "select_sede|2",
+    "tslotId=|2",
+    "data-tslot|2",
+    "view:\"|4",
+    "layout:\"|3",
+    "WsPrenotazioni.init|2",
+    "caricaPlanning|2",
+    "renderPlanning|2",
+    "filtroData|3"
+  ],
+  "richieste": [
+    { "nota": "ora del server", "percorso": "/index.php?option=com_wansport&task=start.getServerTime&format=raw" }
+  ]
+}
