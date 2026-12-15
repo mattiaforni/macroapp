@@ -848,3 +848,13 @@ fila su sua richiesta, un passo per commit.
   minimale». Tre vesti a confronto sulle stesse due schermate (A com'è, B Tessere, C Tabellone col giallo): ha scelto
   **Tessere**, applicata a Partite e ai suoi fogli (classe `veste-tessere`, segno `.tessere-segno` nei fogli; scoperto
   che `.tessere` era già la griglia della Lista). Il resto dell'app resta com'è finché non vede le altre sezioni.
+- **Tessere su tutta l'app.** Visti Diario, Task e Spese affiancati com'erano e in Tessere, Mattia: «applica Tessere a
+  tutta l'app». Il blocco in fondo a base.css non ha più il prefisso di Partite (via la classe `veste-tessere` e il segno
+  nei fogli): righe, note del Diario ed eventi sono blocchi su `--tessera` (in scuro e nei fogli `--foglio-2`, in pagina
+  sul chiaro il bianco del foglio, dove `--foglio-2` non si vedeva); fasce, reparti della Lista, gruppi del menu e
+  sezioni della scheda del prodotto sono la stessa etichetta in maiuscolo color accento; i titoli dei blocchi
+  (Notifiche, Modelli, Banca) hanno il colore ma non le maiuscole, perché a volte sono una frase o un indirizzo; i
+  filtri in cima alle pagine sono tessere, quella presa piena (del colore del progetto nei filtri per progetto); il
+  saldo delle Spese è un blocco verde, o color frutto se devi, con sotto tre tessere; il numero del giorno è color
+  accento; un task senza giorno non tiene vuota la colonna. Nelle prove: i testi delle etichette si leggono con
+  `text_content` (in pagina sono maiuscoli per CSS), il filtro del progetto preso si riconosce dal fondo.

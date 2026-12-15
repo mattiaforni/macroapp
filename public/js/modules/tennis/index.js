@@ -19,7 +19,7 @@ import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.3.0/firebas
 import { db, functions } from "../../core/firebase.js";
 import { session } from "../../core/auth.js";
 import { create, update, remove, watchVisible, VIS } from "../../core/db.js";
-import { openSheet as apriFoglio, campo } from "../../components/sheet.js";
+import { openSheet, campo } from "../../components/sheet.js";
 import { persone as personeRubrica } from "../../core/rubrica.js";
 import { cercaContatti, caricaContatti, suContatti } from "../../core/contatti-google.js";
 import { statoGoogle } from "../../core/google.js";
@@ -29,11 +29,6 @@ import {
   orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer, prossimiCampi,
   linkWhatsApp, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
 } from "../../core/tennis.js";
-
-// Veste «Tessere» (16/12, scelta di Mattia per Partite tra tre: «troppo nero, non capisco cosa posso toccare»): ciò che
-// si tocca è un blocco, le intestazioni sono etichette colorate. La pagina porta la classe `veste-tessere`, i fogli un segno
-// nascosto (`.tessere-segno`) che lo stile riconosce.
-const openSheet = (o) => apriFoglio({ ...o, body: [el("i.tessere-segno", { hidden: true }), ...[].concat(o.body)] });
 
 export const id = "tennis";
 export const title = "Partite"; // non «Tennis»: nel menu c'è già il progetto delle lezioni, che di solito si chiama così
@@ -880,10 +875,9 @@ export function mount(container) {
     }
   }
 
-  container.classList.add("veste-tessere");
   container.append(schede, corpo, piu);
   leggiAbitudini().then((p) => { stato.prefs = p; }).catch((e) => console.warn("tennis: abitudini", e)).finally(() => { dati.arriva("prefs"); render(); });
   const stop1 = watchVisible(GIOCATORI, {}, (docs) => { stato.giocatori = docs; dati.arriva("giocatori"); render(); });
   const stop2 = watchVisible(PARTITE, {}, (docs) => { stato.partite = docs; dati.arriva("partite"); render(); });
-  return () => { stop1(); stop2(); dati.ferma(); piu.remove(); container.classList.remove("veste-tessere"); };
+  return () => { stop1(); stop2(); dati.ferma(); piu.remove(); };
 }

@@ -158,7 +158,7 @@ with sync_playwright() as p:
         pg.wait_for_selector(".tessera >> text=Pane")
         assert pg.locator(".tessera:not(.tessera--verde)").count() == 6, "6 tessere rosse attese"
         # Divise per reparto, nell'ordine del giro; «gelato» va nei surgelati, il pesce prima dei latticini.
-        reparti = pg.locator(".reparto__nome").all_inner_texts()
+        reparti = pg.locator(".reparto__nome").all_text_contents()
         assert [r.strip().lower() for r in reparti] == ["pane e dispensa", "carne e pesce", "latticini e uova", "surgelati"], f"reparti: {reparti}"
         pg.locator(".tessera:not(.tessera--verde) >> text=Latte").click()
         pg.locator(".tessera:not(.tessera--verde) >> text=Uova").click()
@@ -201,7 +201,7 @@ with sync_playwright() as p:
         assert "Nutri-Score" not in pg.locator("#foglio").inner_text(), "niente Nutri-Score nella scheda (31/10)"
         assert pg.input_value("#foglio input[aria-label='In lista come']") == "Spaghetti", "in lista come la categoria"
         # Come in Yuka: Positivo con frase e pallino; niente Negativo se non c'è nulla; al tocco la scala.
-        sezioni = pg.locator("#foglio .prodotto__sezione h3").all_inner_texts()
+        sezioni = pg.locator("#foglio .prodotto__sezione h3").all_text_contents()
         assert sezioni == ["Positivo", "Additivi", "Trasformazione"], f"sezioni: {sezioni}"
         assert "Quantità eccellente" in pg.locator("#foglio .nutr--proteine").inner_text(), "proteine 12,5 g eccellenti"
         assert pg.locator("#foglio .nutr--proteine .indice-pallino.liv--1").count() == 1, "pallino verde scuro"
@@ -300,7 +300,7 @@ with sync_playwright() as p:
         conferma(pg)
         pg.wait_for_selector("#foglio .prodotto__nome b >> text=Crema mani alla lavanda")
         assert pg.locator("#foglio .prodotto__bio").count() == 1, "foglia del bio"
-        sezioni = pg.locator("#foglio .prodotto__sezione h3").all_inner_texts()
+        sezioni = pg.locator("#foglio .prodotto__sezione h3").all_text_contents()
         assert sezioni == ["Da sapere", "Ingredienti"], f"sezioni del cosmetico: {sezioni}"
         assert pg.locator("#foglio .additivo.rischio--moderato").count() == 2 and pg.locator("#foglio .additivo.rischio--basso").count() == 5, "2 moderati, 5 bassi"
         assert pg.locator("#foglio .additivo").first.locator("b").inner_text() in ("Propylparaben", "Benzyl Salicylate"), "i moderati per primi"
@@ -1874,7 +1874,7 @@ with sync_playwright() as p:
         disp = list((utente.get("dispositivi") or {}).values())
         assert len(disp) == 1 and disp[0]["token"] == "token-finto", f"token salvato: {utente.get('dispositivi')}"
         assert pg.locator(".spunta.on").count() == 10, "nove categorie (dal 14/11 anche la revisione della settimana) e il silenzio di notte, accesi all'inizio"
-        titoli = pg.locator(".blocco h3").all_inner_texts()
+        titoli = pg.locator(".blocco h3").all_text_contents()
         assert titoli[:4] == ["Questo telefono", "Dall'altra persona", "Per te", "Di notte"], f"gruppi: {titoli}"
         assert pg.locator(".blocco:has(h3:text-is(\"Dall'altra persona\")) .riga").count() == 4 and pg.locator(".blocco:has(h3:text-is('Per te')) .riga").count() == 5
         assert pg.locator(".riga:has-text('Promemoria degli eventi') .anticipo .pillola.on").inner_text() == "1 ora", "anticipo predefinito: un'ora"
@@ -2109,10 +2109,10 @@ with sync_playwright() as p:
         # La cartella su Drive del progetto lo segue (22/11): condivisa con l'altra persona
         pg.wait_for_function("[...window.__finto.coll('projects').values()].some((p) => p.name === 'Circolo' && p.cartella?.condivisaCon === 'giulia@example.com')", timeout=4000)
         assert any(c["azione"] == "allinea" for c in pg.evaluate("JSON.parse(sessionStorage.getItem('finto.cartelle'))")), "visibilità cambiata: la cartella si allinea"
-        # Filtrato sul progetto, il Diario ne prende il colore: la scelta sottolineata, +, giorno delle note (terra: #9C6A4E, testo #7A4D33)
+        # Filtrato sul progetto, il Diario ne prende il colore: la tessera scelta, +, giorno delle note (terra: #9C6A4E, testo #7A4D33)
         pg.wait_for_selector("button.pillola--progetto.on[data-colore='terra']")
-        segno = pg.locator("button.pillola.on >> text=Circolo").evaluate("e => getComputedStyle(e).boxShadow")
-        assert "rgb(156, 106, 78)" in segno, f"la scelta è sottolineata nel colore del progetto: {segno}"
+        segno = pg.locator("button.pillola.on >> text=Circolo").evaluate("e => getComputedStyle(e).backgroundColor")
+        assert segno == "rgb(156, 106, 78)", f"la tessera scelta è piena del colore del progetto (veste Tessere, 16/12): {segno}"
         assert pg.locator("#view > button.fab.fab--tondo").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(156, 106, 78)", "il + nel colore del progetto"
         assert pg.locator(".voce-nota .lezione__giorno b").first.evaluate("e => getComputedStyle(e).color") == "rgb(122, 77, 51)", "il giorno nel colore del progetto"
         # Una nota scritta prima del 7/11 (ancora privata) e una della compagna, già condivisa; una sua privata non si vede
@@ -2679,7 +2679,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("#foglio h2 >> text=Riposi giornalieri")
         testo = pg.locator("#foglio .sintesi-testo").inner_text()
         assert "Spettano a te perché l'altra persona è autonoma." in testo, testo
-        assert pg.locator("#foglio .fascia").inner_text() == "Dove si chiede" and pg.locator("#foglio a.riga").count() == 2
+        assert pg.locator("#foglio .fascia").text_content() == "Dove si chiede" and pg.locator("#foglio a.riga").count() == 2
         assert "riposi-giornalieri" in pg.locator("#foglio a.riga").first.get_attribute("href")
         pg.click("#foglio button[aria-label='Indietro']")
         # I testi parlano a chi guarda, chiunque sia (1/12): in seconda persona a chi legge, col nome all'altra.

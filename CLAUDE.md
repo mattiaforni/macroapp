@@ -104,12 +104,15 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 
 ## Regole di lavoro
 
-1. **Design**: Mattia è preciso, e usa il tema scuro: si prova prima lì. Veste «Quaderno» (1/12, scelta sua tra cinque
-   famiglie, docs/STORIA.md): Newsreader per titoli, note e numeri, Hanken Grotesk per l'interfaccia; icone a linea
-   sottile senza cerchi, righe con filetti invece di riquadri, campi con la sola linea sotto, fogli a tutta altezza.
-   **Niente pillole né tondi** («troppo stile Claude»): le scelte sono parole, quella presa è sottolineata (le classi
-   si chiamano ancora `.pillola` / `.segmenti`; in cima a una pagina `.segmenti--schede`); spunte e + quadrati; nomi
-   delle sezioni in corsivo. Titolo grande in cima alla pagina (`.intestazione`, la mette app.js) con la riga di
+1. **Design**: Mattia è preciso, e usa il tema scuro: si prova prima lì. Veste «Tessere» (16/12, su tutta l'app) sopra
+   la «Quaderno» (1/12, docs/STORIA.md): Newsreader per titoli, note e numeri, Hanken Grotesk per l'interfaccia; icone
+   a linea sottile senza cerchi, campi con la sola linea sotto, fogli a tutta altezza. **Ciò che si tocca è un blocco**
+   (righe, note, eventi: sfondo `--tessera`, niente filetti); i nomi delle sezioni sono etichette in maiuscolo color
+   accento (`.fascia`, reparti, menu); i filtri in cima a una pagina (`.segmenti--schede`) sono tessere, quella presa
+   piena d'accento o del colore del progetto; il colore dice lo stato. Il blocco «Veste Tessere» sta in fondo a base.css
+   e vince sulle regole sopra. **Niente pillole né tondi** («troppo stile Claude»): angoli vivi; dentro i fogli le
+   scelte restano parole, quella presa sottolineata (le classi si chiamano ancora `.pillola` / `.segmenti`); spunte e +
+   quadrati. Titolo grande in cima alla pagina (`.intestazione`, la mette app.js) con la riga di
    contesto (`contesto()` in ui.js; non in Congedi), e una barra stretta che resta. Colori solo dalle variabili in
    `css/base.css`.
    Movimento come in Leghe Fantacalcio, solo opacità (durate `--t-*` in base.css): tra le sezioni
@@ -227,9 +230,8 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
 - Ricerca nel Diario: lente in testata (scelta A del 14/11, scartati campo fisso in cima e pillola «Cerca»); toccare una
   persona nel foglio di lettura porta alle sue note (la scheda in rubrica da lì).
 - Partite: giorno e ora «un giorno alla volta» (15/12, scartato «tutto in elenco»); risposte «Disponibile» / «No» con l'icona.
-- Partite in veste «Tessere» (16/12, scelta tra tre: «troppo nero, non capisco cosa posso toccare»): ciò che si tocca è
-  un blocco, intestazioni a etichetta colorata, verde = campo libero (`.veste-tessere` in base.css). Il resto dell'app
-  resta «Quaderno» finché non vede come verrebbe (Aperti).
+- Veste «Tessere» (16/12, scelta tra tre: «troppo nero, non capisco cosa posso toccare»; prima Partite, poi, visti
+  Diario, Task e Spese, «a tutta l'app»): regola 1. In Partite verde = campo libero, tratteggiato = pieno.
 - WhatsApp: i messaggi li manda sempre la persona, un tocco ciascuno (14/12): niente invio automatico dal suo numero
   (API Business = altro numero; librerie non ufficiali = rischio di blocco).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
@@ -249,7 +251,7 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
 - **Campi del circolo** (15–16/12; collegamento e lettura verificati da Mattia il 16/12): il quadro «Prossimo campo
-  libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Tessere sul telefono; un
+  libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Tessere sul telefono, in tutte le sezioni; un
   giorno oltre la finestra del sito.
 - **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
   testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
@@ -280,8 +282,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 
 ## Aperti
 
-- Veste «Tessere» nel resto dell'app (16/12): Mattia trova l'app in generale «troppo minimale»; mostrargli Diario, Task
-  e Spese in Tessere prima di toccarle.
+- Veste «Tessere» (16/12): non ancora a tessere le parole di scelta dentro i fogli e i filtri del Calendario; il tema
+  chiaro è solo controllato che si legga.
 - Partite, campi del circolo (15/12): la lettura e il quadro in cima ci sono. Restano: l'avviso (notifica) quando si
   libera un campo nelle sue ore; prenotare dall'app: Mattia lo
   vorrebbe, il sito ha il comando, ma finché non lo dice lui nessuna prova di prenotazione. Dopo: pagina pubblica per

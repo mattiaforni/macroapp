@@ -1142,34 +1142,72 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .tennis__quando { font-family: var(--display); font-size: 24px; line-height: 1.25; margin: 16px 0 4px; text-wrap: balance; }
 .tennis__campo { margin-top: 12px; border-top: 1px solid var(--linea); }
 
-/* Veste «Tessere» (16/12, scelta di Mattia per Partite: «troppo nero, non capisco cosa posso toccare»): ciò che si tocca è
-   un blocco, le intestazioni sono etichette colorate in maiuscolo, il colore dice lo stato (verde = campo libero,
-   tratteggiato = pieno, pieno d'accento = scelto). Vale dove c'è la classe `veste-tessere` (la pagina; `.tessere` è già la griglia della Lista) o il segno nei fogli. */
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .fascia { font-family: var(--ui); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accento); margin: 26px 0 8px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .fascia button { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--accento); background: var(--accento-tinta); padding: 6px 10px; text-decoration: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .riga { background: var(--foglio-2); border-bottom: none; padding: 13px 14px; margin-bottom: 6px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .riga .pallino, :is(.veste-tessere, #foglio:has(.tessere-segno)) .riga .riga__freccia { color: var(--accento); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .riga.tennis__scelto { background: var(--accento-tinta); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .segmenti--schede .pillola.on { color: var(--accento); box-shadow: inset 0 -2px 0 var(--accento); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro { border-left: none; padding: 16px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro-poi { gap: 6px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro-poi button { text-decoration: none; background: color-mix(in srgb, var(--accento) 22%, var(--accento-tinta)); padding: 0 10px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__striscia { border-bottom: none; gap: 5px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di { background: var(--foglio-2); padding: 9px 0 7px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di.on { background: var(--accento); box-shadow: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di.on :is(small, b, i) { color: var(--su-accento); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__domanda { font-family: var(--ui); font-style: normal; font-size: 14px; font-weight: 600; color: var(--inchiostro); margin: 16px 0 8px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore { gap: 6px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola { background: var(--foglio-2); padding: 8px 12px 6px; min-width: 78px; color: var(--inchiostro); text-decoration: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola.occupata span, :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola.occupata:not(:has(span)) { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--inchiostro-3); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola[data-campo="libero"] { background: var(--verde-tinta); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola.piena { background: transparent; outline: 1px dashed var(--linea-forte); outline-offset: -1px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola.on { background: var(--accento); box-shadow: none; color: var(--su-accento); outline: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__ore .pillola.on :is(small, span) { color: var(--su-accento); text-decoration: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__parola { color: var(--accento); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__giorno--aperto { border-bottom: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__parole--sotto { gap: 6px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__scelti .tennis__parola { background: var(--accento-tinta); padding: 0 10px; color: var(--inchiostro); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__scelti .tennis__parola svg { color: var(--accento); }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__giornata { background: var(--foglio-2); margin-bottom: 6px; padding: 0 14px; border-bottom: none; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__giornata .tennis__ore .pillola:not(.on) { background: var(--foglio); }
+/* ───────────── Veste «Tessere» (16/12) ─────────────
+   Scelta di Mattia, prima per Partite («troppo nero, non capisco cosa posso toccare») poi per tutta l'app: ciò che si
+   tocca è un blocco (`--foglio-2`), le intestazioni sono etichette colorate in maiuscolo, i filtri in cima a una pagina
+   sono tessere (quella presa piena d'accento), il colore dice lo stato (in Partite: verde = campo libero, tratteggiato =
+   pieno, pieno d'accento = scelto). Queste regole stanno in fondo e vincono su quelle della veste «Quaderno» sopra, di
+   cui restano caratteri, icone a linea, spunte e + quadrati, fogli a tutta altezza. */
+.fascia { font-family: var(--ui); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accento); margin: 26px 0 8px; }
+.fascia button { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--accento); background: var(--accento-tinta); padding: 6px 10px; text-decoration: none; }
+.riga { background: var(--tessera); border-bottom: none; padding: 13px 14px; margin-bottom: 6px; }
+.riga .pallino:not(.pallino--colore), .riga .riga__freccia { color: var(--accento); }
+.riga.tennis__scelto { background: var(--accento-tinta); }
+.tennis__quadro { border-left: none; padding: 16px; }
+.tennis__quadro-poi { gap: 6px; }
+.tennis__quadro-poi button { text-decoration: none; background: color-mix(in srgb, var(--accento) 22%, var(--accento-tinta)); padding: 0 10px; }
+.tennis__striscia { border-bottom: none; gap: 5px; }
+.tennis__di { background: var(--tessera); padding: 9px 0 7px; }
+.tennis__di.on { background: var(--accento); box-shadow: none; }
+.tennis__di.on :is(small, b, i) { color: var(--su-accento); }
+.tennis__domanda { font-family: var(--ui); font-style: normal; font-size: 14px; font-weight: 600; color: var(--inchiostro); margin: 16px 0 8px; }
+.tennis__ore { gap: 6px; }
+.tennis__ore .pillola { background: var(--tessera); padding: 8px 12px 6px; min-width: 78px; color: var(--inchiostro); text-decoration: none; }
+.tennis__ore .pillola.occupata span, .tennis__ore .pillola.occupata:not(:has(span)) { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--inchiostro-3); }
+.tennis__ore .pillola[data-campo="libero"] { background: var(--verde-tinta); }
+.tennis__ore .pillola.piena { background: transparent; outline: 1px dashed var(--linea-forte); outline-offset: -1px; }
+.tennis__ore .pillola.on { background: var(--accento); box-shadow: none; color: var(--su-accento); outline: none; }
+.tennis__ore .pillola.on :is(small, span) { color: var(--su-accento); text-decoration: none; }
+.tennis__parola { color: var(--accento); }
+.tennis__giorno--aperto { border-bottom: none; }
+.tennis__parole--sotto { gap: 6px; }
+.tennis__scelti .tennis__parola { background: var(--accento-tinta); padding: 0 10px; color: var(--inchiostro); }
+.tennis__scelti .tennis__parola svg { color: var(--accento); }
+.tennis__giornata { background: var(--tessera); margin-bottom: 6px; padding: 0 14px; border-bottom: none; }
+.tennis__giornata .tennis__ore .pillola:not(.on) { background: var(--foglio); }
+/* Righe del Diario, filtri in cima alle pagine, saldo delle Spese */
+.voce-nota { background: var(--tessera); margin-bottom: 6px; }
+.voce-nota .lezione { padding: 11px 12px; border-bottom: none; }
+.riga:last-child { margin-bottom: 0; }
+.riga__giorno b, .lezione__giorno b { color: var(--accento); }
+.riga__giorno.tardi b { color: var(--frutto); }
+.riga--task.fatta .riga__giorno b { color: var(--inchiostro-3); }
+.segmenti--schede { border-bottom: none; gap: 6px; }
+.segmenti--schede .pillola { background: var(--tessera); padding: 0 14px; min-height: 40px; color: var(--inchiostro-2); }
+.segmenti--schede .pillola.on { background: var(--accento); color: var(--su-accento); box-shadow: none; }
+.segmenti--schede .pillola--accento { background: var(--accento-tinta); color: var(--accento); }
+.segmenti--schede .pillola--progetto[data-colore].on { background: var(--c-pieno); color: var(--c-su); box-shadow: none; }
+.saldo { background: var(--verde-tinta); padding: 16px; margin: 6px 0 8px; }
+.saldo:has(.debito) { background: var(--frutto-tinta); }
+.saldo p { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--verde); margin: 0 0 4px; }
+.saldo:has(.debito) p { color: var(--frutto); }
+.saldo + .segmenti { gap: 6px; border: none; }
+.saldo + .segmenti .pillola { flex: 1; justify-content: center; background: var(--tessera); min-height: 46px; color: var(--accento); }
+.saldo + .segmenti .pillola.on { color: var(--accento); text-decoration: none; }
+.stato-ai, .stato-ai + .pillola { background: var(--tessera); padding: 0 12px; min-height: 40px; }
+.stato-ai + .pillola.on { background: var(--accento-tinta); color: var(--accento); box-shadow: none; }
+/* Lo sfondo di una tessera: in pagina, sul chiaro, il bianco del foglio (su `--foglio-2` non si vedrebbe); nei fogli e in scuro `--foglio-2`. */
+:root { --tessera: var(--foglio); }
+:root[data-tema="notte"], #foglio { --tessera: var(--foglio-2); }
+/* Tutte le intestazioni di sezione sono la stessa etichetta: reparti della Lista, gruppi del menu, sezioni di Banca,
+   Notifiche, Modelli e della scheda del prodotto. */
+.reparto__nome, .menu__titolo, .blocco h3, .prodotto__sezione h3 {
+  font-family: var(--ui); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accento); line-height: 1.3; }
+/* I titoli dei blocchi sono anche frasi e indirizzi (Google, consenso di Claude): colore e carattere dell'etichetta, senza maiuscole. */
+.blocco h3 { margin-bottom: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; }
+/* Eventi del calendario (agenda e «prossimi giorni» del Diario) */
+.evento { background: var(--tessera); border-bottom: none; padding: 11px 12px; margin-bottom: 6px; }
+.prossimi .evento { padding: 9px 12px; }
+.evento__giorno b { color: var(--accento); }
+/* Un task senza giorno non tiene vuota la colonna del giorno: nella tessera il testo parte dal bordo. */
+.riga--task .riga__giorno:empty { display: none; }
