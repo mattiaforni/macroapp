@@ -33,6 +33,8 @@ Documenti: `docs/ARCHITETTURA.md` (come funziona e perché), `docs/MODELLO-DATI.
     `giroAvvisi` riallinea cartelle e copie e legge i file cambiati e fermi da 30 minuti → proposte (`novita.js`);
   - `avvisa` (notifiche push, `src/avvisi.js`) e `giroAvvisi` (ogni 5 minuti: eventi nuovi, promemoria, riepilogo delle
     7:30, `src/avvisi-calendario.js`);
+  - `campi` (15/12): campi liberi del circolo letti dal sito delle prenotazioni (Wansport, senza API) entrando con
+    l'account della persona, tenuto in `tennis_account/{uid}` (solo server); solo letture (`src/tennis/wansport.js`);
   - `prodotto` (scheda da Open Food Facts / Open Beauty Facts con l'indice, cache `prodotti/{ean}`, `src/prodotti/`) e
     `contribuisci` («Completa» su OFF con l'account dell'utente in `off_account/{uid}`, `src/prodotti/contributo.js`);
   - `backupSettimanale` (lunedì 3:17: export di Firestore nel bucket `macroapp-b9bd0-backup`, `src/backup.js`;
@@ -97,7 +99,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
 | `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
 | `modules/congedo` · `core/congedo.js` | Congedi (1/12): piano dei congedi per una nascita, pillole Insieme · Tu · l'altra, testi a chi guarda, scadenze con spunta · regole e conti |
-| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario · frasi, messaggi, regole |
+| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore · frasi, messaggi, regole, `campiPer` |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -188,7 +190,7 @@ node functions/strumenti/prova-contributo.mjs # «Completa» su Open Food Facts 
 node functions/strumenti/prova-backup.mjs   # backup settimanale con l'API di export finta
 node functions/strumenti/prova-drive.mjs    # cartelle, copia, novità da Drive (finti in strumenti/finti.mjs)
 node functions/strumenti/prova-mcp.mjs      # connettore per claude.ai
-node functions/strumenti/prova-wansport.mjs # accesso al sito dei campi (Wansport) con un sito finto
+node functions/strumenti/prova-wansport.mjs # sito dei campi (Wansport) finto: accesso, ore libere di un giorno
 python3 prove/additivi.py                   # rigenera la tabella degli additivi dalla tassonomia OFF
 ```
 Il Firebase finto di `prova.py` non applica le regole: per quelle c'è `prove/regole/prova-regole.mjs` (emulatore vero, due
@@ -243,6 +245,9 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
+- **Campi del circolo** (15/12): «Il circolo» collegato dal telefono col proprio accesso; i campi da considerare (via
+  il muro e quelli che non usa); «libero / dalle … / pieno» sotto le ore confrontato col sito; tempi della lettura di
+  sette giorni; un giorno oltre la finestra del sito.
 - **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
   testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
@@ -272,12 +277,10 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 
 ## Aperti
 
-- Partite, campi liberi letti da soli (14/12): il sito del circolo (Wansport, senza API) si legge solo da dentro. Fatti
-  l'accesso (`functions/src/tennis/wansport.js`) e l'esploratore (flusso «Wansport», rapporto nelle annotazioni, solo
-  struttura); **Mattia mette i secret** `WANSPORT_SITO`, `WANSPORT_UTENTE`, `WANSPORT_PASSWORD` su GitHub, poi: lettura
-  delle disponibilità, ore col campo libero in «Voglio giocare», avviso quando se ne libera uno. Prenotare il campo dall'app:
-  Mattia lo vorrebbe (15/12), da capire dopo l'esplorazione; finché non lo dice lui, nessuna prova di prenotazione. Dopo: pagina pubblica
-  per rispondere all'invito. Il nome del circolo non va nel repository.
+- Partite, campi del circolo (15/12): la lettura c'è (sotto). Restano: l'avviso quando si libera un campo nelle sue
+  ore; l'ora del campo nel messaggio (oggi «alle 19» anche se il campo è dalle 19:15); prenotare dall'app: Mattia lo
+  vorrebbe, il sito ha il comando, ma finché non lo dice lui nessuna prova di prenotazione. Dopo: pagina pubblica per
+  rispondere all'invito. Il nome del circolo non va nel repository.
 - Bozze confermate: finiscono in `notes`, che nessuna pagina mostra: una pagina, togliere la conferma o bozze vere in Gmail.
 - Veste «Quaderno»: tema chiaro da rivedere con Mattia (lui usa lo scuro); riga di contesto solo in Diario, Task, Spese,
   Lista e Progetto; scelte dentro una frase solo nel foglio della spesa (negli altri fogli sono parole in riga).

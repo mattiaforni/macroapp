@@ -107,6 +107,8 @@ per persona. `inviti[].stato`: `da_mandare` → `mandato` (WhatsApp aperto dall'
 `giorno`, `ora`, `con`; `evento` è l'evento messo su Google Calendar (nel calendario personale, se no in quello della casa),
 `campo: true` = campo prenotato (lo spunta la persona). Regole e testi: `public/js/core/tennis.js`.
 Dal 15/12 in `tennis_matches` anche `confermaTesto?`, `trovatoTesto?`: la conferma e l'avviso agli altri riscritti per quella partita.
+
+`tennis_account/{uid}` (15/12, solo server, function `campi`): `ownerUid, sito, utente, password, aggiornato` — l'accesso al sito del circolo per leggere i campi liberi. All'app resta `users.tennis.circolo: { utente, esclusi: [id dei campi che non contano] } | null`.
 In `users/{uid}`: `tennis?: { giorni: { "0"…"6": ["18:00", …] }, durata, luogo, sito, messaggi: { inviti: [testi], conferma, trovato } }`
 (15/12: ogni giorno della settimana le sue ore, 0 = domenica, anche nessuna; i testi con `{nome} {quando} {dove} {durata} {campo}`;
 `feriali` / `festivi` del 14/12 si leggono ancora finché la persona non risalva) — le abitudini: gli orari che
@@ -277,7 +279,7 @@ in che giorno è partito l'ultimo riepilogo del mattino.
 - `journal_entries`, `journal_photos`: come le altre collezioni della casa (`canRead`, `validNew`, `canWrite`, `canDelete`), in più nessuno cambia `ownerUid` né `householdId` (`modificaNota`)
 - `households`: un non membro può solo aggiungersi, fino a 2 membri
 - `prodotti`: lettura per chi è autenticato, scrittura solo dal server
-- `avvisi_stato`, `google_tokens`, `off_account`, `drive_testi`: solo il server
+- `avvisi_stato`, `google_tokens`, `off_account`, `tennis_account`, `drive_testi`: solo il server
 - `projects.cartella`: solo il server (l'app non la mette in un progetto nuovo né la cambia)
 - `drive_cartelle`, `drive_file`: solo il server
 - `mcp_clienti`, `mcp_codici`, `mcp_token`: solo il server

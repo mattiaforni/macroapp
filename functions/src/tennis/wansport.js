@@ -138,7 +138,7 @@ export async function leggiGiorno(sessione, giorno, { fetch = globalThis.fetch }
   if (r.status !== 200) throw new WansportError(`Il sito risponde ${r.status}`, "rete");
   let json;
   try { json = JSON.parse(r.testo); } catch (e) { throw new WansportError("Il sito non risponde più da dentro", "sessione"); }
-  if (!json?.success || !Array.isArray(json.dati?.sedi)) throw new WansportError("Risposta del sito non riconosciuta", json?.success === false ? "sessione" : "risposta");
+  if (!json?.success || !Array.isArray(json.dati?.sedi)) throw new WansportError("Il sito non dà i campi di questo giorno", "risposta");
   return json.dati;
 }
 
@@ -166,12 +166,16 @@ export function campiLiberi(dati, { durata = 60 } = {}) {
   return campi;
 }
 
-/** I campi liberi di più giorni con una sola sessione, pochi alla volta: → { "AAAA-MM-GG": [campi] }. */
+/** I campi liberi di più giorni con una sola sessione, pochi alla volta: → { "AAAA-MM-GG": [campi] | null }. */
 export async function liberiNeiGiorni(sessione, giorni, { durata = 60, fetch = globalThis.fetch, insieme = 4 } = {}) {
   const esito = {};
   const coda = [...new Set(giorni)];
   await Promise.all(Array.from({ length: Math.min(insieme, coda.length) }, async () => {
-    for (let g = coda.shift(); g; g = coda.shift()) esito[g] = campiLiberi(await leggiGiorno(sessione, g, { fetch }), { durata });
+    for (let g = coda.shift(); g; g = coda.shift()) {
+      // Un giorno che il sito non dà (troppo avanti: risposta senza campi) resta `null` e non ferma gli altri.
+      try { esito[g] = campiLiberi(await leggiGiorno(sessione, g, { fetch }), { durata }); }
+      catch (e) { if (!(e instanceof WansportError) || e.codice !== "risposta") throw e; esito[g] = null; }
+    }
   }));
   return esito;
 }

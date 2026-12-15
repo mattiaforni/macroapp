@@ -229,7 +229,36 @@ async function prodottoFinto(data = {}) {
   return { data: scheda ? { ...scheda, ean, letto: Date.now() } : { trovato: false, fonte: "off", ean, letto: Date.now() } };
 }
 
+// Function `campi` finta (15/12), come il server (functions/index.js): il circolo si collega con utente e password
+// (password «sbagliata» → rifiuto), poi i campi liberi dei giorni chiesti: il Campo 1 alle ore tonde tranne le 19 e le 21, il
+// Campo 2 ai quarti (19:15), il Muro sempre; l'ultimo giorno chiesto oltre i dieci non c'è ancora (null).
+async function campiFinti(data) {
+  await new Promise((r) => setTimeout(r, 120));
+  const errore = (testo, code, motivo) => Object.assign(new Error(testo), { code: `functions/${code}`, details: { motivo } });
+  const conto = sessionStorage.getItem("finto.circolo");
+  const chiamate = JSON.parse(sessionStorage.getItem("finto.campi") || "[]");
+  chiamate.push({ azione: data.azione, giorni: data.giorni || null, durata: data.durata || null });
+  sessionStorage.setItem("finto.campi", JSON.stringify(chiamate));
+  if (data.azione === "collega") {
+    if (!/^https:\/\/[a-z0-9-]+\.wansport\.com/.test(data.sito || "")) throw errore("Indirizzo non valido", "invalid-argument", "sito");
+    if (data.password === "sbagliata") throw errore("Il sito non riconosce utente o password", "permission-denied", "credenziali");
+    sessionStorage.setItem("finto.circolo", data.utente);
+    return { data: { collegato: true, utente: data.utente } };
+  }
+  if (data.azione === "scollega") { sessionStorage.removeItem("finto.circolo"); return { data: { collegato: false, utente: null } }; }
+  if (data.azione === "stato") return { data: { collegato: !!conto, utente: conto } };
+  if (!conto) throw errore("Il circolo non è collegato", "failed-precondition", "collegamento");
+  const tonde = Array.from({ length: 15 }, (_, i) => `${String(8 + i).padStart(2, "0")}:00`);
+  const corto = data.durata > 60;
+  return { data: { letto: Date.now(), giorni: Object.fromEntries((data.giorni || []).map((g) => [g, [
+    { id: "1", nome: "Campo 1", prenotabile: true, liberi: tonde.filter((o) => o !== "19:00" && o !== "21:00" && !(corto && o === "18:00")) },
+    { id: "2", nome: "Campo 2", prenotabile: true, liberi: ["08:15", "19:15"] },
+    { id: "5", nome: "Muro", prenotabile: true, liberi: tonde },
+  ]])) } };
+}
+
 export function httpsCallable(_f, name) {
+  if (name === "campi") return campiFinti;
   if (name === "bank") return bankFinto;
   if (name === "avvisa") return async (data) => ({ data: avvisaFinto(data) });
   if (name === "prodotto") return prodottoFinto;

@@ -3033,6 +3033,57 @@ with sync_playwright() as p:
         pg.click("#foglio button[aria-label='Indietro']")
         pg.wait_for_selector("#foglio", state="hidden")
         pg.click("#view .segmenti .pillola[data-scheda='partite']")
+
+        # Il circolo (15/12): si collega col proprio accesso al sito dei campi; poi quali campi contano, e in «Voglio
+        # giocare» sotto ogni ora «libero», «dalle 19:15» o «pieno».
+        pg.click("#view .riga[data-id='circolo']")
+        pg.wait_for_selector("#foglio h2 >> text=Il circolo")
+        campi_foglio = pg.locator("#foglio .campo input")
+        campi_foglio.nth(0).fill("https://ilcircolo.wansport.com/start")
+        campi_foglio.nth(1).fill("io@example.com")
+        campi_foglio.nth(2).fill("sbagliata")
+        pg.click("#foglio .btn--conferma")
+        pg.wait_for_selector("#toast >> text=non riconosce utente o password")
+        assert not pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.circolo"), "accesso rifiutato: niente collegamento"
+        campi_foglio.nth(2).fill("segreta")
+        pg.click("#foglio .btn--conferma")
+        pg.wait_for_selector("#foglio [data-campo='5'] >> text=Muro")
+        utente_t = pg.evaluate("[...window.__finto.coll('users').values()][0].tennis")
+        assert utente_t["circolo"] == {"utente": "io@example.com", "esclusi": []}, utente_t["circolo"]
+        assert "password" not in json.dumps(utente_t) and "segreta" not in json.dumps(utente_t), "la password non resta nell'app"
+        assert pg.locator("#foglio [data-campo] .spunta.on").count() == 3
+        shot(pg, "tennis-circolo")
+        pg.click("#foglio [data-campo='5']")  # il muro non è un campo per giocare
+        assert pg.locator("#foglio [data-campo] .spunta.on").count() == 2
+        pg.click("#foglio .btn--conferma")
+        pg.wait_for_selector("#foglio", state="hidden")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.circolo.esclusi") == ["5"]
+        pg.wait_for_selector("#view .riga[data-id='circolo'] >> text=collegato")
+        pg.click("button.fab")
+        pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
+        pg.locator("#foglio .tennis__di").nth(3).click()
+        if pg.locator("#foglio .tennis__giorno [data-ora='19:00']").count() == 0:
+            pg.click("#foglio [data-altre]")
+        pg.wait_for_selector("#foglio .tennis__giorno [data-ora='19:00'][data-campo='libero'] small >> text=dalle 19:15")
+        assert pg.inner_text("#foglio .tennis__giorno [data-ora='20:00'] small") == "libero"
+        if pg.locator("#foglio .tennis__giorno [data-ora='21:00']").count() == 0:
+            pg.click("#foglio [data-altre]")
+        assert pg.inner_text("#foglio .tennis__giorno [data-ora='21:00'] small") == "pieno", "il muro escluso non conta"
+        assert pg.locator("#foglio .tennis__giorno [data-ora='21:00']").get_attribute("data-campo") == "pieno"
+        pg.click("#foglio .tennis__giorno [data-ora='19:00']")
+        pg.wait_for_selector("#foglio [data-campi] >> text=19:15: Campo 2")
+        pg.click("#foglio .tennis__giorno [data-ora='20:00']")
+        pg.wait_for_selector("#foglio [data-campi] >> text=20:00: Campo 1")
+        shot(pg, "tennis-campi-liberi")
+        letture_campi = [c for c in json.loads(pg.evaluate("sessionStorage.getItem('finto.campi')")) if c["azione"] == "liberi"]
+        assert len(letture_campi) == 2 and len(set(letture_campi[0]["giorni"] + letture_campi[1]["giorni"])) == 7 and len(letture_campi[1]["giorni"]) == 6 and letture_campi[1]["durata"] == 60, f"una lettura per il foglio del circolo, una per gli altri giorni (quello già letto non si richiede): {letture_campi}"
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_selector("#foglio", state="hidden")
+        # Scollegato: le ore tornano senza la parola sotto
+        pg.click("#view .riga[data-id='circolo']")
+        pg.click("#foglio [data-scollega]")
+        pg.wait_for_selector("#foglio", state="hidden")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.circolo") is None
         ctx.unroute("https://wa.me/**")
         pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
         pg.wait_for_selector("#page-title >> text=Diario")

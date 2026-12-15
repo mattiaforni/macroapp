@@ -825,3 +825,13 @@ fila su sua richiesta, un passo per commit.
   foglio della partita per le altre; dal foglio di un giocatore «Invita» apre «Voglio giocare» con lui già scelto. Il
   vero alleggerimento resta la lettura dei campi (proporre da soli le ore libere). Chiede anche se si potrà **prenotare
   il campo** dall'app: da capire dopo l'esplorazione del sito; per ora, parole sue, «non provare a prenotare».
+- **Partite, i campi del circolo letti da soli (15/12 sera).** Mattia ha messo i tre secret: l'accesso al sito
+  funziona al primo colpo. Sette giri dell'esploratore (sola struttura nelle annotazioni; scoperto che GitHub taglia
+  ogni annotazione a 4096 byte, quindi pezzi da 3600 e i comandi in cima; aggiunti `cerca` nel codice del sito, `dentro`,
+  `riassunto` delle chiavi e `liberi`) per arrivare al comando della griglia, `prenotazioni.getPannelloPrenotazioni`
+  con `filtroData`: cinque campi, ognuno con la sua griglia (ore tonde, quarti, mezze), i blocchi e le prenotazioni.
+  Le ore libere sono ciò che resta: provato sui dati veri (domani, dopodomani a un'ora e mezza, tra sei giorni; tra
+  venti il sito non dà niente). Costruito: function `campi` con l'account in `tennis_account` (solo server), riga
+  «Il circolo» per collegarlo dall'app e dire quali campi contano (c'è un campo che è sempre libero e uno all'aperto:
+  senza esclusione ogni ora risulterebbe «libera»), e in «Voglio giocare» sotto ogni ora «libero», «dalle 19:15» o
+  «pieno». Solo letture: prenotare resta fuori finché non lo chiede lui. Resta l'avviso quando si libera un campo.

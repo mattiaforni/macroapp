@@ -15,7 +15,8 @@
 // Tutto privato di chi lo scrive. Regole, frasi e testi in core/tennis.js.
 import { el, icon, toast, fascia, vuoto, fab, colonnaGiorno, attesa, contesto, isoGiorno, nomeProprio, quanti } from "../../core/ui.js";
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.3.0/firebase-firestore.js";
-import { db } from "../../core/firebase.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.3.0/firebase-functions.js";
+import { db, functions } from "../../core/firebase.js";
 import { session } from "../../core/auth.js";
 import { create, update, remove, watchVisible, VIS } from "../../core/db.js";
 import { openSheet, campo } from "../../components/sheet.js";
@@ -25,7 +26,7 @@ import { statoGoogle } from "../../core/google.js";
 import { eventiNoti, leggiEventi, scriviEventi, creaEvento, eliminaEvento, calendariNoti } from "../../core/calendario.js";
 import {
   DURATE, ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
-  orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome,
+  orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer,
   linkWhatsApp, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
 } from "../../core/tennis.js";
 
@@ -55,6 +56,96 @@ async function salvaAbitudini(nuove) {
   catch (e) { console.warn("tennis: abitudini", e); toast("Non sono riuscito a salvare: riprova"); return false; }
   stato.prefs = nuove;
   return true;
+}
+
+// ───────────── Campi del circolo ─────────────
+
+// I campi liberi li legge il server dal sito del circolo, con l'account dato una volta (function `campi`: solo letture).
+const campiFn = httpsCallable(functions, "campi", { timeout: 70000 }); // la function ha 60 s
+// Ciò che è stato letto, per giorno e durata: vale cinque minuti (un campo si libera o si prende in fretta).
+const campiLetti = new Map();
+const CAMPI_VALGONO = 5 * 60e3;
+const campiDi = (giorno, durata) => { const x = campiLetti.get(`${giorno}|${durata}`); return x && Date.now() - x.quando < CAMPI_VALGONO ? x.campi : undefined; };
+/** Legge i campi liberi dei giorni che mancano. → true se ha letto qualcosa di nuovo. Lancia l'errore della function. */
+async function leggiCampi(giorni, durata) {
+  const mancano = giorni.filter((g) => campiDi(g, durata) === undefined);
+  if (!mancano.length) return false;
+  const { data } = await campiFn({ azione: "liberi", giorni: mancano, durata });
+  for (const g of mancano) campiLetti.set(`${g}|${durata}`, { campi: data.giorni?.[g] ?? null, quando: Date.now() });
+  return true;
+}
+const erroreCampi = (e) => (e?.details?.motivo === "credenziali" ? "il sito del circolo non riconosce più utente e password"
+  : e?.details?.motivo === "collegamento" ? "il circolo non è collegato" : "il sito del circolo non risponde");
+
+/**
+ * Il sito del circolo (15/12): si collega una volta con indirizzo, utente e password — li tiene il server, l'app non
+ * li rilegge — e da lì «Voglio giocare» sa a che ora c'è un campo. Da collegato: quali campi contano, e «Scollega».
+ */
+function apriCircolo(onFatto) {
+  const c = stato.prefs.circolo;
+  if (!c) {
+    const sito = el("input", { type: "url", inputmode: "url", value: /wansport\.com/.test(stato.prefs.sito) ? stato.prefs.sito : "", placeholder: "https://ilcircolo.wansport.com", autocomplete: "off", autocapitalize: "none" });
+    const utente = el("input", { type: "text", inputmode: "email", placeholder: "Come entri nel sito", autocomplete: "username", autocapitalize: "none" });
+    const password = el("input", { type: "password", autocomplete: "current-password" });
+    return openSheet({
+      title: "Il circolo",
+      body: [
+        el("p.meta", { style: "margin:14px 0 4px" }, "Con il tuo accesso al sito dove prenoti, l'app legge i campi liberi e te li mostra quando scegli l'ora. Legge soltanto: non prenota e non cambia niente."),
+        campo("Sito del circolo", sito), campo("Utente", utente), campo("Password", password),
+      ],
+      confirmLabel: "Collega",
+      onConfirm: async () => {
+        for (const x of [sito, utente, password]) if (!x.value.trim()) { x.focus(); return false; }
+        try { await campiFn({ azione: "collega", sito: sito.value.trim(), utente: utente.value.trim(), password: password.value }); }
+        catch (e) {
+          console.warn("tennis: circolo", e);
+          const m = e?.details?.motivo;
+          toast(m === "credenziali" ? "Il sito non riconosce utente o password" : m === "sito" ? "L'indirizzo è quello del circolo: https://….wansport.com" : "Il sito del circolo non risponde: riprova");
+          (m === "sito" ? sito : m === "credenziali" ? password : sito).focus();
+          return false;
+        }
+        if (!(await salvaAbitudini(abitudini({ ...stato.prefs, sito: stato.prefs.sito || sito.value.trim(), circolo: { utente: utente.value.trim(), esclusi: [] } })))) return false;
+        onFatto?.();
+        toast("Circolo collegato");
+        // Subito i campi, per dire quali contano.
+        setTimeout(() => apriCircolo(onFatto), 0);
+      },
+    });
+  }
+  const esclusi = new Set(c.esclusi);
+  const domani = isoGiorno(new Date(Date.now() + 864e5));
+  const elenco = el("div", {}, el("p.meta", { style: "padding:10px 0" }, "Leggo i campi…"));
+  function disegna() {
+    const campi = campiDi(domani, 60);
+    if (!campi) return;
+    elenco.replaceChildren(...campi.map((x) => el("div.riga", { "data-campo": x.id, class: esclusi.has(x.id) ? "" : "tennis__scelto", onclick: () => { if (esclusi.has(x.id)) esclusi.delete(x.id); else esclusi.add(x.id); disegna(); } },
+      el("div.testo", {}, el("b", {}, x.nome)),
+      el("button.spunta", { type: "button", class: esclusi.has(x.id) ? "" : "on", "aria-label": esclusi.has(x.id) ? `Considera ${x.nome}` : `Non considerare ${x.nome}`, "aria-pressed": esclusi.has(x.id) ? "false" : "true" },
+        esclusi.has(x.id) ? null : icon("spunta")))));
+  }
+  const sheet = openSheet({
+    title: "Il circolo",
+    body: [
+      el("p.meta", { style: "margin:14px 0 4px" }, `Collegato come ${c.utente}. L'app legge i campi liberi quando scegli l'ora; non prenota.`),
+      fascia("Campi da considerare"),
+      elenco,
+      el("div.foglio__piede", {},
+        el("button.btn", { type: "button", "data-scollega": "", onclick: async () => {
+          try { await campiFn({ azione: "scollega" }); } catch (e) { console.warn("tennis: circolo", e); toast("Non sono riuscito a scollegare: riprova"); return; }
+          campiLetti.clear();
+          if (!(await salvaAbitudini(abitudini({ ...stato.prefs, circolo: null })))) return;
+          sheet.close(); onFatto?.(); toast("Circolo scollegato");
+        } }, "Scollega")),
+    ],
+    onConfirm: async () => {
+      if (!(await salvaAbitudini(abitudini({ ...stato.prefs, circolo: { utente: c.utente, esclusi: [...esclusi] } })))) return false;
+      onFatto?.();
+    },
+  });
+  leggiCampi([domani], 60).then(() => { if (sheet.aperto()) disegna(); })
+    .catch((e) => { console.warn("tennis: campi", e); if (sheet.aperto()) elenco.replaceChildren(el("p.meta", { style: "padding:10px 0" }, `Campi non letti: ${erroreCampi(e)}.`)); });
+  disegna();
+  return sheet;
 }
 
 /** Come chiamo questa persona nei messaggi e sui pulsanti: il soprannome, se no il nome proprio. */
@@ -283,17 +374,33 @@ export function apriVoglio({ invita = null } = {}) {
     const sue = new Set(g.ore.map((x) => x.ora));
     const fuori = tutteLeOre.has(g.giorno) ? ORE_POSSIBILI.filter((ora) => !sue.has(ora) && proponibile({ giorno: g.giorno, ora })) : [];
     const presi = g.ore.filter((x) => x.occupato);
-    const bottone = (x, altra = false) => el("button.pillola", {
-      type: "button", "data-ora": x.ora, class: [presa(g, x) ? "on" : "", x.occupato ? "occupata" : "", altra ? "altra" : ""].join(" ").trim(),
-      "aria-pressed": presa(g, x) ? "true" : "false", title: x.occupato ? `Hai già: ${x.occupato}` : null,
-      onclick: () => tocca({ giorno: g.giorno, ora: x.ora }),
-    }, x.ora);
+    // Col circolo collegato, sotto ogni ora: «libero», «dalle 19:15» (il campo comincia lì) o «pieno».
+    const letti = prefs.circolo ? campiDi(g.giorno, durata) : undefined;
+    const campoDi = (x) => (letti ? campiPer(letti, x.ora, { esclusi: prefs.circolo.esclusi }) : null);
+    const sotto = (c, ora) => (!c ? "\u00a0" : !c.inizio ? "pieno" : c.inizio === ora ? "libero" : `dalle ${c.inizio}`);
+    const bottone = (x, altra = false) => {
+      const c = campoDi(x);
+      return el("button.pillola", {
+        type: "button", "data-ora": x.ora, "data-campo": c ? (c.inizio ? "libero" : "pieno") : null,
+        class: [presa(g, x) ? "on" : "", x.occupato ? "occupata" : "", altra ? "altra" : "", c && !c.inizio ? "piena" : ""].join(" ").trim(),
+        "aria-pressed": presa(g, x) ? "true" : "false", title: x.occupato ? `Hai già: ${x.occupato}` : null,
+        onclick: () => tocca({ giorno: g.giorno, ora: x.ora }),
+      }, el("span", {}, x.ora), prefs.circolo ? el("small", {}, sotto(c, x.ora)) : null);
+    };
+    // Dei campi, in parole: quali sono liberi alle ore scelte in questo giorno; se no, come va la lettura.
+    const scelte = g.ore.filter((x) => presa(g, x)).map((x) => [x, campoDi(x)]).filter(([, c]) => c);
+    const riga = !prefs.circolo ? null
+      : scelte.length ? scelte.map(([x, c]) => `${c.inizio || x.ora}: ${c.inizio ? c.nomi.join(", ") : "nessun campo libero"}`).join(" · ")
+      : letti === null ? "Per questo giorno il sito non dà ancora i campi."
+      : letti ? null
+      : campiStato === "leggo" ? "Leggo i campi del circolo…" : campiStato ? `Campi non letti: ${campiStato}.` : null;
     return el("div.tennis__ore", {},
       ...[...g.ore.map((x) => [x, false]), ...fuori.map((ora) => [{ ora }, true])].sort((a, b) => a[0].ora.localeCompare(b[0].ora)).map(([x, altra]) => bottone(x, altra)),
       !g.ore.length && !fuori.length ? el("span.tennis__niente", {}, "di solito non giochi") : null,
       el("button.tennis__parola", { type: "button", "data-altre": "", onclick: () => { if (tutteLeOre.has(g.giorno)) tutteLeOre.delete(g.giorno); else tutteLeOre.add(g.giorno); disegnaQuando(); } },
         tutteLeOre.has(g.giorno) ? "meno ore" : "altre ore"),
-      presi.length ? el("small.tennis__occupato", {}, `hai già: ${[...new Set(presi.map((x) => x.occupato))].join(", ")}`) : null);
+      presi.length ? el("small.tennis__occupato", {}, `hai già: ${[...new Set(presi.map((x) => x.occupato))].join(", ")}`) : null,
+      riga ? el("small.tennis__occupato.tennis__campi", { "data-campi": "" }, riga) : null);
   }
 
   /** La striscia dei giorni (il nome sopra, il numero sotto), poi le ore di quello aperto. */
@@ -313,8 +420,24 @@ export function apriVoglio({ invita = null } = {}) {
     ];
   }
 
+  // I campi liberi dei giorni in vista, letti una volta per giorno e durata; quando arrivano si ridisegna.
+  let campiStato = "";
+  let inLettura = "";
+  function caricaCampi(giorni) {
+    if (!prefs.circolo) return;
+    const chiesti = giorni.map((g) => g.giorno).filter((g) => campiDi(g, durata) === undefined);
+    const cosa = `${durata}|${chiesti.join()}`;
+    if (!chiesti.length || inLettura === cosa) return;
+    inLettura = cosa;
+    campiStato = "leggo";
+    leggiCampi(chiesti, durata).then(() => { campiStato = ""; })
+      .catch((e) => { console.warn("tennis: campi", e); campiStato = erroreCampi(e); })
+      .finally(() => { if (sheet?.aperto()) disegnaQuando(); });
+  }
+
   function disegnaQuando() {
     const giorni = giorniProposti({ prefs, durata, eventi, salta, altri, tutti: true });
+    caricaCampi(giorni);
     quando.replaceChildren(...[
       ...aGiorni(giorni),
       !giorni.length ? el("p.meta", { style: "padding:12px 0" }, "Nessun orario in questi giorni: aggiungine uno qui sotto, o cambia le abitudini.") : null,
@@ -652,6 +775,10 @@ export function mount(container) {
       el("div.riga.riga--a-capo", { "data-id": "abitudini", onclick: () => apriAbitudini(render) },
         el("div.pallino", {}, icon("orologio")),
         el("div.testo", {}, el("b", {}, "Quando gioco di solito"), el("span", {}, [abitudiniInFrase(stato.prefs), stato.prefs.luogo || null].filter(Boolean).join(" · "))),
+        icon("freccia", "riga__freccia")),
+      el("div.riga.riga--a-capo", { "data-id": "circolo", onclick: () => apriCircolo(render) },
+        el("div.pallino", {}, icon("racchetta")),
+        el("div.testo", {}, el("b", {}, "Il circolo"), el("span", {}, stato.prefs.circolo ? "collegato: vedi i campi liberi quando scegli l'ora" : "collega il sito dove prenoti per vedere i campi liberi")),
         icon("freccia", "riga__freccia")),
       el("div.riga.riga--a-capo", { "data-id": "messaggi", onclick: () => apriMessaggi(render) },
         el("div.pallino", {}, icon("messaggio")),

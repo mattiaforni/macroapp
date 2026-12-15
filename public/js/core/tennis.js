@@ -74,7 +74,27 @@ export function abitudini(t) {
     luogo: String(x.luogo || "").trim(),
     sito: /^https:\/\/\S+$/.test(String(x.sito || "").trim()) ? String(x.sito).trim() : "",
     messaggi: messaggi(x.messaggi),
+    // Il sito del circolo collegato (15/12): con che utente, e i campi che non contano (il muro, quello all'aperto d'inverno).
+    circolo: x.circolo && typeof x.circolo === "object" ? { utente: String(x.circolo.utente || ""), esclusi: Array.isArray(x.circolo.esclusi) ? x.circolo.esclusi.map(String) : [] } : null,
   };
+}
+
+/**
+ * Dove si può giocare a quell'ora, dai campi liberi del giorno letti dal sito del circolo (`campi`: [{ id, nome,
+ * liberi: ["19:00", "19:15"…], prenotabile }]): i campi non hanno tutti la griglia alle ore tonde, quindi vale un
+ * inizio da `ora` a 45 minuti dopo; conta il primo, e i campi che ce l'hanno.
+ * → null se il giorno non è stato letto; { inizio: "19:15" | null (tutto pieno), nomi: [campi liberi a quell'inizio], prenotabile }
+ */
+export function campiPer(campi, ora, { esclusi = [] } = {}) {
+  if (!Array.isArray(campi)) return null;
+  const suoi = campi.filter((c) => !esclusi.includes(String(c.id)));
+  const m = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  const da = m(ora);
+  const primi = suoi.map((c) => ({ c, inizio: (c.liberi || []).find((s) => m(s) >= da && m(s) <= da + 45) })).filter((x) => x.inizio);
+  if (!primi.length) return { inizio: null, nomi: [], prenotabile: suoi.some((c) => c.prenotabile !== false) };
+  const inizio = primi.map((x) => x.inizio).sort()[0];
+  const liberi = primi.filter((x) => x.inizio === inizio);
+  return { inizio, nomi: liberi.map((x) => x.c.nome), prenotabile: liberi.some((x) => x.c.prenotabile !== false) };
 }
 
 /** «da lunedì a giovedì alle 18, 19 e 20 · sabato e domenica alle 9, 10 e 11»: i giorni di fila con le stesse ore insieme. */

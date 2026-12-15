@@ -40,6 +40,7 @@ function sitoFinto() {
     if (u.pathname === "/component/users/") return risposta(303, "", { location: `${SITO}/index.php`, ...dai });
     if (u.pathname === "/index.php" && u.searchParams.get("task") === "prenotazioni.getPannelloPrenotazioni") {
       if (!aperte.has(sessione)) return risposta(200, MODULO);
+      if (u.searchParams.get("filtroData") > "2027") return risposta(200, JSON.stringify({ success: false, messaggio: "fuori" }));
       return risposta(200, JSON.stringify({ success: true, dati: grigliaFinta(u.searchParams.get("filtroData")) }));
     }
     if (u.pathname === "/index.php" && u.searchParams.get("task") === "dati") return risposta(200, aperte.has(sessione) ? '{"success":true}' : MODULO, { "content-type": "application/json" });
@@ -154,6 +155,9 @@ await caso("più giorni con una sessione sola; senza sessione errore «sessione�
   assert.equal(dopo.length, 3);
   assert.ok(dopo.every((v) => v.metodo === "GET" && /task=prenotazioni\.getPannelloPrenotazioni&format=raw&filtroData=2026-12-1\d&isWannaplay=0$/.test(v.percorso)), "solo la lettura della griglia");
   await rifiuta(leggiGiorno(s, "domani", { fetch: f.fetch }), "risposta");
+  assert.deepEqual(await liberiNeiGiorni(s, ["2027-01-04"], { fetch: f.fetch }), { "2027-01-04": null }, "un giorno troppo avanti non ferma niente");
+  const misto = await liberiNeiGiorni(s, ["2026-12-31", "2027-01-01"], { fetch: f.fetch });
+  assert.ok(misto["2026-12-31"].length === 3 && misto["2027-01-01"] === null);
   f.aperte.clear();
   await rifiuta(leggiGiorno(s, "2026-12-16", { fetch: f.fetch }), "sessione");
 });

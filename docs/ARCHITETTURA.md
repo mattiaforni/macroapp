@@ -397,9 +397,21 @@ l'accesso, legge gli script che il sito carica solo lì e scrive nelle annotazio
 (indirizzi, moduli, comandi `option`/`task`, forma delle risposte; testi → «xxx», numeri → «999», restano date e orari),
 perché annotazioni e repository sono pubblici. Dal secondo giro prova le richieste scritte in
 `functions/strumenti/wansport-richieste.json` (solo letture: quelle che sembrano prenotare o cambiare qualcosa le salta).
-Da lì: una function che legge i campi liberi con l'account della persona (tenuto come `off_account`, solo server), le ore
-col campo libero in «Voglio giocare» e un avviso quando se ne libera uno negli orari cercati. È una lettura fragile (se
-il sito cambia si rompe) e va tenuta rada, come farebbe una persona che guarda la pagina.
+**Lettura (15/12).** L'esplorazione ha trovato il comando con cui il sito disegna il pannello delle prenotazioni:
+`GET index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData=AAAA-MM-GG&isWannaplay=0`
+→ JSON `dati.sedi[].risorse[]` (i campi), ciascuno con `tslots` (le ore della griglia: ogni campo ha la sua, alle ore
+tonde, ai quarti o alle mezze; l'ultima con `full_tslot: false` è solo la chiusura; `hide_tslot` = ora coperta),
+`listaBlocchi` (corsi, lezioni: `starttime`–`endtime`) e `listaPrenotazioni` (con i nomi dei partecipanti, che non si
+leggono né escono). `leggiGiorno` chiede un giorno; `campiLiberi` dà per campo gli inizi della griglia da cui la durata
+voluta sta dentro l'orario senza toccare blocchi, prenotazioni o ore nascoste; un giorno oltre la finestra del sito
+risponde senza campi (→ `null`, non ferma gli altri). La function `campi` (onCall) fa il resto: `collega` prova
+l'accesso e salva indirizzo, utente e password in `tennis_account/{uid}` (solo server, come `off_account`), `liberi`
+legge fino a 14 giorni con una sessione (tenuta in memoria dieci minuti; se scade si rientra una volta), `scollega`
+toglie l'account. Nell'app: riga «Il circolo» (collegamento, poi quali campi contano: `users.tennis.circolo.esclusi`),
+e in «Voglio giocare» sotto ogni ora «libero», «dalle 19:15» o «pieno» (`campiPer`: vale un inizio entro 45 minuti
+dall'ora), con i nomi dei campi per le ore scelte; ciò che è letto vale cinque minuti. **Solo letture**: i comandi
+che prenotano, disdicono o pagano esistono nel sito (`prenotazioni.creaNuovaPrenotazione`…) ma il codice non li chiama.
+Da fare: l'avviso quando si libera un campo.
 
 ## Integrazioni previste
 

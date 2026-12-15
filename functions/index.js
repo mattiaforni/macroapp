@@ -416,7 +416,9 @@ export const campi = onCall({ timeoutSeconds: 60 }, async (req) => {
         if (!(err instanceof w.WansportError) || err.codice !== "sessione" || !aperta) throw err;
         esito = await w.liberiNeiGiorni(await entra(), giorni, { durata });
       }
-      console.log("campi liberi:", giorni.length, "giorni,", Object.values(esito).flat().reduce((n, c) => n + c.liberi.length, 0), "inizi liberi");
+      // Con una sessione tenuta, nessun giorno letto: può essere scaduta in un modo che il sito non dice. Si rientra una volta.
+      if (aperta && Object.values(esito).every((c) => c === null)) esito = await w.liberiNeiGiorni(await entra(), giorni, { durata });
+      console.log("campi liberi:", giorni.length, "giorni,", Object.values(esito).flat().reduce((n, c) => n + (c?.liberi.length || 0), 0), "inizi liberi");
       return { giorni: esito, letto: Date.now() };
     }
     throw new HttpsError("invalid-argument", "Azione sconosciuta");
