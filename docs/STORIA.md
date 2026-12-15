@@ -816,3 +816,12 @@ fila su sua richiesta, un passo per commit.
   partita fissata, solo per quella. **Soprannome** («Come lo chiami») nel giocatore: va al posto del nome nei messaggi e
   sui pulsanti. Scoperto dalle prove: riscrivendo un testo e toccando subito un'azione il foglio si ridisegnava sotto il
   dito (il tocco si perdeva): i testi ora si salvano senza ridisegnare e i collegamenti a WhatsApp si rifanno al tocco.
+- **Partite, secondo giro lo stesso giorno.** Mattia tiene **«Un giorno alla volta»**: «Tutto in elenco» tolto dal
+  codice. Le abitudini giorno per giorno gli vanno bene. Chiede icone e parole più corte per le risposte: «Disponibile»
+  con la spunta, «No» con la ×, il fumetto su ciò che apre WhatsApp, le frecce su «Cambia risposta». Trova il flusso
+  «un po' pesante» (scegli il giorno, scegli a chi…): alleggerito senza togliere la sua conferma — le persone
+  dell'ultima partita cercata sono già scelte; la durata è una riga («Per un'ora · cambia»); il pulsante in basso di
+  «Voglio giocare» non è più «Prepara» ma **«Scrivi a Lu»**: apre subito WhatsApp per la prima persona e lascia il
+  foglio della partita per le altre; dal foglio di un giocatore «Invita» apre «Voglio giocare» con lui già scelto. Il
+  vero alleggerimento resta la lettura dei campi (proporre da soli le ore libere). Chiede anche se si potrà **prenotare
+  il campo** dall'app: da capire dopo l'esplorazione del sito; per ora, parole sue, «non provare a prenotare».

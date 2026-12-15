@@ -2853,8 +2853,8 @@ with sync_playwright() as p:
         assert "null" not in pg.inner_text("#foglio .foglio__corpo")
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Scegli almeno un orario")
-        # Giorno e ora (15/12, due modi in prova). «Un giorno alla volta»: la striscia dei sette giorni, le ore di quello aperto
-        assert pg.locator("#foglio .tennis__vista .pillola.on").inner_text() == "Un giorno alla volta"
+        # Giorno e ora, un giorno alla volta (scelta di Mattia del 15/12): la striscia dei sette giorni, le ore di quello aperto
+        assert pg.locator("#foglio .tennis__vista").count() == 0, "l'altro modo, «tutto in elenco», è stato tolto"
         assert pg.locator("#foglio .tennis__di").count() == 7 and pg.locator("#foglio .tennis__di.on").count() == 1
         assert pg.locator("#foglio .tennis__giorno").count() == 1 and "a che ora?" in pg.inner_text("#foglio .tennis__domanda")
         assert all(":" in o for o in pg.locator("#foglio .tennis__giorno [data-ora]").all_inner_texts()), "le ore scritte come ore"
@@ -2862,20 +2862,20 @@ with sync_playwright() as p:
         pg.click("#foglio .tennis__giorno [data-altre]")
         assert pg.locator("#foglio .tennis__giorno [data-ora]").count() > quante, "altre ore: anche quelle fuori dalle abitudini"
         pg.click("#foglio .tennis__giorno [data-altre]")
-        # «Tutto in elenco»: ogni giorno col suo nome, una riga per ora
-        pg.click("#foglio .tennis__vista .pillola >> text=Tutto in elenco")
-        giorni = pg.locator("#foglio .tennis__giorno")
-        assert giorni.count() >= 6, giorni.count()
-        assert "dicembre" in giorni.nth(0).locator(".fascia span").inner_text() or giorni.nth(0).locator(".fascia span").inner_text().count(" ") >= 2, "il giorno per intero"
-        primo = giorni.nth(0).get_attribute("data-giorno"); ultimo = giorni.nth(giorni.count() - 1).get_attribute("data-giorno")
-        giorni.nth(0).locator("[data-ora]").nth(0).click()
-        giorni.nth(giorni.count() - 1).locator("[data-ora]").nth(0).click()
-        assert pg.locator("#foglio .tennis__giorno [data-ora].on").count() == 2 and pg.locator("#foglio .tennis__giorno .spunta.on").count() == 2
-        assert pg.locator("#foglio [data-scelto]").count() == 2, "ciò che hai scelto, in parole"
-        pg.evaluate("document.documentElement.setAttribute('data-tema', 'notte'); document.querySelector('#foglio .foglio__corpo').scrollTop = 0")
-        pg.wait_for_timeout(150)
-        shot(pg, "33e-tennis-elenco-scuro")
-        pg.evaluate("document.documentElement.setAttribute('data-tema', 'giorno')")
+        assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi"
+        primo = pg.locator("#foglio .tennis__di.on").get_attribute("data-di")
+        pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
+        pg.locator("#foglio .tennis__di").nth(6).click()
+        ultimo = pg.locator("#foglio .tennis__di.on").get_attribute("data-di")
+        assert ultimo != primo and pg.locator("#foglio .tennis__giorno").get_attribute("data-giorno") == ultimo
+        pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
+        assert pg.locator("#foglio .tennis__di.scelto").count() == 2 and pg.locator("#foglio [data-scelto]").count() == 2, "ciò che hai scelto: nella striscia e in parole"
+        # La durata in una riga, le scelte dietro «cambia»
+        assert pg.inner_text("#foglio .tennis__durata span") == "Per un'ora" and pg.locator("#foglio .tennis__durata + .segmenti").is_hidden()
+        pg.click("#foglio [data-durata]")
+        pg.click("#foglio .tennis__durata + .segmenti .pillola >> text=due ore")
+        assert pg.inner_text("#foglio .tennis__durata span") == "Per due ore"
+        pg.click("#foglio .tennis__durata + .segmenti .pillola >> text=un'ora")
         scritto = pg.input_value("#foglio textarea")
         assert scritto.startswith("Ciao {nome}! Ti va di giocare ") and " o " in scritto and scritto.endswith("? Fammi sapere!"), scritto
         assert "oggi" not in scritto and "domani" not in scritto, "nel messaggio sempre il giorno: può partire il giorno dopo"
@@ -2888,11 +2888,8 @@ with sync_playwright() as p:
         pg.click("#foglio .tennis__altro button")
         pg.wait_for_selector(f"#foglio .tennis__giorno[data-giorno='{tra_dieci}'] [data-ora='07:30'].on")
         assert "alle 7:30" in pg.input_value("#foglio textarea")
-        # Tornando a «un giorno alla volta» le scelte restano: i tre giorni segnati nella striscia, quello a mano aperto
-        pg.click("#foglio .tennis__vista .pillola >> text=Un giorno alla volta")
         assert pg.locator("#foglio .tennis__di.scelto").count() == 3 and pg.locator("#foglio [data-scelto]").count() == 3
         assert pg.locator("#foglio .tennis__di.on").get_attribute("data-di") == tra_dieci and pg.locator("#foglio .tennis__giorno [data-ora].on").count() == 1
-        assert pg.evaluate("localStorage.getItem('macroapp.tennis.vista')") == "giorni"
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Scegli almeno una persona")
         pg.click(f"#foglio .riga[data-id='{anna['id']}']")
@@ -2909,17 +2906,16 @@ with sync_playwright() as p:
             url = nuova.value.url
             nuova.value.close()
             return url
-        conferma(pg)  # «Prepara»
+        # Il pulsante in basso scrive subito alla prima persona (15/12: niente «Prepara» in mezzo); il foglio della partita resta per la seconda
+        assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi ad Anna"
+        url = apre_whatsapp(lambda: conferma(pg))
+        assert url.startswith("https://wa.me/?text=Ciao%20Anna!%20Ti%20va%20di%20giocare"), url  # senza numero: WhatsApp chiede a chi
         pg.wait_for_selector("#foglio h2 >> text=Partita da fissare")
         partita_db = lambda: pg.evaluate("[...window.__finto.coll('tennis_matches')].map(([id, p]) => ({ id, ...p, createdAt: null, updatedAt: null }))[0]")
         partita = partita_db()
         assert partita["visibility"] == "private" and partita["stato"] == "aperta" and len(partita["orari"]) == 3 and partita["durata"] == 60, partita
         assert [o["giorno"] for o in partita["orari"]] == [primo, ultimo, tra_dieci] and partita["orari"][2]["ora"] == "07:30", partita["orari"]
-        assert [(i["nome"], i["stato"]) for i in partita["inviti"]] == [("Anna Neri", "da_mandare"), ("Luca Bianchi", "da_mandare")], partita["inviti"]
-        # Il pulsante in basso a destra: un tocco per persona, il foglio resta per quella dopo
-        assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi ad Anna"
-        url = apre_whatsapp(lambda: conferma(pg))
-        assert url.startswith("https://wa.me/?text=Ciao%20Anna!%20Ti%20va%20di%20giocare"), url  # senza numero: WhatsApp chiede a chi
+        assert [(i["nome"], i["stato"]) for i in partita["inviti"]] == [("Anna Neri", "mandato"), ("Luca Bianchi", "da_mandare")], partita["inviti"]
         pg.wait_for_selector("#foglio .btn--conferma >> text=Scrivi a Lu")
         url = apre_whatsapp(lambda: conferma(pg))
         assert url.startswith("https://wa.me/393331234567?text=Ciao%20Lu!%20Ti%20va%20di%20giocare") and "%7Bnome%7D" not in url, url
@@ -2929,20 +2925,20 @@ with sync_playwright() as p:
         shot(pg, "33b-tennis-inviti-scuro")
         # Le risposte: Luca no; Anna sì, e con più orari si sceglie quale
         riga_luca = pg.locator(f"#foglio .tennis__invito[data-pid='{luca['id']}']")
-        assert "cosa ha risposto?" in riga_luca.inner_text() and "«Lu»" in riga_luca.inner_text(), riga_luca.inner_text()
-        riga_luca.locator("button >> text=Ha detto no").click()
+        assert riga_luca.locator(".tennis__parola svg").count() == 3 and "cosa ha risposto?" in riga_luca.inner_text() and "«Lu»" in riga_luca.inner_text(), riga_luca.inner_text()
+        riga_luca.locator("button:text-is('No')").click()
         pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='no']")
         # Una risposta segnata per sbaglio si cambia (15/12): torna in attesa
         riga_luca.locator("button >> text=Cambia risposta").click()
         pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='mandato']")
-        riga_luca.locator("button >> text=Ha detto no").click()
+        riga_luca.locator("button:text-is('No')").click()
         pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='no']")
-        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Ha detto sì")
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Disponibile")
         pg.wait_for_selector("#foglio .tennis__quale >> text=Quando giocate?")
         assert pg.locator("#foglio .tennis__quale .pillola").count() == 4, "i tre orari e «annulla»"
         pg.click("#foglio .tennis__quale .pillola >> text=annulla")
         assert pg.locator("#foglio .tennis__quale").count() == 0 and partita_db()["stato"] == "aperta"
-        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Ha detto sì")
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Disponibile")
         in_calendario = pg.evaluate("(async () => (await import('/js/core/calendario.js')).scriviEventi())()")
         pg.locator("#foglio .tennis__quale .pillola").nth(1).click()
         pg.wait_for_selector("#toast >> text=Partita fissata")
@@ -2960,7 +2956,7 @@ with sync_playwright() as p:
         pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Cambia risposta")
         pg.wait_for_selector("#foglio h2 >> text=Partita da fissare")
         assert partita_db()["stato"] == "aperta" and partita_db()["evento"] is None and partita_db()["inviti"][0]["stato"] == "mandato", partita_db()
-        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Ha detto sì")
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Disponibile")
         pg.locator("#foglio .tennis__quale .pillola").nth(1).click()
         pg.wait_for_selector("#foglio h2 >> text=Partita fissata")
         pg.wait_for_timeout(300)
@@ -3025,6 +3021,18 @@ with sync_playwright() as p:
         assert pg.evaluate("window.__finto.coll('tennis_matches').size") == 0
         pg.wait_for_selector("#view .vuoto >> text=Nessuna partita in vista")
         assert "Tocca + e scegli quando" in pg.inner_text("#view .vuoto")
+        # Dal foglio di un giocatore, «Invita»: «Voglio giocare» con lui già scelto
+        pg.click("#view .segmenti .pillola[data-scheda='giocatori']")
+        pg.click(f"#view .riga[data-id='{luca['id']}']")
+        pg.click("#foglio [data-invita]")
+        pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
+        assert pg.locator("#foglio .riga .spunta.on").count() == 1 and pg.locator(f"#foglio .riga[data-id='{luca['id']}'] .spunta.on").count() == 1
+        pg.locator("#foglio .tennis__di").nth(6).click()
+        pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
+        assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi a Lu"
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_selector("#foglio", state="hidden")
+        pg.click("#view .segmenti .pillola[data-scheda='partite']")
         ctx.unroute("https://wa.me/**")
         pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
         pg.wait_for_selector("#page-title >> text=Diario")
