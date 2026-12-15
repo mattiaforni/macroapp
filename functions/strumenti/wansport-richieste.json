@@ -1,8 +1,9 @@
 {
   "solo": true,
-  "cerca": [],
+  "cerca": ["tmpl-pannello-prenotazioni|1|100|300"],
   "richieste": [
-    { "nota": "griglia di domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "lungo": true },
-    { "nota": "sport e campi della sede", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getListaSportECampiAttiviPerLaSede&format=raw", "lungo": true }
+    { "nota": "ore del primo campo, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "dentro": "dati.sedi.0.risorse.0.tslots", "quanti": 16, "lungo": true },
+    { "nota": "ore del terzo campo, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "dentro": "dati.sedi.0.risorse.2.tslots", "quanti": 16, "lungo": true },
+    { "nota": "blocchi del terzo campo", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "dentro": "dati.sedi.0.risorse.2.listaBlocchi", "quanti": 6 }
   ]
 }

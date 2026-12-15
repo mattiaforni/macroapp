@@ -50,8 +50,9 @@ function maschera(v) {
 }
 
 /** La forma di un JSON: le chiavi restano, i valori mascherati, degli elenchi i primi tre elementi e quanti sono. */
+let QUANTI = 3; // quanti elementi di un elenco mostrare (una richiesta può chiederne di più: «quanti»)
 function forma(x, livello = 0) {
-  if (Array.isArray(x)) return livello > 6 ? `[…${x.length}]` : [...x.slice(0, 3).map((y) => forma(y, livello + 1)), ...(x.length > 3 ? [`… in tutto ${x.length}`] : [])];
+  if (Array.isArray(x)) return livello > 6 ? `[…${x.length}]` : [...x.slice(0, QUANTI).map((y) => forma(y, livello + 1)), ...(x.length > QUANTI ? [`… in tutto ${x.length}`] : [])];
   if (x && typeof x === "object") {
     if (livello > 6) return "{…}";
     const chiavi = Object.keys(x);
@@ -274,7 +275,14 @@ if (iRichieste > 0) {
       const gettone = s.gettone || gettoneDi(s.pagina);
       const risposta = await chiedi(s, r.percorso, { dati: r.dati ? { ...r.dati, ...(gettone ? { [gettone]: "1" } : {}) } : null, intestazioni: { "X-Requested-With": "XMLHttpRequest" } });
       let corpo;
-      try { corpo = `JSON: ${JSON.stringify(forma(JSON.parse(risposta.testo)), null, 1)}`; }
+      // «dentro»: solo un ramo della risposta («dati.sedi.0.risorse.0.tslots»); «quanti»: elementi mostrati per elenco.
+      try {
+        let ramo = JSON.parse(risposta.testo);
+        for (const passo of String(r.dentro || "").split(".").filter(Boolean)) ramo = ramo?.[passo];
+        QUANTI = r.quanti || 3;
+        corpo = `JSON${r.dentro ? ` (${r.dentro})` : ""}: ${JSON.stringify(forma(ramo), null, 1)}`;
+        QUANTI = 3;
+      }
       catch (e) { corpo = /<[a-z]/i.test(risposta.testo) ? strutturaHtml(risposta.testo, { base }) : `testo: ${maschera(risposta.testo.slice(0, 300))}`; }
       scrivi("", `== ${r.nota || ""} ${indirizzo(r.percorso, base)}${r.dati ? ` POST ${Object.keys(r.dati).join(",")}` : ""} == ${risposta.status} ${risposta.tipo} ${risposta.testo.length} caratteri`, corpo.slice(0, r.lungo ? 30000 : 9000));
     } catch (e) { scrivi("", `== ${r.nota || r.percorso} == errore: ${String(e.message || e).slice(0, 160)}`); }
