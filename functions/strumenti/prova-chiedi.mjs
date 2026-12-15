@@ -59,7 +59,13 @@ assert.equal(note.note[0].progetto, "Tennis");
 const spese = await esegui.spese({ da: "2026-10-01", a: "2026-10-31" });
 assert.equal(spese.numero, 2, "due spese della casa, il pareggio a parte, niente dell'altra casa");
 assert.equal(spese.totale.replace(/\s/g, " "), "146,40 €");
-assert.match(spese.pareggi, /^1 per 30,00/);
+assert.equal(spese.pareggi.length, 1);
+assert.match(spese.pareggi[0].importo, /^30,00/);
+assert.equal(spese.pareggi[0].restituiti_da, "tu");
+assert.match(spese.saldo_di_oggi, /ti deve/, "il saldo di adesso, come nella pagina Spese");
+// Le letture in più (15/12) ci sono anche in Chiedi; le scritture dirette no: lì si propone.
+assert.ok(typeof esegui.profilo === "function" && typeof esegui.ricorrenti === "function" && typeof esegui.proposte === "function");
+assert.equal(esegui.scrivi_task, undefined, "Chiedi non scrive da sé");
 const ristoranti = await esegui.spese({ da: "2026-10-01", a: "2026-10-31", testo: "ristorante" });
 assert.equal(ristoranti.numero, 1);
 const sintesi = await esegui.progetti({ progetto: "tennis" });

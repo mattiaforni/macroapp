@@ -63,8 +63,10 @@ Condividi → Aggiungi alla schermata Home), aperta da lì.
 
 ## Connettore per la chat di claude.ai (22/11)
 
-La chat su claude.ai (anche dall'app del telefono) può leggere i dati di D&D e proporre azioni, che si confermano
-nell'app. Si aggiunge una volta, dal computer o dal browser:
+La chat su claude.ai (anche dall'app del telefono) legge i dati di tutte le sezioni di D&D e, dal 15/12, scrive da sé
+task, lista, spese, note, progetti e manuale (la chat chiede il permesso prima di ogni scrittura; «annulla quello che hai
+fatto» rimette tutto com'era). Eventi, note nuove, ricette e congedi arrivano come azioni da confermare nell'app.
+Si aggiunge una volta, dal computer o dal browser:
 1. claude.ai → Impostazioni → Connettori → **Aggiungi connettore personalizzato**.
 2. Nome: `Debiti e Doveri`; URL: `https://macroapp-b9bd0.web.app/mcp` (proprio questo indirizzo). Le impostazioni
    avanzate (ID e secret del client) restano vuote: Claude si registra da solo.

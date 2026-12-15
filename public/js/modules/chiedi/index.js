@@ -105,7 +105,8 @@ export function nuovaDomanda(testo = "") {
   });
 }
 
-const ICONE = { nota: "diario", spesa: "spese", task: "task", evento: "calendario", voce: "negozio", progetto: "cartella", documento: "appunto", ricetta: "forchetta" };
+const ICONE = { nota: "diario", spesa: "spese", task: "task", evento: "calendario", voce: "negozio", progetto: "cartella", documento: "appunto", ricetta: "forchetta",
+  lista: "lista", ricorrente: "spese" };
 
 /** Apre la cosa da cui viene un pezzo della risposta. */
 async function apriFonte(f) {
@@ -114,6 +115,9 @@ async function apriFonte(f) {
   if (f.tipo === "evento") { vaiA("calendario"); return; }
   if (f.tipo === "ricetta") { vaiA("cucina", `ricetta:${f.id}`); return; } // 29/11
   if (f.tipo === "documento") { if (f.link) window.open(f.link, "_blank", "noopener"); else toast("Documento senza link"); return; } // da Drive (22/11)
+  // Le sezioni lette dal 15/12 (functions/src/letture.js): si apre la loro pagina.
+  const pagina = { lista: "lista", ricorrente: "spese", partita: "tennis", giocatore: "tennis", prodotto: "scansioni", proposta: "proposte" }[f.tipo];
+  if (pagina) { vaiA(pagina); return; }
   const coll = { spesa: "expenses", task: "tasks", voce: "manual_entries" }[f.tipo];
   const x = coll ? await leggiUno(coll, f.id) : null;
   if (!x) { toast("Non c'è più"); return; }

@@ -255,6 +255,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Registro delle scritture fatte dalla chat col connettore (15/12, functions/src/azioni.js): cosa è stato creato,
+    // modificato o eliminato, per poterlo annullare. Lo scrive solo il server; lo legge chi ha fatto quelle scritture.
+    match /mcp_registro/{id} {
+      allow read: if signedIn() && resource.data.ownerUid == uid();
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

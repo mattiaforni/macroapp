@@ -509,6 +509,20 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "mcp_registro",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "ownerUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "creato",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

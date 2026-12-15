@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { dbFinto } from "./finti.mjs";
-import { gestisciHttp, ritornoAmmesso } from "../src/mcp.js";
+import { readFileSync } from "node:fs";
+import { gestisciHttp, ritornoAmmesso, COPERTURA } from "../src/mcp.js";
 
 const O = "https://macroapp-b9bd0.web.app";
 const ts = (x) => ({ toMillis: () => new Date(x).getTime(), toDate: () => new Date(x) });
@@ -26,7 +27,34 @@ const DATI = {
   tasks: {
     t1: { ownerUid: "io", householdId: "casa", visibility: "private", text: "Comprare le corde", done: false, projectId: "tennis", createdAt: ts("2026-11-01") },
     t2: { ownerUid: "lei", householdId: "casa", visibility: "private", text: "Regalo per Mattia", done: false, createdAt: ts("2026-11-02") },
+    t3: { ownerUid: "lei", householdId: "casa", visibility: "shared", text: "Chiamare il tecnico", done: false, projectId: "casa", createdAt: ts("2026-11-03") },
   },
+  expenses: {
+    s1: { ownerUid: "lei", householdId: "casa", visibility: "shared", description: "Esselunga", amount: 80, paidBy: "lei", split: "equal", category: "carrello", date: ts("2026-12-01T11:00:00Z"), createdAt: ts("2026-12-01") },
+    sAltra: { ownerUid: "altro", householdId: "altracasa", visibility: "shared", description: "Di un'altra casa", amount: 5, paidBy: "altro", split: "equal", date: ts("2026-12-02T11:00:00Z") },
+  },
+  shopping_items: {
+    l1: { ownerUid: "lei", householdId: "casa", visibility: "shared", text: "Latte", detail: "", done: true, boughtAt: ts("2026-12-01"), count: 3, createdAt: ts("2026-10-01") },
+    l2: { ownerUid: "io", householdId: "casa", visibility: "shared", text: "Pane", detail: "", done: false, addedBy: "io", count: 0, createdAt: ts("2026-10-02") },
+  },
+  manual_entries: {
+    v1: { ownerUid: "io", householdId: "casa", visibility: "private", type: "person", name: "Luca Verdi", phone: "333", createdAt: ts("2026-10-01") },
+    v2: { ownerUid: "lei", householdId: "casa", visibility: "private", type: "person", name: "Amica di lei", createdAt: ts("2026-10-01") },
+  },
+  recurring_expenses: { k1: { ownerUid: "io", householdId: "casa", visibility: "shared", description: "Affitto", amount: 900, paidBy: "io", split: "equal", every: "month", nextDate: ts("2027-01-01T11:00:00Z"), active: true, createdAt: ts("2026-10-01") } },
+  tennis_players: { g1: { ownerUid: "io", householdId: "casa", visibility: "private", nome: "Paolo", livello: "4.1", createdAt: ts("2026-12-10") },
+    g2: { ownerUid: "lei", householdId: "casa", visibility: "private", nome: "Compagna di doppio di lei", createdAt: ts("2026-12-11") } },
+  tennis_matches: { m1: { ownerUid: "io", householdId: "casa", visibility: "private", stato: "fissata", giorno: "2026-12-18", ora: "19:00", conNome: "Paolo", durata: 90, inviti: [{ pid: "g1", nome: "Paolo", stato: "si" }], createdAt: ts("2026-12-14") } },
+  tennis_account: { io: { ownerUid: "io", sito: "https://circolo.wansport.com", utente: "mattia", password: "x" } },
+  leave_plans: {},
+  scansioni: { casa_800: { ownerUid: "lei", householdId: "casa", visibility: "shared", ean: "800", nome: "Crema di nocciole", marca: "Marca", indice: 62, fascia: "buono", scansionataAt: ts("2026-12-05"), createdAt: ts("2026-12-05") } },
+  prodotti: { 800: { ean: "800", trovato: true, nome: "Crema di nocciole", marca: "Marca", indice: 62, fascia: "buono", nutrienti: { kcal: 600 }, additivi: [] },
+    900: { ean: "900", trovato: true, nome: "Mai scansionato dalla casa", indice: 10 } },
+  bank_connections: { lei: { ownerUid: "lei", active: true, aspsp: { name: "Banca di lei" }, accounts: [] } },
+  proposals: {},
+  domande: { d1: { ownerUid: "io", householdId: "casa", visibility: "private", tipo: "settimana", stato: "fatta", turni: [{ domanda: "", risposta: "Settimana tranquilla." }], createdAt: ts("2026-12-13") },
+    d2: { ownerUid: "lei", householdId: "casa", visibility: "private", tipo: "settimana", stato: "fatta", turni: [{ risposta: "La settimana di lei." }], createdAt: ts("2026-12-13") } },
+  notes: {}, consumi: { io_202612: { ownerUid: "io", mese: "2026-12", claude: { usd: 3.456, chiamate: 20 }, gemini: { usd: 0.1 }, voci: { chiedi: { usd: 1.2 } } } },
   recipes: {
     pane: { ownerUid: "lei", householdId: "casa", visibility: "shared", nome: "Pane di casa", porzioni: 4, createdAt: ts("2026-11-20"),
       ingredienti: [{ id: "i1", nome: "farina 0", quantita: 500, unita: "g" }, { id: "i2", nome: "sale", quantita: null, unita: "" }],
@@ -42,7 +70,12 @@ const fetchFn = async (url) => {
   }
   return new Response("no", { status: 404 });
 };
-const opz = { db, verificaIdToken, fetchFn, clientGoogle: null, tokenServer: async () => { throw Object.assign(new Error("non collegato"), { details: { motivo: "non-collegato" } }); } };
+// Notifiche all'altra persona e sito del circolo: finti, per vedere cosa parte.
+const avvisi = [];
+const wansport = { accedi: async (conto) => ({ utente: conto.utente }), liberiNeiGiorni: async (sessione, giorni) => Object.fromEntries(giorni.map((g) => [g, [
+  { id: "c1", nome: "Campo 1", liberi: ["18:00", "19:00"] }, { id: "muro", nome: "Muro", liberi: ["18:00"] }, { id: "c2", nome: "Campo 2", liberi: [] }]])) };
+DATI.users.io.tennis = { circolo: { utente: "mattia", esclusi: ["muro"] }, giorni: { 1: ["19:00"] }, durata: 90 };
+const opz = { db, verificaIdToken, fetchFn, clientGoogle: null, wansport, avvisa: async (coll, id, evento, extra) => { avvisi.push({ coll, id, evento, ...extra }); }, tokenServer: async () => { throw Object.assign(new Error("non collegato"), { details: { motivo: "non-collegato" } }); } };
 
 /** Una richiesta alla function come la manda Firebase Hosting; ritorna { status, headers, body }. */
 async function chiama(metodo, path, { body = undefined, auth = null, host = "macroapp-b9bd0.web.app" } = {}) {
@@ -142,7 +175,26 @@ assert.equal(notifica.status, 202);
 assert.equal((await chiama("GET", "/mcp", { auth: A })).status, 405);
 const strumenti = (await rpc("tools/list")).result.tools;
 const nomi = strumenti.map((x) => x.name);
-for (const n of ["cerca_note", "leggi_nota", "spese", "task", "eventi", "progetti", "manuale", "lista", "ricette", "documenti", "leggi_documento", "proponi"]) assert.ok(nomi.includes(n), n);
+for (const n of ["cerca_note", "leggi_nota", "spese", "task", "eventi", "progetti", "manuale", "lista", "ricette", "documenti", "leggi_documento", "proponi",
+  "ricorrenti", "congedi", "partite", "campi_liberi", "scansioni", "banca", "proposte", "revisioni", "bozze", "profilo",
+  "scrivi_task", "scrivi_lista", "scrivi_spesa", "scrivi_ricorrente", "scrivi_nota", "scrivi_progetto", "scrivi_manuale", "registro_chat", "annulla"]) assert.ok(nomi.includes(n), n);
+assert.equal(new Set(nomi).size, nomi.length, "nessun nome doppio");
+assert.match(init.result.instructions, /scrivi_/);
+assert.equal(strumenti.find((x) => x.name === "scrivi_spesa").annotations.readOnlyHint, false);
+assert.equal(strumenti.find((x) => x.name === "scrivi_spesa").annotations.destructiveHint, true);
+assert.equal(strumenti.find((x) => x.name === "registro_chat").annotations.readOnlyHint, true);
+assert.deepEqual(strumenti.find((x) => x.name === "proponi").inputSchema.properties.tipo.enum, ["evento", "evento_modifica", "nota", "ricetta", "congedo"], "il resto la chat lo scrive da sé");
+// Copertura: ogni collezione delle regole di Firestore è raggiunta da uno strumento che c'è, o esclusa con un perché.
+const regole = readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8");
+const collezioni = [...regole.matchAll(/^\s*match \/([a-z_]+)\/\{/gm)].map((x) => x[1]).filter((c) => c !== "databases");
+assert.ok(collezioni.length > 25 && collezioni.includes("mcp_registro"));
+for (const c of collezioni) {
+  const come = COPERTURA[c];
+  assert.ok(come, `la collezione ${c} delle regole non è in COPERTURA (src/mcp.js): uno strumento che la legge, o «no: perché»`);
+  if (Array.isArray(come)) for (const n of come) assert.ok(nomi.includes(n), `${c}: lo strumento ${n} non c'è`);
+  else assert.match(come, /^no: .+/);
+}
+for (const c of Object.keys(COPERTURA)) assert.ok(collezioni.includes(c), `COPERTURA nomina ${c}, che non è nelle regole`);
 assert.ok(strumenti.every((x) => x.name.length <= 64 && x.title && x.inputSchema?.type === "object"));
 assert.equal(strumenti.find((x) => x.name === "cerca_note").annotations.readOnlyHint, true);
 assert.equal(strumenti.find((x) => x.name === "proponi").annotations.readOnlyHint, false);
@@ -163,20 +215,18 @@ assert.match((await call("leggi_nota", { codice: cod })).dati.testo, /due mani/,
 assert.ok((await call("leggi_nota", { codice: "n:n2" })).dati.errore, "una nota privata dell'altra persona no, nemmeno con l'id");
 assert.equal((await call("leggi_nota", { codice: "n:n2" })).isError, true);
 const task = await call("task", { stato: "aperti" });
-assert.deepEqual(task.dati.task.map((x) => x.testo), ["Comprare le corde"]);
+assert.deepEqual(task.dati.task.map((x) => x.testo).sort(), ["Chiamare il tecnico", "Comprare le corde"], "i miei e quelli condivisi, non il privato di lei");
 assert.deepEqual((await call("progetti", {})).dati.progetti.map((x) => x.nome).sort(), ["Casa al mare", "Tennis"], "non il progetto privato di lei");
 
-// 8. Proposte: l'unica scrittura. Task fatto col codice stabile; nota (una lezione passata) nel progetto; niente sul
-// task privato dell'altra persona.
-const fatto = await call("proponi", { tipo: "task_fatto", riassunto: "Segna fatto: corde", codice: "t:t1" });
-assert.equal(fatto.dati.ok, true);
-assert.ok((await call("proponi", { tipo: "task_fatto", riassunto: "x", codice: "t:t2" })).dati.errore, "task privato di lei: no");
+// 8. Proposte: per gli eventi, le note nuove, le ricette e i congedi. Una nota (una lezione passata) nel progetto; il
+// resto la chat lo scrive da sé (più sotto), e da `proponi` non passa più.
+assert.match((await call("proponi", { tipo: "task_fatto", riassunto: "Segna fatto: corde", codice: "t:t1" })).dati.errore, /scrivi_task/);
 const lezione = await call("proponi", { tipo: "nota", riassunto: "Lezione del 3 settembre", titolo: "Prima lezione", testo: "Palleggio da fondo, piedi sempre in movimento.", giorno: "2026-09-03", progetto: "tennis" });
 assert.equal(lezione.dati.ok, true);
 assert.match(lezione.dati.nota, /pagina del progetto/);
 assert.ok((await call("proponi", { tipo: "nota", riassunto: "x", testo: "y", progetto: "Il suo" })).dati.errore, "un progetto che non vedo: no");
 const proposte = Object.values(DATI.proposals);
-assert.equal(proposte.length, 2);
+assert.equal(proposte.length, 1);
 for (const x of proposte) {
   assert.equal(x.source, "mcp");
   assert.equal(x.status, "pending");
@@ -186,9 +236,161 @@ for (const x of proposte) {
 const pn = proposte.find((x) => x.kind === "journal_entry");
 assert.equal(pn.projectId, "tennis", "compare nella pagina del progetto");
 assert.deepEqual({ ...pn.payload, fonte: undefined }, { projectId: "tennis", titolo: "Prima lezione", text: "Palleggio da fondo, piedi sempre in movimento.", giorno: "2026-09-03", analizza: true, fonte: undefined });
-assert.equal(proposte.find((x) => x.kind === "task_done").payload.taskId, "t1");
-assert.equal(DATI.tasks.t1.done, false, "niente cambia senza conferma");
 assert.equal(Object.keys(DATI.journal_entries).length, 2, "nessuna nota scritta");
+const inAttesa = await call("proposte", {});
+assert.equal(inAttesa.dati.numero, 1);
+assert.equal(inAttesa.dati.proposte[0].origine, "da questa chat");
+
+// 8a. Letture di tutta l'app (15/12): ogni sezione, sempre e solo ciò che la persona vede.
+const prof = (await call("profilo", {})).dati;
+assert.equal(prof.tu, "Mattia Rossi");
+assert.deepEqual(prof.casa.con, ["Giulia Bianchi"]);
+assert.equal(prof.collegamenti.banca, false, "la banca di lei non è la mia");
+assert.equal(prof.collegamenti.circolo, true);
+assert.equal(prof.costo_ai_del_mese.claude, "3.46 $");
+assert.ok(!JSON.stringify(prof).includes("password"));
+const ricor = (await call("ricorrenti", {})).dati.ricorrenti;
+assert.equal(ricor[0].codice, "k:k1");
+assert.equal(ricor[0].ogni, "ogni mese");
+assert.equal(ricor[0].prossima, "2027-01-01");
+const part = (await call("partite", {})).dati;
+assert.deepEqual(part.giocatori.map((x) => x.nome), ["Paolo"], "non i giocatori di lei");
+assert.equal(part.partite[0].con, "Paolo");
+assert.deepEqual(part.abitudini.ore, { lunedì: ["19:00"] });
+const domani = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+const liberi = (await call("campi_liberi", { giorni: [domani, "2020-01-01"], durata: 90 })).dati;
+assert.deepEqual(liberi.giorni[domani], [{ campo: "Campo 1", inizi_liberi: ["18:00", "19:00"] }], "senza il muro escluso né i campi pieni, e non i giorni passati");
+assert.ok(!JSON.stringify(liberi).includes("password"));
+const scan = (await call("scansioni", {})).dati;
+assert.equal(scan.prodotti[0].codice, "b:800");
+assert.equal((await call("scansioni", { codice: "b:800" })).dati.nutrienti_per_100g.kcal, 600);
+assert.ok((await call("scansioni", { codice: "b:900" })).dati.errore, "solo i prodotti scansionati dalla casa");
+assert.equal((await call("banca", {})).dati.collegata, false);
+assert.equal((await call("congedi", {})).dati.piano, null);
+assert.deepEqual((await call("revisioni", {})).dati.revisioni.map((x) => x.turni[0].risposta), ["Settimana tranquilla."], "non la revisione di lei");
+const lst = (await call("lista", {})).dati;
+assert.deepEqual(lst.da_comprare.map((x) => [x.codice, x.cosa]), [["l:l2", "Pane"]]);
+assert.equal(lst.comprate_di_recente[0].codice, "l:l1");
+const sp = (await call("spese", { da: "2026-12-01", a: "2026-12-31" })).dati;
+assert.equal(sp.numero, 1);
+assert.match(sp.saldo_di_oggi, /^devi 40,00/);
+
+// 8c. Scritture dirette (15/12): subito, con le regole dell'app, il registro e l'annulla.
+const scritto = (r) => { assert.equal(r.dati.ok, true, JSON.stringify(r.dati)); assert.match(r.dati.annulla, /^a:/); return r.dati; };
+// Task: nasce con la visibilità del progetto, le persone si legano alla rubrica che c'è; fatto → notifica se condiviso.
+const tk = scritto(await call("scrivi_task", { azione: "crea", testo: "Prenotare il campo", giorno: "2026-12-20", progetto: "tennis", persone: "Luca Verdi, Sconosciuto" }));
+const tkId = tk.codice.slice(2);
+assert.deepEqual({ ...DATI.tasks[tkId], createdAt: 0, updatedAt: 0 }, { ownerUid: "io", householdId: "casa", visibility: "private", createdAt: 0, updatedAt: 0, text: "Prenotare il campo", done: false, due: "2026-12-20",
+  projectId: "tennis", peopleIds: ["v1"], people: "Luca Verdi, Sconosciuto", note: "" });
+assert.equal(avvisi.length, 0, "un task privato non avvisa nessuno");
+assert.ok((await call("scrivi_task", { azione: "crea", testo: "x", giorno: "20 dicembre" })).dati.errore);
+assert.ok((await call("scrivi_task", { azione: "fatto", codice: "t:t2" })).dati.errore, "il task privato di lei: no, nemmeno con l'id");
+assert.ok((await call("scrivi_task", { azione: "elimina", codice: "t:../users/io" })).dati.errore);
+assert.ok((await call("scrivi_task", { azione: "fatto", codice: "s:s1" })).dati.errore, "un codice di un altro tipo: no");
+scritto(await call("scrivi_task", { azione: "fatto", codice: "t:t3" }));
+assert.equal(DATI.tasks.t3.done, true);
+assert.equal(DATI.tasks.t3.ownerUid, "lei", "il proprietario non cambia");
+assert.deepEqual(avvisi.pop(), { coll: "tasks", id: "t3", evento: "fatto" });
+assert.match((await call("scrivi_task", { azione: "modifica", codice: "t:t3", progetto: "Tennis" })).dati.errore, /solo chi l'ha scritto/, "la visibilità la cambia solo il proprietario");
+const tm = scritto(await call("scrivi_task", { azione: "modifica", codice: tk.codice, testo: "Prenotare il campo 3", giorno: "nessuna" }));
+assert.deepEqual(tm.cambiato, ["testo", "scadenza"]);
+assert.equal(DATI.tasks[tkId].due, null);
+assert.equal((await call("annulla", { azione: tm.annulla })).dati.ok, true);
+assert.equal(DATI.tasks[tkId].text, "Prenotare il campo");
+assert.equal(DATI.tasks[tkId].due, "2026-12-20", "annullata la modifica, torna com'era");
+assert.ok((await call("annulla", { azione: tm.annulla })).dati.errore, "non due volte");
+const te = scritto(await call("scrivi_task", { azione: "elimina", codice: "t:t1" }));
+assert.equal(DATI.tasks.t1, undefined);
+await call("annulla", { azione: te.annulla });
+assert.equal(DATI.tasks.t1.text, "Comprare le corde", "annullata l'eliminazione, il task torna con il suo id");
+await call("annulla", { azione: tk.annulla });
+assert.equal(DATI.tasks[tkId], undefined, "annullata la creazione, il task sparisce");
+
+// Lista: una voce nuova, una comprata che torna in lista, una che c'è già; segnare comprata.
+const ls = scritto(await call("scrivi_lista", { azione: "aggiungi", voci: "latte: scremato, uova (6), pane" }));
+assert.deepEqual(ls.gia_in_lista, ["Pane"]);
+assert.equal(DATI.shopping_items.l1.done, false);
+assert.equal(DATI.shopping_items.l1.detail, "scremato");
+assert.equal(DATI.shopping_items.l1.addedBy, "io");
+const uova = Object.values(DATI.shopping_items).find((x) => x.text === "Uova");
+assert.deepEqual([uova.detail, uova.done, uova.visibility, uova.count], ["6", false, "shared", 0]);
+assert.deepEqual(avvisi.splice(0).map((x) => x.evento), ["aggiunto", "nuovo"]);
+scritto(await call("scrivi_lista", { azione: "comprata", codice: "l:l2" }));
+assert.deepEqual([DATI.shopping_items.l2.done, DATI.shopping_items.l2.count, DATI.shopping_items.l2.doneBy], [true, 1, "io"]);
+await call("annulla", { azione: ls.annulla });
+assert.equal(DATI.shopping_items.l1.done, true, "annullata l'aggiunta: il latte torna tra i comprati…");
+assert.equal(DATI.shopping_items.l1.detail, "");
+assert.ok(!Object.values(DATI.shopping_items).some((x) => x.text === "Uova"), "…e le uova spariscono");
+
+// Spese: chi ha pagato, divisione, giorno, categoria come nell'app; modifica ed eliminazione avvisano l'altra persona.
+const se = scritto(await call("scrivi_spesa", { azione: "crea", descrizione: "Pizzeria", importo: 42.1, pagata_da: "altra", divisa: "tutta_altro", giorno: "2026-12-10" }));
+const spesa = DATI.expenses[se.codice.slice(2)];
+assert.deepEqual([spesa.amount, spesa.paidBy, spesa.split, spesa.category, spesa.visibility, spesa.source], [42.1, "lei", "full", "forchetta", "shared", "agent"]);
+assert.equal(spesa.date.toISOString().slice(0, 10), "2026-12-10");
+assert.equal(avvisi.pop().evento, "nuovo");
+assert.ok((await call("scrivi_spesa", { azione: "crea", descrizione: "Senza importo" })).dati.errore);
+assert.ok((await call("scrivi_spesa", { azione: "elimina", codice: "s:sAltra" })).dati.errore, "la spesa di un'altra casa: no");
+scritto(await call("scrivi_spesa", { azione: "modifica", codice: "s:s1", importo: 85.5 }));
+assert.equal(DATI.expenses.s1.amount, 85.5);
+assert.deepEqual(avvisi.pop(), { coll: "expenses", id: "s1", evento: "modificata", prima: { description: "Esselunga", amount: 80, split: "equal", paidBy: "lei", date: "2026-12-01" } });
+const sd = scritto(await call("scrivi_spesa", { azione: "elimina", codice: "s:s1" }));
+assert.equal(DATI.expenses.s1, undefined);
+assert.equal(avvisi.pop().evento, "eliminata");
+await call("annulla", { azione: sd.annulla });
+assert.equal(DATI.expenses.s1.amount, 85.5);
+scritto(await call("scrivi_spesa", { azione: "pareggio", importo: 20 }));
+const par = Object.values(DATI.expenses).find((x) => x.type === "settlement");
+assert.deepEqual([par.amount, par.paidBy, par.split, par.category], [20, "io", "full", "scambio"]);
+avvisi.length = 0;
+
+// Ricorrenti, progetti, manuale, note.
+const rc = scritto(await call("scrivi_ricorrente", { azione: "modifica", codice: "k:k1", importo: 950, attiva: false }));
+assert.deepEqual([DATI.recurring_expenses.k1.amount, DATI.recurring_expenses.k1.active], [950, false]);
+await call("annulla", { azione: rc.annulla });
+assert.deepEqual([DATI.recurring_expenses.k1.amount, DATI.recurring_expenses.k1.active], [900, true]);
+const prg = scritto(await call("scrivi_progetto", { azione: "modifica", progetto: "tennis", sintesi: "## Dritto\nStato: solido", colore: "verde" }));
+assert.deepEqual(prg.cambiato, ["colore", "sintesi"]);
+assert.equal(DATI.projects.tennis.sintesiOrigine, "chat");
+assert.equal(DATI.projects.tennis.sintesiStorico[0].testo, "## Dritto\nStato: migliora", "la sintesi di prima resta nello storico");
+await call("annulla", { azione: prg.annulla });
+assert.equal(DATI.projects.tennis.sintesi, "## Dritto\nStato: migliora");
+assert.equal(DATI.projects.tennis.colore, undefined, "un campo che non c'era torna a non esserci");
+assert.ok((await call("scrivi_progetto", { azione: "archivia", progetto: "Il suo" })).dati.errore, "il progetto privato di lei: no");
+assert.ok((await call("scrivi_progetto", { azione: "crea", nome: "tennis" })).dati.errore, "c'è già");
+const pc = scritto(await call("scrivi_progetto", { azione: "crea", nome: "Orto", condiviso: true }));
+assert.equal(DATI.projects[pc.codice.slice(2)].visibility, "shared");
+const mv = scritto(await call("scrivi_manuale", { azione: "crea", voce: "persona", nome: "Idraulico Bruno", telefono: "02 123", condivisa: true }));
+assert.equal(DATI.manual_entries[mv.codice.slice(2)].visibility, "private", "una persona è sempre solo di chi la scrive");
+assert.equal(scritto(await call("scrivi_manuale", { azione: "crea", voce: "negozio", nome: "Ferramenta" })).visibile_a, "tutti e due");
+assert.ok((await call("scrivi_manuale", { azione: "modifica", codice: "v:v2", note: "x" })).dati.errore, "la voce privata di lei: no");
+scritto(await call("scrivi_manuale", { azione: "modifica", codice: "v:v1", telefono: "02 999" }));
+assert.equal(DATI.manual_entries.v1.phone, "02 999");
+const nm = scritto(await call("scrivi_nota", { azione: "modifica", codice: "n:n1", titolo: "Rovescio a due mani", giorno: "2026-10-11" }));
+assert.deepEqual([DATI.journal_entries.n1.titolo, DATI.journal_entries.n1.titoloAMano, DATI.journal_entries.n1.modificataDa], ["Rovescio a due mani", true, "io"]);
+assert.equal(DATI.journal_entries.n1.createdAt.toISOString().slice(0, 10), "2026-10-11");
+await call("annulla", { azione: nm.annulla });
+assert.equal(DATI.journal_entries.n1.titolo, "Rovescio");
+assert.equal(DATI.journal_entries.n1.modificataDa, undefined);
+assert.ok((await call("scrivi_nota", { azione: "elimina", codice: "n:n2" })).dati.errore, "la nota privata di lei: no");
+DATI.journal_entries.n1.foto = [{ id: "f1", w: 1, h: 1 }];
+assert.match((await call("scrivi_nota", { azione: "elimina", codice: "n:n1" })).dati.errore, /foto/);
+delete DATI.journal_entries.n1.foto;
+scritto(await call("scrivi_nota", { azione: "elimina", codice: "n:n1" }));
+assert.equal(DATI.journal_entries.n1, undefined);
+
+// Il registro: di chi ha scritto, con il codice per annullare; quello di un altro non si annulla.
+const reg2 = (await call("registro_chat", {})).dati.scritture;
+assert.ok(reg2.length >= 15 && reg2.every((x) => /^a:/.test(x.azione) && x.cosa));
+assert.ok(reg2.some((x) => x.annullata));
+assert.ok(Object.values(DATI.mcp_registro).every((x) => x.ownerUid === "io" && x.strumento && Array.isArray(x.passi)));
+DATI.mcp_registro.diLei = { ownerUid: "lei", riassunto: "Di lei", passi: [{ op: "crea", coll: "tasks", id: "t3" }], creato: ts("2026-12-01") };
+assert.ok((await call("annulla", { azione: "a:diLei" })).dati.errore);
+assert.ok(DATI.tasks.t3, "niente toccato");
+// Freno: troppe scritture in pochi minuti si fermano (una chat spinta da un testo letto altrove).
+for (let i = 0; i < 60; i++) DATI.mcp_registro[`piena${i}`] = { ownerUid: "io", riassunto: "x", passi: [], creato: { toMillis: () => Date.now() + 1000 + i } };
+assert.match((await call("scrivi_task", { azione: "crea", testo: "Una di troppo" })).dati.errore, /Troppe scritture/);
+assert.ok(!Object.values(DATI.tasks).some((x) => x.text === "Una di troppo"));
+for (let i = 0; i < 60; i++) delete DATI.mcp_registro[`piena${i}`];
 
 // 8b. Ricette (29/11): si leggono quelle che vedo, con i nomi al posto dei riferimenti; una ricetta nuova è una proposta
 // con ingredienti e passi strutturati, della casa salvo che si dica di no; una che c'è già non si ripropone.

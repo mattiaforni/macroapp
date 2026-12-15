@@ -256,6 +256,13 @@ scade` — codice di autorizzazione dopo il consenso, 5 minuti, si cancella appe
 "rinnovo", uid, clientId, scope, resource, scade, creato` — accesso un'ora, rinnovo 60 giorni (ruotato a ogni uso). L'id è
 l'hash SHA-256 del codice o del token: il valore non sta nel database.
 
+## `mcp_registro/{id}` (15/12)
+`ownerUid, householdId, strumento, azione, riassunto, passi: [{ op: "crea" | "modifica" | "elimina", coll, id, prima?, assenti?, copia? }], creato, annullata?`
+— una scrittura fatta dalla chat di claude.ai col connettore (functions/src/azioni.js): `prima` = i campi com'erano (e
+`assenti` quelli che non c'erano) per una modifica, `copia` = il documento intero per un'eliminazione. Lo strumento `annulla`
+rifà i passi al contrario e segna `annullata`. Lo scrive solo il server; lo legge chi ha fatto quelle scritture. Indice
+`ownerUid+creato`.
+
 ## `bank_connections/{uid}`
 `ownerUid, householdId, active, aspsp: { name, country }, sessionId, accounts: [{ uid, name, product, details, currency, type, ibanMask, idMask }], accountIds, consentExpiresAt, linkedAt, unlinkedAt, lastSyncAt, lastAttemptAt, lastSyncCreated, lastError, needsRenewal, sessionStatus, sessionEndedAt?, scartati: [{ key, giorno, descrizione, importo, conto, motivo }], lettura: { conti: [{ uid, conto, tipo, letti, stati, ultimo, ultimi: [{ key, giorno, contabilizzato, verso, stato, importo, descrizione, esito }] }], inAttesa: [{ giorno, descrizione, importo, conto, stato }] }, pending?: { state, authorizationId, aspsp, startedAt }`
 Scritta solo dalla function `bank` e da `syncBank`. Il client legge solo la propria (la pagina Banca la segue in tempo reale). `pending` c'è tra l'avvio del consenso e il ritorno dalla banca: lo `state` serve a riconoscere il ritorno. `ibanMask` = prime due e ultime quattro cifre dell'IBAN; `idMask` = ultime quattro dell'altro identificativo (carte senza IBAN). `name` con alcune banche (Intesa) è l'intestatario: la pagina nomina il conto da `product`, `details` o `type` (`cash_account_type`). `lastSyncAt` = ultima lettura riuscita, `lastAttemptAt` = ultimo tentativo. `needsRenewal`: la banca ha chiuso il consenso prima di `consentExpiresAt` (Enable Banking risponde `EXPIRED_SESSION`); `syncBank` salta il collegamento finché `concludi` non lo rinnova; `sessionStatus` è lo stato della sessione secondo `GET /sessions/{id}` (`EXPIRED`, `REVOKED`, …), `sessionEndedAt` quando ce ne siamo accorti. `appId`/`privateKey` (credenziali proprie del collegamento) sono previsti ma non usati.
@@ -282,7 +289,7 @@ in che giorno è partito l'ultimo riepilogo del mattino.
 - `avvisi_stato`, `google_tokens`, `off_account`, `tennis_account`, `drive_testi`: solo il server
 - `projects.cartella`: solo il server (l'app non la mette in un progetto nuovo né la cambia)
 - `drive_cartelle`, `drive_file`: solo il server
-- `mcp_clienti`, `mcp_codici`, `mcp_token`: solo il server
+- `mcp_clienti`, `mcp_codici`, `mcp_token`: solo il server; `mcp_registro`: lettura del proprietario, scrittura solo dal server
 - `domande`: solo del proprietario; `consumi`: lettura del proprietario, scrittura solo dal server
 
 ## Eventi di Google Calendar (non su Firestore)

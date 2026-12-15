@@ -375,6 +375,23 @@ Streamable HTTP, OAuth con scoperta dai metadati, registrazione del client autom
   le cose che la persona vede (`strumentiDi` con `stabili`). Le proposte vanno in `proposals` con `source: "mcp"`, private,
   con `projectId` se sono di un progetto (compaiono in Proposte e nella pagina del progetto); al più 200 in attesa per
   persona. Una nota confermata entra nel suo giorno e la legge l'agente (riepilogo, sintesi), come le altre.
+- **Letture di tutta l'app (15/12, `src/letture.js`)**: in più `ricorrenti`, `congedi`, `partite`, `campi_liberi` (il sito
+  del circolo, letto al momento con l'account della persona), `scansioni`, `banca`, `proposte`, `revisioni`, `bozze`,
+  `profilo`; `spese` dà anche il saldo e i pareggi, `lista` i codici delle voci. Valgono anche per Chiedi. `COPERTURA` in
+  mcp.js dice, per ogni collezione delle regole, quali strumenti la raggiungono o perché resta fuori: la prova si ferma se
+  una collezione nuova non c'è (una sezione nuova non resta invisibile alla chat per dimenticanza).
+- **Scritture dirette (15/12, `src/azioni.js`, scelta di Mattia)**: `scrivi_task`, `scrivi_lista`, `scrivi_spesa` (anche
+  pareggi), `scrivi_ricorrente`, `scrivi_nota` (modifica ed elimina), `scrivi_progetto`, `scrivi_manuale` scrivono subito,
+  senza passare da `proposals`: la conferma è quella che claude.ai chiede in chat per ogni strumento che scrive. Solo dal
+  connettore (`strumentiDi` con `scrive`): Chiedi e l'agente del Diario restano a proposte. Le regole di Firestore sono
+  rifatte a mano (Admin SDK): si tocca solo ciò che la persona vede, la visibilità la cambia solo il proprietario, il
+  documento si rilegge dal codice a ogni chiamata. Come l'app: visibilità del task e della nota dal progetto, voce della
+  lista che torna in lista se c'è già, categoria della spesa dalla descrizione, storico della sintesi, notifiche all'altra
+  persona (`avvisaDaApp`), `copiaRichiesta` sul progetto con la cartella. Ogni chiamata lascia in `mcp_registro` i suoi
+  passi con i valori di prima; `annulla` li rifà al contrario, `registro_chat` li elenca. Freno: 60 scritture in dieci
+  minuti. Limiti voluti: una nota con foto non si elimina da qui (le foto non stanno nel registro); una nota modificata
+  non si rianalizza da sola; la condivisione di un progetto si cambia dall'app. `proponi` resta per `evento`,
+  `evento_modifica`, `nota` (nuova: l'analisi parte alla conferma), `ricetta`, `congedo`.
 - Il connettore non usa l'AI dell'app: il ragionamento è della chat (abbonamento Claude), non dei crediti API.
 Prova senza rete: `node functions/strumenti/prova-mcp.mjs`; la pagina di consenso è nel flusso di prova.py.
 

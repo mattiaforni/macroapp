@@ -835,6 +835,21 @@ fila su sua richiesta, un passo per commit.
   «Il circolo» per collegarlo dall'app e dire quali campi contano (c'è un campo che è sempre libero e uno all'aperto:
   senza esclusione ogni ora risulterebbe «libera»), e in «Voglio giocare» sotto ogni ora «libero», «dalle 19:15» o
   «pieno». Solo letture: prenotare resta fuori finché non lo chiede lui. Resta l'avviso quando si libera un campo.
+- **Connettore: letture di tutta l'app e scritture dirette (15/12 notte).** Mattia: Chiedi resta, ma il connettore va
+  potenziato, «vorrei fargli poter fare qualsiasi cosa». Tre strade proposte per le scritture (tutto proposta; scrittura
+  diretta dalla chat; misto): sceglie la **2, scrittura diretta**, perché in chat claude.ai chiede già il permesso a ogni
+  strumento che scrive. Chiede letture «complete di tutta l'app» e si domanda se dovrà aggiornarlo ogni volta; vuole anche
+  un assistente dentro l'app che faccia cose, sui crediti API, da sviluppare in parallelo. Fatto (passi 1 e 2 del piano):
+  dieci strumenti di lettura nuovi (`src/letture.js`: ricorrenti, congedi, partite, campi liberi, scansioni, banca,
+  proposte, revisioni, bozze, profilo), saldo e pareggi nelle spese, codici nella lista — anche per Chiedi; il motore di
+  scrittura (`src/azioni.js`) con sette strumenti `scrivi_…`, il registro `mcp_registro` e `annulla`; `proponi` del
+  connettore ridotto a eventi, note nuove, ricette, congedi. Per «dovrò aggiornarlo»: la tabella `COPERTURA` e la prova
+  che si ferma se una collezione delle regole non è coperta; lato Claude, dopo un deploy che cambia gli strumenti il
+  connettore va spento e riacceso. Scelte fatte lavorando: le note nuove restano proposta (l'analisi parte dalla conferma
+  nell'app; dal server durerebbe più dei 60 s di Hosting); una nota con foto non si elimina dalla chat; i progetti si
+  archiviano, non si eliminano; nessuna voce nuova in rubrica dalle persone di un task. Restano: calendario diretto
+  (passo 4), Partite e proposte da accettare in chat (5), ricette e congedi diretti, l'assistente dentro l'app sullo
+  stesso motore (da decidere con Mattia se scrive subito con «Annulla» o con la conferma sotto la risposta).
 
 ## 16 dicembre
 
