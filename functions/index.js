@@ -7,7 +7,8 @@
 // cartella (cartelle dei progetti su Drive, 22/11), avvisa (notifiche push sulle cose condivise), trascrivi (nota vocale → testo, con Gemini), prodotto (scheda di un
 // prodotto da Open Food Facts), syncBank (lettura quotidiana), giroAvvisi (ogni 5 minuti: calendario, promemoria,
 // riepilogo del mattino), backupSettimanale (export di Firestore nel bucket del progetto, il lunedì), mcp (22/11:
-// connettore per la chat di claude.ai, HTTP dietro Firebase Hosting).
+// connettore per la chat di claude.ai, HTTP dietro Firebase Hosting), campi (campi liberi del circolo), matchmaking
+// (16/12: TC Matchmaking, l'app del circolo per trovare un match).
 // All'avvio del container si caricano solo le dichiarazioni delle funzioni.
 // firebase-admin, l'agente e il client bancario vengono importati alla prima richiesta (import dinamico):
 // avvio più rapido e nessun lavoro a livello di modulo che possa bloccare il container.
@@ -425,6 +426,96 @@ export const campi = onCall({ timeoutSeconds: 60 }, async (req) => {
   } catch (err) { throw tradotto(err); }
 });
 
+/**
+ * TC Matchmaking (16/12): l'app del circolo per trovare un match, collegata con il codice della persona (tenuto in
+ * tc_account/{uid}, che legge solo il server). Vedi src/tennis/matchmaking.js.
+ * { azione: "collega", codice } → { collegato, nome, progetto, app } · { azione: "scollega" } → { collegato: false }.
+ * { azione: "miei" } → { match, app } — i match di TC Matchmaking in cui la persona c'è (degli altri solo i nomi).
+ * { azione: "pubblica", orari: [{ giorno, ora }] (al più 4), durata, tipo?, nota? } → { pubblicati: [{ id, giorno, ora }], errori }.
+ * { azione: "stato", ids, stato: "aperto" | "chiuso" } · { azione: "elimina", ids } · { azione: "conferma" | "sconferma", id, chi } → {}.
+ */
+export const matchmaking = onCall({ timeoutSeconds: 60 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Accesso richiesto");
+  const m = await import("./src/tennis/matchmaking.js");
+  const uid = req.auth.uid;
+  const db = await getDb();
+  const ref = db.collection("tc_account").doc(uid);
+  const d = req.data || {};
+  const azione = d.azione;
+  const tradotto = (err) => {
+    if (err instanceof HttpsError) return err;
+    if (err instanceof m.MatchmakingError) {
+      if (err.codice === "codice" || err.codice === "accesso") return new HttpsError("permission-denied", err.message, { motivo: err.codice });
+      if (err.codice === "rete" || err.codice === "risposta") return new HttpsError("unavailable", err.message, { motivo: err.codice });
+      return new HttpsError("failed-precondition", err.message, { motivo: err.codice });
+    }
+    console.error("matchmaking", azione, String(err.message || err).slice(0, 200));
+    return new HttpsError("internal", "TC Matchmaking non raggiunto");
+  };
+  const ids = (x) => [...new Set((Array.isArray(x) ? x : []).map(String).filter((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id)))].slice(0, 8);
+  try {
+    if (azione === "collega") {
+      const conto = m.codiceValido(d.codice);
+      if (!conto) throw new HttpsError("invalid-argument", "Il codice comincia con «tcm:»: copialo intero da TC Matchmaking", { motivo: "forma" });
+      const { nome } = await m.chiama(conto, "chi");
+      const { match } = await m.chiama(conto, "miei");
+      const { FieldValue } = await import("firebase-admin/firestore");
+      // Le novità contano da adesso: quello che c'è già non si notifica.
+      await ref.set({ ownerUid: uid, ...conto, nome, visti: m.novita(null, match).visti, errore: null, aggiornato: FieldValue.serverTimestamp() });
+      console.log("matchmaking collega: riuscito");
+      return { collegato: true, nome, progetto: conto.progetto, app: m.sitoApp(conto.progetto) };
+    }
+    const snap = await ref.get();
+    if (azione === "scollega") {
+      // Anche in TC Matchmaking il codice smette di valere; se non risponde, si scollega lo stesso qui.
+      if (snap.exists) await m.chiama(snap.data(), "revoca").catch((e) => console.warn("matchmaking: revoca", e.codice || "", String(e.message).slice(0, 80)));
+      await ref.delete();
+      return { collegato: false };
+    }
+    if (!snap.exists) throw new HttpsError("failed-precondition", "TC Matchmaking non è collegato", { motivo: "collegamento" });
+    const conto = snap.data();
+    const chiama = async (cosa, dati) => {
+      try { return await m.chiama(conto, cosa, dati); }
+      catch (e) { if (e instanceof m.MatchmakingError && (e.codice === "codice" || e.codice === "accesso")) await ref.update({ errore: e.codice }).catch(() => {}); throw e; }
+    };
+    if (azione === "miei") {
+      const { match } = await chiama("miei");
+      if (conto.errore) await ref.update({ errore: null }).catch(() => {});
+      return { match, app: m.sitoApp(conto.progetto), progetto: conto.progetto };
+    }
+    if (azione === "pubblica") {
+      const orari = (Array.isArray(d.orari) ? d.orari : []).filter((o) => o && typeof o.giorno === "string" && typeof o.ora === "string").slice(0, 4);
+      if (!orari.length) throw new HttpsError("invalid-argument", "Nessun orario");
+      const pubblicati = [];
+      const errori = [];
+      for (const o of orari) {
+        try {
+          const { id } = await chiama("pubblica", { giorno: o.giorno, dalle: o.ora, durata: d.durata, tipo: d.tipo, nota: d.nota, campo: o.campo || "" });
+          pubblicati.push({ id, giorno: o.giorno, ora: o.ora });
+        } catch (e) {
+          if (e instanceof m.MatchmakingError && ["codice", "accesso", "rete"].includes(e.codice)) { if (!pubblicati.length) throw e; errori.push({ ...o, errore: e.message }); break; }
+          if (!(e instanceof m.MatchmakingError)) throw e;
+          errori.push({ ...o, errore: e.message });
+        }
+      }
+      return { pubblicati, errori };
+    }
+    if (azione === "stato" || azione === "elimina") {
+      for (const id of ids(d.ids)) {
+        await chiama(azione, { id, stato: d.stato }).catch((e) => { if (!(e instanceof m.MatchmakingError) || e.codice !== "assente") throw e; });
+      }
+      return {};
+    }
+    if (azione === "conferma" || azione === "sconferma") {
+      const [id] = ids([d.id]);
+      if (!id || typeof d.chi !== "string") throw new HttpsError("invalid-argument", "Match o persona mancanti");
+      await chiama(azione, { id, chi: d.chi });
+      return {};
+    }
+    throw new HttpsError("invalid-argument", "Azione sconosciuta");
+  } catch (err) { throw tradotto(err); }
+});
+
 // Quanto a lungo vale una scheda in cache: un prodotto trovato un mese (OFF cambia poco), uno
 // non trovato un giorno (qualcuno potrebbe aggiungerlo, o il codice era letto male).
 const CACHE_TROVATO_MS = 30 * 24 * 3600 * 1000;
@@ -688,6 +779,13 @@ export const giroAvvisi = onSchedule(
     const db = await getDb();
     const { giroAvvisi: giro } = await import("./src/avvisi-calendario.js");
     await giro(db, clientGoogle());
+    // TC Matchmaking (16/12): chi si è unito ai tuoi match e chi ti ha confermato, per chi l'ha collegato.
+    try {
+      const { giro: giroMatch } = await import("./src/tennis/matchmaking.js");
+      const { invia } = await import("./src/avvisi.js");
+      const n = await giroMatch(db, (uids, categoria, msg) => invia(db, uids, categoria, msg));
+      if (n) console.log(`giroAvvisi: ${n} notifiche da TC Matchmaking`);
+    } catch (err) { console.warn("giroAvvisi: matchmaking", String(err.message).slice(0, 160)); }
     // Cartelle dei progetti su Drive (22/11): quelle non allineate alla visibilità o al nome del progetto.
     try {
       const { giroCartelle } = await import("./src/google/cartelle.js");

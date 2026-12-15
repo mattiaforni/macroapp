@@ -883,3 +883,12 @@ fila su sua richiesta, un passo per commit.
   «Voglio giocare» i giorni in cui può sono in verde: col circolo letto quelli con un campo libero nelle sue ore senza
   impegni, con «2 liberi» sotto; senza circolo quelli con ore senza impegni. (4) La durata non si sceglie più, né in
   «Voglio giocare» né nelle abitudini: sempre un'ora (`abitudini()` dà 60; le partite vecchie tengono la loro).
+- **D&D e TC Matchmaking collegati, nei due sensi.** Mattia ha chiesto di guardare TC Matchmaking (la sua app per i soci
+  del circolo, repository a parte) e di collegarla a D&D; scelta «nei due sensi». In TC Matchmaking: nella scheda
+  «App collegata» fa un codice personale (`tcm:<progetto>:<chiave>`, di là solo l'impronta, revocabile) e una function
+  HTTP `dd` con le azioni per un'app del socio. In D&D: Partite → «TC Matchmaking» col codice (function `matchmaking`,
+  codice in `tc_account`, solo server); «Voglio giocare» pubblica anche sulla bacheca (si può togliere nel foglio del
+  collegamento); nell'Agenda i propri match di là e, nella partita, chi si è unito con «Gioca con …», che conferma di là e
+  fissa qui; «Riapri» ed «Elimina» si riflettono di là; notifiche «Partite su TC Matchmaking» dal giro dei 5 minuti. Dei
+  giocatori arrivano solo i nomi. Scelto l'indirizzo cloudfunctions.net e non una riscrittura dell'hosting di là, perché
+  il deploy di TC Matchmaking pubblica l'hosting prima delle functions. Va pubblicato prima TC Matchmaking.

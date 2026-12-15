@@ -78,6 +78,7 @@ async function semina() {
 
     await setDoc(doc(f, "off_account", mA), { ownerUid: mA, utente: "mattia", password: "segreta" });
     await setDoc(doc(f, "tennis_account", mA), { ownerUid: mA, sito: "https://circolo.wansport.com", utente: "mattia", password: "segreta" });
+    await setDoc(doc(f, "tc_account", mA), { ownerUid: mA, progetto: "tc-prova", chiave: "x".repeat(32), nome: "Mattia", visti: {} });
     await setDoc(doc(f, "consumi", `${mA}_202611`), { ownerUid: mA, mese: "2026-11", claude: { usd: 1.2, chiamate: 10 } });
     await setDoc(doc(f, "consumi", `${gA}_202611`), { ownerUid: gA, mese: "2026-11", claude: { usd: 0.4, chiamate: 3 } });
     await setDoc(doc(f, "mcp_registro", "azioneM"), { ownerUid: mA, householdId: A, strumento: "scrivi_task", riassunto: "Task aggiunto", passi: [{ op: "crea", coll: "tasks", id: "x" }], creato: Timestamp.now() });
@@ -248,6 +249,13 @@ await caso("off_account: l'app non lo legge né lo scrive, nemmeno il proprio", 
   await no(deleteDoc(doc(db(mA), "off_account", mA)));
   await no(getDoc(doc(db(gA), "off_account", mA)));
 });
+await caso("tc_account: l'app non lo legge né lo scrive, nemmeno il proprio", async () => {
+  await no(getDoc(doc(db(mA), "tc_account", mA)));
+  await no(setDoc(doc(db(mA), "tc_account", mA), { ownerUid: mA, progetto: "tc-x", chiave: "y" }));
+  await no(deleteDoc(doc(db(mA), "tc_account", mA)));
+  await no(getDoc(doc(db(gA), "tc_account", mA)));
+});
+
 await caso("tennis_account: l'app non lo legge né lo scrive, nemmeno il proprio", async () => {
   await no(getDoc(doc(db(mA), "tennis_account", mA)));
   await no(setDoc(doc(db(mA), "tennis_account", mA), { ownerUid: mA, utente: "x", password: "y" }));

@@ -430,6 +430,18 @@ dall'ora), con i nomi dei campi per le ore scelte; ciò che è letto vale cinque
 che prenotano, disdicono o pagano esistono nel sito (`prenotazioni.creaNuovaPrenotazione`…) ma il codice non li chiama.
 Da fare: l'avviso quando si libera un campo.
 
+**TC Matchmaking (16/12).** L'app di Mattia per i soci del circolo (repository privato a parte, progetto Firebase suo) ha
+una function HTTP `dd` (`https://europe-west1-<progetto>.cloudfunctions.net/dd`) per le app collegate: nella propria
+scheda di là si fa un codice personale `tcm:<progetto>:<chiave>` (di là resta solo l'impronta sha256, si revoca da lì o
+con «Scollega»), lo si incolla in Partite → «TC Matchmaking». La function `matchmaking` (onCall,
+`functions/src/tennis/matchmaking.js`) lo tiene in `tc_account/{uid}` e chiama `dd` con `Authorization: Bearer`:
+`miei` (i propri match: proposti, a cui ci si è uniti, confermati; degli altri solo i nomi, niente numeri), `pubblica`
+(«Voglio giocare», fino a 4 orari, un match per orario), `stato`, `conferma`, `sconferma`, `elimina`, `revoca`. Nell'app:
+la fascia «Su TC Matchmaking» nell'Agenda, nel foglio della partita «Sulla bacheca di TC Matchmaking» con «Gioca con …»
+(conferma di là e fissa la partita qui, chiudendo gli altri match della stessa partita), «Riapri» toglie la conferma,
+eliminare la partita elimina i match. `giroAvvisi` (ogni 5 minuti) rilegge i match di chi è collegato e manda le notifiche
+della categoria «partite»: chi si unisce ai tuoi match, quando ti confermano (`novita`, rispetto a `visti`).
+
 ## Integrazioni previste
 
 - **Note vocali** del diario (27/10): il telefono registra (components/registratore.js), la function `trascrivi` manda l'audio

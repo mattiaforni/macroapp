@@ -1873,14 +1873,14 @@ with sync_playwright() as p:
         utente = pg.evaluate("(() => { const s = JSON.parse(sessionStorage.getItem('finto.firestore')); return new Map(s.store.find(([c]) => c === 'users')[1]).get('uid-test'); })()")
         disp = list((utente.get("dispositivi") or {}).values())
         assert len(disp) == 1 and disp[0]["token"] == "token-finto", f"token salvato: {utente.get('dispositivi')}"
-        assert pg.locator(".spunta.on").count() == 10, "nove categorie (dal 14/11 anche la revisione della settimana) e il silenzio di notte, accesi all'inizio"
+        assert pg.locator(".spunta.on").count() == 11, "dieci categorie (dal 14/11 anche la revisione della settimana, dal 16/12 le partite su TC Matchmaking) e il silenzio di notte, accesi all'inizio"
         titoli = pg.locator(".blocco h3").all_text_contents()
         assert titoli[:4] == ["Questo telefono", "Dall'altra persona", "Per te", "Di notte"], f"gruppi: {titoli}"
-        assert pg.locator(".blocco:has(h3:text-is(\"Dall'altra persona\")) .riga").count() == 4 and pg.locator(".blocco:has(h3:text-is('Per te')) .riga").count() == 5
+        assert pg.locator(".blocco:has(h3:text-is(\"Dall'altra persona\")) .riga").count() == 4 and pg.locator(".blocco:has(h3:text-is('Per te')) .riga").count() == 6
         assert pg.locator(".riga:has-text('Promemoria degli eventi') .anticipo .pillola.on").inner_text() == "1 ora", "anticipo predefinito: un'ora"
         pg.click(".riga:has-text('Lista della spesa')")
         pg.wait_for_selector(".riga:has-text('Lista della spesa') .spunta:not(.on)")
-        assert pg.locator(".spunta.on").count() == 9
+        assert pg.locator(".spunta.on").count() == 10
         # Anticipo: la pillola cambia la scelta e non spegne la categoria
         pg.click(".anticipo .pillola >> text=30 min")
         pg.wait_for_selector(".anticipo .pillola.on >> text=30 min")
@@ -3132,6 +3132,81 @@ with sync_playwright() as p:
         pg.click("#foglio [data-scollega]")
         pg.wait_for_selector("#foglio", state="hidden")
         assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.circolo") is None
+
+        # TC Matchmaking (16/12): l'app del circolo, collegata col codice della scheda di là. In Agenda i tuoi match di là;
+        # «Conferma» da qui; «Voglio giocare» li pubblica anche sulla bacheca; confermato chi si unisce, la partita è fissata.
+        step[0] = "tc matchmaking"
+        tc_chiamate = lambda: json.loads(pg.evaluate("sessionStorage.getItem('finto.tc.chiamate') || '[]'"))
+        pg.click("#view .riga[data-id='tc']")
+        pg.wait_for_selector("#foglio h2 >> text=TC Matchmaking")
+        pg.fill("#foglio input[placeholder='tcm:…']", "tcm:tc-prova:" + "x" * 32)
+        pg.click("#foglio .btn--conferma")
+        pg.wait_for_selector("#toast >> text=non riconosce il codice")
+        assert not pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.tc"), "codice rifiutato: niente collegamento"
+        pg.fill("#foglio input[placeholder='tcm:…']", "tcm:tc-prova:" + "abcdefghijklmnopqrstuvwxyzABCD_-")
+        pg.click("#foglio .btn--conferma")
+        pg.wait_for_selector("#foglio", state="hidden")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.tc") == {"nome": "Mattia Forni", "progetto": "tc-prova", "bacheca": True}
+        pg.wait_for_selector("#view .riga[data-id='tc'] >> text=collegato")
+        # In Agenda: il mio match con Luca da confermare, quello di Marco in cui sono confermato
+        pg.wait_for_selector("#view .riga[data-tc='m-luca'] >> text=Luca si unisce: da confermare")
+        assert "confermato" in pg.inner_text("#view .riga[data-tc='m-marco']") and "Marco" in pg.inner_text("#view .riga[data-tc='m-marco']")
+        assert pg.locator("#view .fascia", has_text="Su TC Matchmaking").count() == 1
+        shot(pg, "tennis-tc-agenda")
+        pg.click("#view .riga[data-tc='m-luca']")
+        pg.wait_for_selector("#foglio h2 >> text=Su TC Matchmaking")
+        assert "Ci sto!" in pg.inner_text("#foglio [data-chi='u-luca']"), "il messaggio di chi si unisce"
+        assert pg.get_attribute("#foglio a.riga__link", "href").startswith("https://tc-prova.web.app/?giorno=")
+        pg.locator("#foglio [data-chi='u-luca'] button", has_text="Conferma").click()
+        pg.wait_for_selector("#foglio [data-chi='u-luca'] >> text=confermato: gioca con te")
+        assert {"azione": "conferma", "id": "m-luca", "chi": "u-luca"} in tc_chiamate()
+        shot(pg, "tennis-tc-match")
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_selector("#foglio", state="hidden")
+        pg.wait_for_selector("#view .riga[data-tc='m-luca'] >> text=confermato con Luca")
+        # «Voglio giocare» solo sulla bacheca: nessuno scelto qui, il pulsante dice «Pubblica»
+        pg.click("button.fab")
+        pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
+        assert pg.locator("#foglio [data-bacheca] .spunta.on").count() == 1, "la bacheca è già spuntata"
+        while pg.locator("#foglio div.riga.tennis__scelto[data-id]").count():
+            pg.locator("#foglio div.riga.tennis__scelto[data-id]").first.click()
+        pg.locator("#foglio .tennis__di").nth(4).click()
+        if pg.locator("#foglio .tennis__giorno [data-ora='20:00']").count() == 0:
+            pg.click("#foglio [data-altre]")
+        pg.click("#foglio .tennis__giorno [data-ora='20:00']")
+        assert pg.inner_text("#foglio .btn--conferma").strip() == "Pubblica"
+        partite_prima = pg.evaluate("window.__finto.coll('tennis_matches').size")
+        pg.click("#foglio .btn--conferma")
+        pg.wait_for_selector("#toast >> text=Sulla bacheca di TC Matchmaking")
+        pubblica = [c for c in tc_chiamate() if c["azione"] == "pubblica"]
+        assert len(pubblica) == 1 and len(pubblica[0]["orari"]) == 1 and pubblica[0]["orari"][0]["ora"] == "20:00" and pubblica[0]["durata"] == 60, pubblica
+        nuova = pg.evaluate("[...window.__finto.coll('tennis_matches')].map(([id, p]) => ({ id, ...p })).find((p) => p.tc)")
+        assert pg.evaluate("window.__finto.coll('tennis_matches').size") == partite_prima + 1 and nuova["inviti"] == [] and nuova["tc"][0]["id"] == "m-dd-1", nuova
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_selector("#foglio", state="hidden")
+        # Nella riga della partita chi si è unito di là; nel suo foglio «Gioca con Anna» la fissa
+        pg.wait_for_selector(f"#view .riga[data-id='{nuova['id']}'] >> text=su TC: Anna si unisce")
+        pg.click(f"#view .riga[data-id='{nuova['id']}']")
+        pg.wait_for_selector("#foglio [data-tc='m-dd-1'] [data-conferma-tc='u-anna']")
+        assert pg.locator("#foglio .fascia", has_text="Inviti").count() == 0, "senza inviti niente fascia vuota"
+        shot(pg, "tennis-tc-partita")
+        pg.click("#foglio [data-conferma-tc='u-anna']")
+        pg.wait_for_selector("#foglio h2 >> text=Partita fissata")
+        fissata = pg.evaluate(f"window.__finto.coll('tennis_matches').get('{nuova['id']}')")
+        assert fissata["stato"] == "fissata" and fissata["con"] == "tc:u-anna" and fissata["conNome"] == "Anna Verdi" and fissata["ora"] == "20:00" and fissata["tcFissato"] == "m-dd-1", fissata
+        assert {"azione": "conferma", "id": "m-dd-1", "chi": "u-anna"} in tc_chiamate()
+        # Riaperta: di là la conferma si toglie e il match torna aperto; eliminata, sparisce anche di là
+        pg.locator("#foglio .foglio__secondarie button", has_text="Riapri").click()
+        pg.wait_for_selector("#foglio h2 >> text=Partita da fissare")
+        pg.wait_for_function("JSON.parse(sessionStorage.getItem('finto.tc.chiamate')).some((c) => c.azione === 'sconferma' && c.id === 'm-dd-1' && c.chi === 'u-anna')")
+        pg.click("#foglio button[aria-label='Elimina partita']")
+        pg.wait_for_function("JSON.parse(sessionStorage.getItem('finto.tc.chiamate')).some((c) => c.azione === 'elimina' && c.ids.includes('m-dd-1'))")
+        # Scollegato: niente più match di là
+        pg.click("#view .riga[data-id='tc']")
+        pg.click("#foglio [data-scollega-tc]")
+        pg.wait_for_selector("#foglio", state="hidden")
+        assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.tc") is None
+        assert pg.locator("#view [data-tc]").count() == 0
         ctx.unroute("https://wa.me/**")
         pg.evaluate("location.hash = '#/diario'")  # a questo punto il Diario non è nella barra in basso
         pg.wait_for_selector("#page-title >> text=Diario")

@@ -35,6 +35,8 @@ Documenti: `docs/ARCHITETTURA.md` (come funziona e perché), `docs/MODELLO-DATI.
     7:30, `src/avvisi-calendario.js`);
   - `campi` (15/12): campi liberi del circolo letti dal sito delle prenotazioni (Wansport, senza API) entrando con
     l'account della persona, tenuto in `tennis_account/{uid}` (solo server); solo letture (`src/tennis/wansport.js`);
+  - `matchmaking` (16/12): Partite ↔ TC Matchmaking (app del circolo, altro repository) col codice personale fatto di là,
+    in `tc_account/{uid}`; notifiche dal `giroAvvisi` (`src/tennis/matchmaking.js`, docs/ARCHITETTURA.md);
   - `prodotto` (scheda da Open Food Facts / Open Beauty Facts con l'indice, cache `prodotti/{ean}`, `src/prodotti/`) e
     `contribuisci` («Completa» su OFF con l'account dell'utente in `off_account/{uid}`, `src/prodotti/contributo.js`);
   - `backupSettimanale` (lunedì 3:17: export di Firestore nel bucket `macroapp-b9bd0-backup`, `src/backup.js`;
@@ -101,7 +103,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
 | `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
 | `modules/congedo` · `core/congedo.js` | Congedi (1/12): piano dei congedi per una nascita, pillole Insieme · Tu · l'altra, testi a chi guarda, scadenze con spunta · regole e conti |
-| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore, quadro del prossimo campo libero in cima; veste «Tessere» · frasi, messaggi, regole, `campiPer` |
+| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore, quadro del prossimo campo libero in cima; TC Matchmaking (16/12): match di là, pubblica, «Gioca con …»; veste «Tessere» · frasi, messaggi, regole, `campiPer` |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -264,6 +266,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Campi del circolo** (15–16/12; collegamento e lettura verificati da Mattia il 16/12): il quadro «Prossimo campo
   libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Tessere sul telefono, in tutte le sezioni; un
   giorno oltre la finestra del sito.
+- **TC Matchmaking** (16/12): pubblicato prima TC Matchmaking, poi D&D; codice dalla scheda incollato in Partite; un
+  «Voglio giocare» sulla bacheca, un'adesione vera → notifica e «Gioca con …»; «Riapri», «Elimina», «Scollega» di là.
 - **Telegram in Partite** (16/12): che `t.me/+39…?text=` apra la chat col testo (dipende da come la persona si lascia
   trovare dal numero), `t.me/<utente>?text=`, e senza recapito la scelta della chat; i giorni in verde coi campi veri.
 - **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col

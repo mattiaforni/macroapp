@@ -28,6 +28,7 @@ import {
   ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
   orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer, prossimiCampi,
   CANALI, canaleDi, nomeCanale, utenteTelegram, linkMessaggio, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
+  inizioTc, tcInFrase, elencoNomi,
 } from "../../core/tennis.js";
 
 export const id = "tennis";
@@ -144,6 +145,140 @@ function apriCircolo(onFatto) {
   });
   leggiCampi([domani], 60).then(() => { if (sheet.aperto()) disegna(); })
     .catch((e) => { console.warn("tennis: campi", e); if (sheet.aperto()) elenco.replaceChildren(el("p.meta", { style: "padding:10px 0" }, `Campi non letti: ${erroreCampi(e)}.`)); });
+  disegna();
+  return sheet;
+}
+
+// ───────────── TC Matchmaking (16/12) ─────────────
+
+// L'app del circolo in cui un gruppo di soci trova un match: collegata con il codice della scheda di TC Matchmaking
+// (lo tiene il server, function `matchmaking`). Da qui: i tuoi match di là in Agenda, le conferme, e «Voglio giocare»
+// che pubblica anche sulla bacheca. Degli altri giocatori arrivano solo i nomi.
+const mmFn = httpsCallable(functions, "matchmaking", { timeout: 70000 });
+// Ciò che si sa dei match di là: letto all'apertura della pagina e dopo ogni azione; vale un minuto.
+const tc = { match: null, app: "", errore: "", quando: 0, inLettura: null };
+let ridisegnaPagina = null; // la pagina montata: dopo un'azione su TC Matchmaking da un foglio, si ridisegna coi match riletti
+const erroreTc = (e) => (e?.details?.motivo === "codice" ? "il codice non vale più: ricollega TC Matchmaking"
+  : e?.details?.motivo === "accesso" ? "in TC Matchmaking il tuo accesso non è attivo" : e?.details?.motivo === "collegamento" ? "TC Matchmaking non è collegato"
+  : e?.message && e?.details?.motivo && !["rete", "risposta"].includes(e.details.motivo) ? e.message : "TC Matchmaking non risponde");
+/** Rilegge i tuoi match di TC Matchmaking (se non sono freschi, o `forza`). Ridisegna con `poi` quando arrivano. */
+function leggiTc(poi, forza = false) {
+  if (!stato.prefs.tc) return;
+  if (!forza && (tc.inLettura || Date.now() - tc.quando < 60e3)) return;
+  tc.inLettura = mmFn({ azione: "miei" }).then(({ data }) => { tc.match = data.match || []; tc.app = data.app || ""; tc.errore = ""; })
+    .catch((e) => { console.warn("tennis: tc", e); tc.errore = erroreTc(e); })
+    .finally(() => { tc.quando = Date.now(); tc.inLettura = null; poi?.(); });
+}
+const appTc = (giorno = "") => {
+  const base = tc.app || (stato.prefs.tc ? `https://${stato.prefs.tc.progetto}.web.app/` : "");
+  return base && giorno ? `${base}?giorno=${giorno}` : base;
+};
+/** Un'azione su TC Matchmaking; → true se è andata (se no un avviso in parole). */
+async function azioneTc(dati, fatto) {
+  try { await mmFn(dati); if (fatto) toast(fatto); return true; }
+  catch (e) { console.warn("tennis: tc", dati.azione, e); toast(`Su TC Matchmaking no: ${erroreTc(e)}`, { ms: 5000 }); return false; }
+}
+
+/** Il collegamento: il codice dalla scheda di TC Matchmaking; da collegato, se «Voglio giocare» pubblica anche lì, e «Scollega». */
+function apriTc(onFatto) {
+  const t = stato.prefs.tc;
+  if (!t) {
+    const codice = el("input", { type: "text", placeholder: "tcm:…", autocomplete: "off", autocapitalize: "none", spellcheck: "false" });
+    return openSheet({
+      title: "TC Matchmaking",
+      body: [
+        el("p.meta", { style: "margin:14px 0 4px" }, "In TC Matchmaking apri La mia scheda → App collegata → Collega un'app, copia il codice e incollalo qui. Da Partite vedi i tuoi match di là, confermi chi si unisce, e «Voglio giocare» li pubblica anche sulla bacheca. Degli altri giocatori arrivano solo i nomi."),
+        campo("Codice", codice),
+      ],
+      confirmLabel: "Collega",
+      onConfirm: async () => {
+        if (!codice.value.trim()) { codice.focus(); return false; }
+        let data;
+        try { ({ data } = await mmFn({ azione: "collega", codice: codice.value.trim() })); }
+        catch (e) {
+          console.warn("tennis: tc collega", e);
+          toast(e?.details?.motivo === "forma" ? "Il codice comincia con «tcm:»: copialo intero" : e?.details?.motivo === "codice" ? "TC Matchmaking non riconosce il codice: fanne uno nuovo" : `Non collegato: ${erroreTc(e)}`, { ms: 5000 });
+          codice.focus();
+          return false;
+        }
+        if (!(await salvaAbitudini(abitudini({ ...stato.prefs, tc: { nome: data.nome, progetto: data.progetto, bacheca: true } })))) return false;
+        tc.quando = 0; tc.app = data.app;
+        onFatto?.();
+        toast(`TC Matchmaking collegato: sei ${nomeProprio(data.nome) || "dentro"}`);
+      },
+    });
+  }
+  let bacheca = t.bacheca;
+  const riga = el("div.riga", { "data-bacheca": "" });
+  const disegna = () => riga.replaceChildren(el("div.testo", {}, el("b", {}, "Pubblica anche sulla bacheca"), el("span", {}, "«Voglio giocare» mette i tuoi orari anche su TC Matchmaking (lo puoi togliere ogni volta)")),
+    el("button.spunta", { type: "button", class: bacheca ? "on" : "", "aria-pressed": bacheca ? "true" : "false", "aria-label": "Pubblica anche sulla bacheca" }, bacheca ? icon("spunta") : null));
+  riga.onclick = () => { bacheca = !bacheca; disegna(); };
+  disegna();
+  const sheet = openSheet({
+    title: "TC Matchmaking",
+    body: [
+      el("p.meta", { style: "margin:14px 0 4px" }, `Collegato come ${t.nome || "te"}.`),
+      riga,
+      appTc() ? el("a.riga__link", { href: appTc(), target: "_blank", rel: "noopener" }, "Apri TC Matchmaking", icon("freccia")) : null,
+      el("div.foglio__piede", {},
+        el("button.btn", { type: "button", "data-scollega-tc": "", onclick: async () => {
+          try { await mmFn({ azione: "scollega" }); } catch (e) { console.warn("tennis: tc", e); toast("Non sono riuscito a scollegare: riprova"); return; }
+          tc.match = null; tc.quando = Date.now(); tc.errore = ""; // niente letture finché le abitudini non dicono scollegato
+          if (!(await salvaAbitudini(abitudini({ ...stato.prefs, tc: null })))) return;
+          sheet.close(); onFatto?.(); toast("TC Matchmaking scollegato");
+        } }, "Scollega")),
+    ],
+    onConfirm: async () => {
+      if (!(await salvaAbitudini(abitudini({ ...stato.prefs, tc: { ...t, bacheca } })))) return false;
+      onFatto?.();
+    },
+  });
+  return sheet;
+}
+
+/**
+ * Un match di TC Matchmaking: quando, chi si è unito e, se è tuo, «Conferma» per ciascuno, «Chiudi» o «Riapri», «Elimina».
+ * `onCambio` ridisegna la pagina dopo un'azione (i match si rileggono).
+ */
+function apriMatchTc(m0, onCambio) {
+  let m = m0;
+  const corpo = el("div.tennis-partita");
+  const rileggi = () => { tc.quando = 0; leggiTc(() => { m = (tc.match || []).find((x) => x.id === m.id) || m; disegna(); onCambio?.(); }, true); };
+  const parola = (testo, onclick, accento = false, icona = null) => el("button.tennis__parola", { type: "button", class: accento ? "tennis__parola--accento" : "", onclick }, icona ? icon(icona) : null, testo);
+  function disegna() {
+    const mio = m.ruolo === "autore";
+    const confermati = m.adesioni.filter((a) => a.confermato).length;
+    const frase = tcInFrase(m);
+    corpo.replaceChildren(...[
+      el("p.tennis__quando", {}, `${cap(giornoEsteso(m.giorno))}, ${m.dalle}–${m.alle}`),
+      el("p.meta", {}, [m.tipo === "doppio" ? "Doppio" : "Singolare", m.campo || "campo da decidere", m.prenotato ? "campo prenotato" : null, mio ? null : `match di ${m.autore}`].filter(Boolean).join(" · ")),
+      m.nota ? el("p.meta", {}, `«${m.nota}»`) : null,
+      fascia(mio ? "Chi si unisce" : "A che punto è"),
+      !mio ? el("div.riga", {}, el("div.testo", {}, el("b", {}, frase.sotto))) : null,
+      mio && !m.adesioni.length ? el("div.riga", {}, el("div.testo", {}, el("span", {}, "Nessuno si è ancora unito: quando succede ti arriva una notifica."))) : null,
+      ...(mio ? m.adesioni.map((a) => el("div.riga.tennis__invito", { "data-chi": a.chi, "data-stato": a.confermato ? "si" : "mandato" },
+        el("div.testo", {}, el("b", {}, a.nome), el("span", {}, [a.confermato ? "confermato: gioca con te" : "si unisce", a.messaggio ? `«${a.messaggio}»` : null].filter(Boolean).join(" · "))),
+        el("div.tennis__parole.tennis__parole--sotto", {},
+          a.confermato ? parola("Togli conferma", async () => { if (await azioneTc({ azione: "sconferma", id: m.id, chi: a.chi }, "Conferma tolta: il match è di nuovo aperto")) rileggi(); }, false, "ripeti")
+            : confermati < m.posti ? parola("Conferma", async () => { if (await azioneTc({ azione: "conferma", id: m.id, chi: a.chi }, `${nomeProprio(a.nome)} riceve la conferma`)) rileggi(); }, true, "spunta") : null))) : []),
+      appTc(m.giorno) ? el("a.riga__link", { href: appTc(m.giorno), target: "_blank", rel: "noopener" }, "Apri in TC Matchmaking", icon("freccia")) : null,
+    ].filter(Boolean));
+    chiudiBtn.hidden = !mio;
+    chiudiBtn.lastChild.textContent = m.stato === "aperto" ? "Chiudi" : "Riapri";
+    eliminaBtn.hidden = !mio;
+  }
+  const chiudiBtn = el("button.btn", { type: "button", "data-chiudi-tc": "", onclick: async () => {
+    if (await azioneTc({ azione: "stato", ids: [m.id], stato: m.stato === "aperto" ? "chiuso" : "aperto" }, m.stato === "aperto" ? "Match chiuso: gli altri non lo vedono più" : "Match riaperto")) rileggi();
+  } }, icon("ripeti"), "Chiudi");
+  const eliminaBtn = el("button.btn.btn--pericolo", { type: "button", "aria-label": "Elimina il match", onclick: async () => {
+    if (await azioneTc({ azione: "elimina", ids: [m.id] }, "Match eliminato: chi si era unito riceve un avviso")) { sheet.close(); rileggi(); }
+  } }, icon("cestino"));
+  const sheet = openSheet({
+    title: "Su TC Matchmaking",
+    body: [corpo, el("div.foglio__piede", {}, eliminaBtn, chiudiBtn)],
+    confirmLabel: "Fatto",
+    onConfirm: () => true,
+  });
   disegna();
   return sheet;
 }
@@ -358,6 +493,17 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
   let modello = unInvito(prefs.messaggi.inviti); // uno a caso tra gli inviti della persona
   let aMano = false;             // il messaggio è stato riscritto: non lo si rifà dagli orari
   let eventi = statoGoogle().permessi?.calendario ? eventiNoti() || [] : [];
+  // TC Matchmaking collegato (16/12): gli orari scelti anche sulla bacheca di là, un match per orario. Si può cercare
+  // solo lì, senza scrivere a nessuno.
+  let bacheca = !!prefs.tc?.bacheca;
+  const rigaBacheca = el("div.riga", { "data-bacheca": "" });
+  function disegnaBacheca() {
+    rigaBacheca.replaceChildren(el("div.testo", {}, el("b", {}, "Anche sulla bacheca di TC Matchmaking"),
+      el("span", {}, bacheca ? "un match per orario: chi si unisce lo confermi da qui" : "solo a chi scegli qui sopra")),
+    el("button.spunta", { type: "button", class: bacheca ? "on" : "", "aria-pressed": bacheca ? "true" : "false", "aria-label": "Anche sulla bacheca di TC Matchmaking" }, bacheca ? icon("spunta") : null));
+    rigaBacheca.classList.toggle("tennis__scelto", bacheca);
+  }
+  rigaBacheca.onclick = () => { bacheca = !bacheca; disegnaBacheca(); bottone(); };
 
   const quando = el("div.tennis__giorni");
   const riepilogo = el("div.tennis__scelti");
@@ -482,7 +628,7 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
   const nomeDi = (g) => (g.soprannome || "").trim() || nomeProprio(g.nome);
   function bottone() {
     const b = document.querySelector("#foglio .btn--conferma");
-    if (b && sheet?.aperto()) b.lastChild.textContent = scelti.size && invitati.size ? `Scrivi ${aChi(nomeDi(daInvitare()[0]))}` : "Scrivi";
+    if (b && sheet?.aperto()) b.lastChild.textContent = scelti.size && invitati.size ? `Scrivi ${aChi(nomeDi(daInvitare()[0]))}` : bacheca && !invitati.size ? "Pubblica" : "Scrivi";
   }
 
   function disegnaChi() {
@@ -513,6 +659,7 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
   disegnaQuando();
   riscrivi();
   disegnaChi();
+  disegnaBacheca();
   const altro = el("div.tennis__altro", { hidden: true }, giornoAltro, oraAltro, el("button.tennis__parola.tennis__parola--accento", { type: "button", onclick: aggiungiAltro }, "Aggiungi"));
   sheet = openSheet({
     title: "Voglio giocare",
@@ -525,6 +672,7 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
       altro,
       fascia("Con chi"),
       chi,
+      prefs.tc ? rigaBacheca : null,
       el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio"), testo),
       el("div.tennis__sotto-messaggio", {},
         el("p.meta", {}, "{nome} diventa il nome di ciascuno. Un tocco per persona: WhatsApp (o Telegram, per chi l'hai scelto) si apre col testo, tu premi invia."),
@@ -533,17 +681,31 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
     confirmLabel: "Scrivi",
     onConfirm: () => {
       if (!scelti.size) { toast("Scegli almeno un orario"); return false; }
-      if (!invitati.size) { toast("Scegli almeno una persona"); return false; }
+      const suBacheca = !!prefs.tc && bacheca;
+      if (!invitati.size && !suBacheca) { toast("Scegli almeno una persona"); return false; }
+      if (suBacheca && orari().length > 4) { toast("Sulla bacheca al più quattro orari"); return false; }
       const chi = daInvitare();
       const corpo = testo.value.trim() || scritto();
       // Dentro il tocco: la chat della prima persona si apre subito (WhatsApp o Telegram, com'è scelto per lei); le altre dal foglio della partita.
-      window.open(linkMessaggio(chi[0], perNome(corpo, chi[0].nome, chi[0].soprannome)), "_blank", "noopener");
+      if (chi.length) window.open(linkMessaggio(chi[0], perNome(corpo, chi[0].nome, chi[0].soprannome)), "_blank", "noopener");
       const dati = {
         orari: orari(), durata, luogo: prefs.luogo, testo: corpo,
         inviti: chi.map((g, n) => ({ pid: g.id, nome: g.nome, stato: n ? "da_mandare" : "mandato", quando: n ? null : Date.now() })),
         stato: "aperta", giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false,
       };
       const { id: nuovo } = create(PARTITE, dati, VIS.PRIVATE);
+      // Sulla bacheca: un match per orario, a tuo nome; gli id restano nella partita (`tc`), che li chiude quando si fissa.
+      if (suBacheca) {
+        const campoDi = (o) => { const letti = prefs.circolo ? campiDi(o.giorno, durata) : null; return letti ? campiPer(letti, o.ora, { esclusi: prefs.circolo.esclusi })?.nomi?.[0] || "" : ""; };
+        mmFn({ azione: "pubblica", orari: dati.orari.map((o) => ({ ...o, campo: campoDi(o) })), durata, tipo: "singolare" })
+          .then(({ data }) => {
+            if (data.pubblicati.length) update(PARTITE, nuovo, { tc: data.pubblicati });
+            leggiTc(() => ridisegnaPagina?.(), true);
+            const no = data.errori?.length ? ` (${data.errori.length} no: ${data.errori[0].errore})` : "";
+            toast(data.pubblicati.length ? `Sulla bacheca di TC Matchmaking${no}` : `Sulla bacheca no: ${data.errori?.[0]?.errore || "riprova"}`, { ms: 4000 });
+          })
+          .catch((e) => { console.warn("tennis: tc pubblica", e); toast(`Sulla bacheca no: ${erroreTc(e)}`, { ms: 5000 }); });
+      }
       // Il foglio della partita prende il posto di questo: lì ci sono gli altri messaggi e le risposte.
       setTimeout(() => apriPartita({ id: nuovo, ...dati }), 0);
     },
@@ -602,11 +764,20 @@ export function apriPartita(p0) {
     return altro ? { etichetta: `Avvisa ${chiamo(altro)}`, href: linkTrovato(altro), fatto: () => segna(altro.pid, { stato: "avvisato" }) } : null;
   }
 
-  async function fissa(pid, o) {
-    const inv = p.inviti.find((i) => i.pid === pid);
+  // I match messi sulla bacheca di TC Matchmaking da questa partita (16/12): fissata, si chiudono; riaperta, si riaprono.
+  const idsTc = () => (p.tc || []).map((x) => x.id);
+  const tcDiQui = () => (tc.match || []).filter((m) => idsTc().includes(m.id));
+  function chiudiTc(stato_, tranne = null) {
+    const ids = idsTc().filter((id) => id !== tranne);
+    if (ids.length) azioneTc({ azione: "stato", ids, stato: stato_ }).then(() => leggiTc(() => { if (sheet?.aperto()) disegna(); ridisegnaPagina?.(); }, true));
+  }
+
+  async function fissa(pid, o, { nome = null, tcId = null } = {}) {
+    const inv = nome ? { nome } : p.inviti.find((i) => i.pid === pid);
     chiede = null;
-    salva({ stato: "fissata", giorno: o.giorno, ora: o.ora, con: pid, conNome: inv.nome,
+    salva({ stato: "fissata", giorno: o.giorno, ora: o.ora, con: pid, conNome: inv.nome, tcFissato: tcId,
       inviti: p.inviti.map((i) => (i.pid === pid ? { ...i, stato: "si", quando: Date.now() } : i)) });
+    chiudiTc("chiuso", tcId);
     const cal = scriviEventi() ? calendarioPartita() : null;
     if (!cal) { toast("Partita fissata"); return; }
     try {
@@ -623,7 +794,10 @@ export function apriPartita(p0) {
 
   function riapri() {
     togliEvento();
-    salva({ stato: "aperta", giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false, confermaTesto: null, trovatoTesto: null,
+    // Fissata con chi si era unito su TC Matchmaking: là la conferma si toglie; e i match di là tornano aperti.
+    if (p.tcFissato && String(p.con || "").startsWith("tc:")) azioneTc({ azione: "sconferma", id: p.tcFissato, chi: p.con.slice(3) });
+    if (idsTc().length) chiudiTc("aperto");
+    salva({ stato: "aperta", giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false, confermaTesto: null, trovatoTesto: null, tcFissato: null,
       inviti: p.inviti.map((i) => (i.pid === p.con ? { ...i, stato: "mandato", confermato: false } : i.stato === "avvisato" ? { ...i, stato: "mandato" } : i)) });
     toast("Partita riaperta");
   }
@@ -668,6 +842,27 @@ export function apriPartita(p0) {
           el("button.pillola", { type: "button", onclick: () => { chiede = null; disegna(); } }, "annulla"))) : null);
   }
 
+  /** Sulla bacheca di TC Matchmaking: per ogni orario messo là, chi si è unito; da fissare, «Conferma» fissa la partita con lui. */
+  function sezioneTc() {
+    if (!idsTc().length) return [];
+    const letti = tcDiQui();
+    const righe = (p.tc || []).map((x) => {
+      const m = letti.find((y) => y.id === x.id);
+      const quando_ = orarioBreve({ giorno: x.giorno, ora: x.ora });
+      if (!m) return el("div.riga", { "data-tc": x.id }, el("div.testo", {}, el("b", {}, quando_), el("span", {}, tc.match ? "non c'è più su TC Matchmaking" : tc.errore || "leggo…")));
+      const attesa = m.adesioni.filter((a) => !a.confermato);
+      return el("div.riga.tennis__invito", { "data-tc": x.id },
+        el("div.testo", {}, el("b", {}, quando_), el("span", {}, tcInFrase(m).sotto)),
+        !fissata() && m.stato === "aperto" && attesa.length ? el("div.tennis__parole.tennis__parole--sotto", {}, ...attesa.map((a) => el("button.tennis__parola.tennis__parola--accento", {
+          type: "button", "data-conferma-tc": a.chi,
+          onclick: async () => {
+            if (!(await azioneTc({ azione: "conferma", id: m.id, chi: a.chi }))) return;
+            fissa(`tc:${a.chi}`, { giorno: m.giorno, ora: m.dalle }, { nome: a.nome, tcId: m.id });
+          } }, icon("spunta"), `Gioca con ${nomeProprio(a.nome)}`))) : null);
+    });
+    return [fascia("Sulla bacheca di TC Matchmaking", appTc() ? el("a", { href: appTc(p.tc[0].giorno), target: "_blank", rel: "noopener" }, "apri") : null), ...righe];
+  }
+
   function disegna() {
     const fuori = stato.giocatori.filter((g) => !p.inviti.some((i) => i.pid === g.id));
     const campi = stato.prefs.sito ? el("a.riga__link", { href: stato.prefs.sito, target: "_blank", rel: "noopener" }, "Apri il sito dei campi", icon("freccia")) : null;
@@ -679,7 +874,8 @@ export function apriPartita(p0) {
         el("div.testo", {}, el("b", {}, p.campo ? "Campo prenotato" : "Campo da prenotare"), campi),
         el("button.spunta", { type: "button", class: p.campo ? "on" : "", "aria-label": p.campo ? "Campo non ancora prenotato" : "Segna il campo come prenotato", "aria-pressed": p.campo ? "true" : "false" },
           p.campo ? icon("spunta") : null)) : null,
-      fascia("Inviti"),
+      ...sezioneTc(),
+      p.inviti.length ? fascia("Inviti") : null,
       ...p.inviti.map(rigaInvito),
       !fissata() && fuori.length ? el("div.campo", { style: "margin-top:14px" }, el("label", {}, "Invita anche"),
         el("div.segmenti", { style: "padding-top:0;flex-wrap:wrap" }, ...perInvito(fuori, stato.partite).map((g) => el("button.pillola", { type: "button", "data-aggiungi": g.id,
@@ -740,6 +936,7 @@ export function apriPartita(p0) {
     },
   });
   disegna();
+  if (idsTc().length) leggiTc(() => { if (sheet.aperto()) disegna(); });
   return sheet;
 }
 
@@ -749,6 +946,9 @@ const aChi = (nome) => { const n = nomeProprio(nome); return `${/^a/i.test(n) ? 
 
 function eliminaPartita(p, togliEvento) {
   remove(PARTITE, p.id);
+  // Anche i match messi sulla bacheca di TC Matchmaking (chi si era unito riceve un avviso): con «Annulla» la partita
+  // torna, ma senza di loro.
+  if (p.tc?.length) { azioneTc({ azione: "elimina", ids: p.tc.map((x) => x.id) }).then(() => leggiTc(() => ridisegnaPagina?.(), true)); p = { ...p, tc: null, tcFissato: null }; }
   if (p.evento?.id) { togliEvento(); toast("Partita eliminata, anche dal calendario"); return; }
   const { id: _id, ownerUid, householdId, visibility, createdAt, updatedAt, ...dati } = p;
   toast("Partita eliminata", { ms: 5000, azione: { label: "Annulla", fn: () => create(PARTITE, dati, VIS.PRIVATE) } });
@@ -763,7 +963,7 @@ export function mount(container) {
   const corpo = el("div");
   const piu = fab("Voglio giocare", () => {
     if (scheda === "giocatori") { apriGiocatore(); return; }
-    if (!stato.giocatori.length) { scegli("giocatori"); toast("Prima aggiungi chi gioca con te"); apriGiocatore(); return; }
+    if (!stato.giocatori.length && !stato.prefs.tc) { scegli("giocatori"); toast("Prima aggiungi chi gioca con te"); apriGiocatore(); return; }
     apriVoglio();
   });
   contesto(container, "");
@@ -775,9 +975,14 @@ export function mount(container) {
     const fatta = passata(p);
     const fissata = p.stato === "fissata";
     const titolo = fissata ? `${cap(oraInFrase(p.ora))} con ${nomeProprio(p.conNome)}` : (p.orari || []).map(orarioBreve).join(" · ");
+    // Messa anche sulla bacheca di TC Matchmaking: chi si è unito di là.
+    const suTc = !fissata && !fatta && p.tc?.length ? (() => {
+      const nomi = (tc.match || []).filter((m) => p.tc.some((x) => x.id === m.id)).flatMap((m) => m.adesioni.filter((a) => !a.confermato).map((a) => nomeProprio(a.nome)));
+      return nomi.length ? `su TC: ${elencoNomi([...new Set(nomi)])} ${nomi.length === 1 ? "si unisce" : "si uniscono"}` : "sulla bacheca di TC";
+    })() : null;
     const sotto = fissata
       ? [p.luogo || null, fatta ? null : p.campo ? "campo prenotato" : "campo da prenotare"].filter(Boolean).join(" · ")
-      : fatta ? "non fissata" : invitiInFrase(p);
+      : fatta ? "non fissata" : [invitiInFrase(p) || null, suTc].filter(Boolean).join(" · ");
     return el("div.riga.riga--task.riga--a-capo", { "data-id": p.id, "data-stato": p.stato, onclick: () => apriPartita(p) },
       colonnaGiorno(q),
       el("div.testo", {}, el("b", {}, titolo), sotto ? el("span", { class: fissata && !fatta && !p.campo ? "tardi" : "" }, sotto) : null),
@@ -827,6 +1032,23 @@ export function mount(container) {
             el("small", {}, `${colonnaBreve(d)} ${d.getDate()}`), el("b", {}, x.ora)); }))) : null)];
   }
 
+  /** I tuoi match di TC Matchmaking che non vengono da una partita di qui (proposti di là, o a cui ti sei unito). */
+  function matchTc() {
+    if (!stato.prefs.tc) return [];
+    leggiTc(() => { if (container.isConnected) render(); });
+    if (!tc.match) return tc.errore || tc.inLettura ? [fascia("Su TC Matchmaking"), el("div.riga", { "data-tc-stato": "" }, el("div.testo", {}, el("span", {}, tc.errore ? `Non letti: ${tc.errore}.` : "Leggo TC Matchmaking…")))] : [];
+    const diQui = new Set(stato.partite.flatMap((p) => (p.tc || []).map((x) => x.id)));
+    const ora = new Date();
+    const loro = tc.match.filter((m) => !diQui.has(m.id) && inizioTc(m) > ora && (m.stato === "aperto" || m.adesioni.some((a) => a.confermato) || m.ruolo !== "autore"));
+    if (!loro.length) return [];
+    return [fascia("Su TC Matchmaking", appTc() ? el("a", { href: appTc(), target: "_blank", rel: "noopener" }, "apri") : null),
+      ...loro.map((m) => { const f = tcInFrase(m);
+        return el("div.riga.riga--task.riga--a-capo", { "data-tc": m.id, onclick: () => apriMatchTc(m, render) },
+          colonnaGiorno(inizioTc(m)),
+          el("div.testo", {}, el("b", {}, f.titolo), el("span", { class: f.daFare ? "tardi" : "" }, f.sotto)),
+          icon("freccia", "riga__freccia")); })];
+  }
+
   function partite() {
     const perData = (a, b) => (quandoPartita(a)?.getTime() || 0) - (quandoPartita(b)?.getTime() || 0);
     const vive = stato.partite.filter((p) => !passata(p)).sort(perData);
@@ -835,13 +1057,14 @@ export function mount(container) {
     const vecchie = stato.partite.filter((p) => passata(p)).sort((a, b) => perData(b, a)).slice(0, 12);
     return [
       ...quadro(),
-      !vive.length && dati.ha("partite") ? vuoto("Nessuna partita in vista", stato.giocatori.length
+      !vive.length && dati.ha("partite") && !(stato.prefs.tc && tc.match?.length) ? vuoto("Nessuna partita in vista", stato.giocatori.length
         ? "Tocca + e scegli quando: i messaggi sono già scritti."
         : "Comincia dalla scheda Giocatori: aggiungi chi gioca con te.") : null,
       fissate.length ? fascia("In programma") : null,
       ...fissate.map(rigaPartita),
       aperte.length ? fascia("Da fissare") : null,
       ...aperte.map(rigaPartita),
+      ...matchTc(),
       vecchie.length ? fascia("Passate") : null,
       ...vecchie.map(rigaPartita),
       fascia("Abitudini"),
@@ -852,6 +1075,10 @@ export function mount(container) {
       el("div.riga.riga--a-capo", { "data-id": "circolo", onclick: () => apriCircolo(render) },
         el("div.pallino", {}, icon("racchetta")),
         el("div.testo", {}, el("b", {}, "Il circolo"), el("span", {}, stato.prefs.circolo ? "collegato: vedi i campi liberi quando scegli l'ora" : "collega il sito dove prenoti per vedere i campi liberi")),
+        icon("freccia", "riga__freccia")),
+      el("div.riga.riga--a-capo", { "data-id": "tc", onclick: () => apriTc(render) },
+        el("div.pallino", {}, icon("persone")),
+        el("div.testo", {}, el("b", {}, "TC Matchmaking"), el("span", {}, stato.prefs.tc ? `collegato${stato.prefs.tc.bacheca ? ": «Voglio giocare» pubblica anche sulla bacheca" : ""}` : "collega l'app del circolo per vedere qui i tuoi match di là")),
         icon("freccia", "riga__freccia")),
       el("div.riga.riga--a-capo", { "data-id": "messaggi", onclick: () => apriMessaggi(render) },
         el("div.pallino", {}, icon("messaggio")),
@@ -891,8 +1118,9 @@ export function mount(container) {
   }
 
   container.append(schede, corpo, piu);
+  ridisegnaPagina = render;
   leggiAbitudini().then((p) => { stato.prefs = p; }).catch((e) => console.warn("tennis: abitudini", e)).finally(() => { dati.arriva("prefs"); render(); });
   const stop1 = watchVisible(GIOCATORI, {}, (docs) => { stato.giocatori = docs; dati.arriva("giocatori"); render(); });
   const stop2 = watchVisible(PARTITE, {}, (docs) => { stato.partite = docs; dati.arriva("partite"); render(); });
-  return () => { stop1(); stop2(); dati.ferma(); piu.remove(); };
+  return () => { stop1(); stop2(); dati.ferma(); piu.remove(); if (ridisegnaPagina === render) ridisegnaPagina = null; };
 }

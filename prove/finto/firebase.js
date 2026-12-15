@@ -257,8 +257,61 @@ async function campiFinti(data) {
   ]])) } };
 }
 
+// Function `matchmaking` finta (16/12), come il server (functions/index.js): TC Matchmaking si collega con il codice
+// «tcm:<progetto>:<32 caratteri>» (32 «x» → codice rifiutato). Collegato ci sono due match: uno tuo a cui si è unito
+// Luca, uno di Marco in cui sei confermato. Pubblicando, al primo match nuovo si unisce subito Anna. Le chiamate in
+// sessionStorage «finto.tc.chiamate».
+const giornoTra = (n) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+async function matchmakingFinto(data) {
+  await new Promise((r) => setTimeout(r, 100));
+  const errore = (testo, code, motivo) => Object.assign(new Error(testo), { code: `functions/${code}`, details: { motivo } });
+  const chiamate = JSON.parse(sessionStorage.getItem("finto.tc.chiamate") || "[]");
+  chiamate.push(data);
+  sessionStorage.setItem("finto.tc.chiamate", JSON.stringify(chiamate));
+  let st = JSON.parse(sessionStorage.getItem("finto.tc") || "null");
+  const salva = () => sessionStorage.setItem("finto.tc", JSON.stringify(st));
+  const m = (id, x) => ({ id, giorno: giornoTra(2), dalle: "18:30", alle: "19:30", tipo: "singolare", campo: "", nota: "", stato: "aperto", prenotato: false, posti: 1, ruolo: "autore", autore: null, adesioni: [], ...x });
+  if (data.azione === "collega") {
+    const c = /^tcm:([a-z][a-z0-9-]{3,38}[a-z0-9]):([A-Za-z0-9_-]{32})$/.exec(data.codice || "");
+    if (!c) throw errore("Il codice comincia con «tcm:»", "invalid-argument", "forma");
+    if (c[2] === "x".repeat(32)) throw errore("Codice non valido o revocato", "permission-denied", "codice");
+    st = { progetto: c[1], n: 0, match: [
+      m("m-luca", { adesioni: [{ chi: "u-luca", nome: "Luca Rossi", confermato: false, quando: 1, messaggio: "Ci sto!" }] }),
+      m("m-marco", { giorno: giornoTra(3), dalle: "20:00", alle: "21:00", ruolo: "confermato", autore: "Marco Bianchi", campo: "Campo 4", adesioni: [{ chi: "io", nome: "Mattia", confermato: true, quando: 2 }] }),
+    ] };
+    salva();
+    return { data: { collegato: true, nome: "Mattia Forni", progetto: c[1], app: `https://${c[1]}.web.app/` } };
+  }
+  if (data.azione === "scollega") { sessionStorage.removeItem("finto.tc"); return { data: { collegato: false } }; }
+  if (!st) throw errore("TC Matchmaking non è collegato", "failed-precondition", "collegamento");
+  const trova = (id) => st.match.find((x) => x.id === id);
+  if (data.azione === "miei") return { data: { match: st.match, app: `https://${st.progetto}.web.app/`, progetto: st.progetto } };
+  if (data.azione === "pubblica") {
+    const pubblicati = data.orari.map((o) => {
+      const id = `m-dd-${++st.n}`;
+      st.match.push(m(id, { giorno: o.giorno, dalle: o.ora, alle: o.ora, campo: o.campo || "", adesioni: st.n === 1 ? [{ chi: "u-anna", nome: "Anna Verdi", confermato: false, quando: 3 }] : [] }));
+      return { id, giorno: o.giorno, ora: o.ora };
+    });
+    salva();
+    return { data: { pubblicati, errori: [] } };
+  }
+  if (data.azione === "stato") { for (const id of data.ids) if (trova(id)) trova(id).stato = data.stato; salva(); return { data: {} }; }
+  if (data.azione === "elimina") { st.match = st.match.filter((x) => !data.ids.includes(x.id)); salva(); return { data: {} }; }
+  if (data.azione === "conferma" || data.azione === "sconferma") {
+    const x = trova(data.id);
+    const a = x?.adesioni.find((y) => y.chi === data.chi);
+    if (!a) throw errore("Questa persona non si è unita al match", "failed-precondition", "stato");
+    a.confermato = data.azione === "conferma";
+    x.stato = x.adesioni.filter((y) => y.confermato).length >= x.posti ? "chiuso" : "aperto";
+    salva();
+    return { data: {} };
+  }
+  throw errore("Azione sconosciuta", "invalid-argument", "dati");
+}
+
 export function httpsCallable(_f, name) {
   if (name === "campi") return campiFinti;
+  if (name === "matchmaking") return matchmakingFinto;
   if (name === "bank") return bankFinto;
   if (name === "avvisa") return async (data) => ({ data: avvisaFinto(data) });
   if (name === "prodotto") return prodottoFinto;

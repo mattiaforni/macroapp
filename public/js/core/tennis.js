@@ -78,6 +78,9 @@ export function abitudini(t) {
     messaggi: messaggi(x.messaggi),
     // Il sito del circolo collegato (15/12): con che utente, e i campi che non contano (il muro, quello all'aperto d'inverno).
     circolo: x.circolo && typeof x.circolo === "object" ? { utente: String(x.circolo.utente || ""), esclusi: Array.isArray(x.circolo.esclusi) ? x.circolo.esclusi.map(String) : [] } : null,
+    // TC Matchmaking collegato (16/12): con che nome, su quale progetto (il codice lo tiene il server), e se «Voglio
+    // giocare» pubblica anche sulla bacheca (assente = sì).
+    tc: x.tc && typeof x.tc === "object" && x.tc.progetto ? { nome: String(x.tc.nome || ""), progetto: String(x.tc.progetto), bacheca: x.tc.bacheca !== false } : null,
   };
 }
 
@@ -351,3 +354,23 @@ export function prossimiCampi({ prefs, eventi = [], campiDel, da = new Date(), g
   }
   return esito;
 }
+
+// ───────────── TC Matchmaking (16/12) ─────────────
+
+/** I match di TC Matchmaking (come li dà la function `matchmaking`, azione «miei») in parole. */
+export const inizioTc = (m) => new Date(`${m.giorno}T${m.dalle}:00`);
+export const elencoNomi = (nomi) => (nomi.length > 1 ? `${nomi.slice(0, -1).join(", ")} e ${nomi.at(-1)}` : nomi[0] || "");
+/** «Il tuo match» · «con Marco» · e sotto a che punto è: chi si è unito, chi è confermato, cosa resta da fare. */
+export function tcInFrase(m) {
+  const confermati = m.adesioni.filter((a) => a.confermato).map((a) => nomeProprioTc(a.nome));
+  const attesa = m.adesioni.filter((a) => !a.confermato).map((a) => nomeProprioTc(a.nome));
+  if (m.ruolo !== "autore") {
+    return { titolo: `${m.dalle} · match di ${nomeProprioTc(m.autore)}`, sotto: m.ruolo === "confermato" ? "confermato: giocate insieme" : "ti sei unito: aspetti la conferma", daFare: false };
+  }
+  const titolo = `${m.dalle} · il tuo match${m.tipo === "doppio" ? " di doppio" : ""}`;
+  if (confermati.length >= m.posti) return { titolo, sotto: `confermato con ${elencoNomi(confermati)}`, daFare: false };
+  if (attesa.length) return { titolo, sotto: `${elencoNomi(attesa)} ${attesa.length === 1 ? "si unisce" : "si uniscono"}: da confermare`, daFare: true };
+  if (confermati.length) return { titolo, sotto: `confermato con ${elencoNomi(confermati)} · ne cerchi ancora ${m.posti - confermati.length}`, daFare: false };
+  return { titolo, sotto: m.stato === "chiuso" ? "chiuso" : "nessuno si è ancora unito", daFare: false };
+}
+const nomeProprioTc = (n) => String(n || "").trim().split(/\s+/)[0] || "Un socio";
