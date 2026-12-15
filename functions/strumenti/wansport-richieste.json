@@ -1,20 +1,10 @@
 {
   "solo": true,
   "cerca": [
-    "caricaSezione:function|1",
-    "caricaSezione=function|1",
-    "caricaPannelloPrenotazioni:function|1",
-    "trigger(\"caricaPannelloPrenotazioni\"|1",
-    "on(\"caricaPannelloPrenotazioni\"|1",
-    "isWannaplay:this.isWannaplay|1",
-    "data-tslot|1",
-    "slot-libero|1",
-    "MODALITA_VISTA_SINGOLA_RISORSA=|1"
+    "aggiornaPannello=function|1|0|4200",
+    ".immagine_sport_top_griglia\").hide()|1|3000|100",
+    "aggiornaPannelloPrenotazioniRisorsa=function|1|0|1500",
+    "bindingPannello=function|1|0|1800"
   ],
-  "richieste": [
-    { "nota": "pannello prenotazioni", "percorso": "/index.php?option=com_wansport&task=prenotazioni.caricaPannelloPrenotazioni&format=raw", "lungo": true },
-    { "nota": "pannello prenotazioni, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.caricaPannelloPrenotazioni&format=raw&filtroData={oggi+1}&dataSelezionata={oggi+1}", "lungo": true },
-    { "nota": "finestra temporale", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getFinestraTemporalePerSport&format=raw" },
-    { "nota": "organizzazioni: avvio", "percorso": "/index.php?option=com_wansport&task=eventorganization.initEventOrganizationsFinder&format=raw" }
-  ]
+  "richieste": []
 }

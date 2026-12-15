@@ -254,12 +254,12 @@ if (iRichieste > 0) {
   } catch (e) { scrivi("", `(richieste non leggibili: ${e.message})`); }
   // Codice del sito (uguale per tutti, nessun dato): dove compare ciascun testo, col codice attorno. «testo|N» = le prime N volte.
   for (const voce of cerca) {
-    const [ago, quante = "2"] = String(voce).split("|");
+    const [ago, quante = "2", prima = "250", dopo = "1300"] = String(voce).split("|"); // «testo|volte|caratteri prima|dopo»
     let trovati = 0;
     for (const [percorso, js] of testiScript) {
       for (let i = js.indexOf(ago); i >= 0 && trovati < Number(quante); i = js.indexOf(ago, i + ago.length)) {
         trovati++;
-        scrivi("", `== cerca «${ago}» [${percorso.split("/").pop()} @${i}] ==`, js.slice(Math.max(0, i - 250), i + 1300).replace(/\s+/g, " "));
+        scrivi("", `== cerca «${ago}» [${percorso.split("/").pop()} @${i}] ==`, js.slice(Math.max(0, i - Number(prima)), i + Number(dopo)).replace(/\s+/g, " "));
       }
     }
     if (!trovati) scrivi("", `== cerca «${ago}» == non trovato`);
