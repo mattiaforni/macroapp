@@ -80,6 +80,7 @@ async function semina() {
     await setDoc(doc(f, "tennis_account", mA), { ownerUid: mA, sito: "https://circolo.wansport.com", utente: "mattia", password: "segreta" });
     await setDoc(doc(f, "consumi", `${mA}_202611`), { ownerUid: mA, mese: "2026-11", claude: { usd: 1.2, chiamate: 10 } });
     await setDoc(doc(f, "consumi", `${gA}_202611`), { ownerUid: gA, mese: "2026-11", claude: { usd: 0.4, chiamate: 3 } });
+    await setDoc(doc(f, "mcp_registro", "azioneM"), { ownerUid: mA, householdId: A, strumento: "scrivi_task", riassunto: "Task aggiunto", passi: [{ op: "crea", coll: "tasks", id: "x" }], creato: Timestamp.now() });
     await setDoc(doc(f, "domande", "domandaM"), base(mA, A, "private", { tipo: "domanda", stato: "fatta", turni: [{ domanda: "Quanto ho speso?", at: Timestamp.now() }], passi: [] }));
   });
 }
@@ -302,6 +303,15 @@ await caso("mcp_clienti, mcp_codici, mcp_token: solo il server (connettore per c
     await no(setDoc(doc(db(mA), c, "x"), { uid: mA, tipo: "accesso", scade: Date.now() + 3600e3 }));
     await no(getDocs(query(collection(db(mA), c), where("uid", "==", mA))));
   }
+});
+await caso("mcp_registro: lo legge chi ha fatto quelle scritture dalla chat, lo scrive solo il server", async () => {
+  await si(getDoc(doc(db(mA), "mcp_registro", "azioneM")));
+  await si(getDocs(query(collection(db(mA), "mcp_registro"), where("ownerUid", "==", mA))));
+  await no(getDoc(doc(db(gA), "mcp_registro", "azioneM")));
+  await no(getDoc(doc(db(bB), "mcp_registro", "azioneM")));
+  await no(setDoc(doc(db(mA), "mcp_registro", "nuova"), { ownerUid: mA, passi: [] }));
+  await no(updateDoc(doc(db(mA), "mcp_registro", "azioneM"), { annullata: true }));
+  await no(deleteDoc(doc(db(mA), "mcp_registro", "azioneM")));
 });
 await caso("una collezione non prevista è chiusa", async () => {
   await no(getDoc(doc(db(mA), "qualcosa", "x")));

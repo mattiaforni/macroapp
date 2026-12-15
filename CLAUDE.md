@@ -40,7 +40,9 @@ Documenti: `docs/ARCHITETTURA.md` (come funziona e perché), `docs/MODELLO-DATI.
   - `backupSettimanale` (lunedì 3:17: export di Firestore nel bucket `macroapp-b9bd0-backup`, `src/backup.js`;
     ripristino con il flusso Ripristino, docs/ARCHITETTURA.md, Backup);
   - `mcp` (22/11): connettore per claude.ai su `/mcp` (Hosting), OAuth col login di Firebase (`/collega-claude`),
-    strumenti di Chiedi e `proponi` (anche «nota», dal 29/11 «ricetta», dal 1/12 «congedo»): solo proposte (`src/mcp.js`; README).
+    strumenti di Chiedi (dal 15/12 tutte le sezioni, `src/letture.js`); dal 15/12 scrive da sé task, lista, spese, note,
+    progetti, manuale (`src/azioni.js`, registro `mcp_registro` e `annulla`); `proponi` per eventi, note nuove, ricette,
+    congedi (`src/mcp.js`; README).
 - **Pubblicazione**: push su `main` → `.github/workflows/deploy.yml` fa girare le prove (`prove.yml`: functions,
   regole di Firestore sull'emulatore, flusso dell'app in Chromium) e, solo se passano, pubblica hosting, regole, indici e
   functions (secret `FIREBASE_SERVICE_ACCOUNT`) e prepara il bucket dei backup. Prove non passate → niente pubblicazione,
@@ -150,6 +152,10 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
    (`journal_entries.riepilogo`, deciso da Mattia il 23/10), il titolo e le persone nominate di ogni nota
    (`titolo`, `persone`, richiesta di Mattia del 29/10; una persona taggata non entra in rubrica).
    La sintesi del progetto invece passa dalla conferma (scelta di Mattia, 26/10).
+   **Il connettore di claude.ai scrive da sé** (15/12, scelta di Mattia: in chat il permesso lo chiede già Claude), con
+   registro e annulla; Chiedi e l'agente del Diario no.
+   **Sezione o collezione nuova → anche nel connettore**: strumento di lettura (`src/letture.js`), se serve di scrittura
+   (`src/azioni.js`), e la collezione in `COPERTURA` (`src/mcp.js`): la prova del connettore si ferma se manca.
 6. Mai nel repo chiavi o dati personali.
 7. **Cronache in `docs/STORIA.md`**: cosa si è fatto, scelto e scoperto in un lavoro si aggiunge in fondo a STORIA.md,
    sotto il giorno (stile delle voci che ci sono). In CLAUDE.md non si scrivono cronache: si aggiornano solo la mappa,
@@ -227,6 +233,7 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
 - Ricerca nel Diario: lente in testata (scelta A del 14/11, scartati campo fisso in cima e pillola «Cerca»); toccare una
   persona nel foglio di lettura porta alle sue note (la scheda in rubrica da lì).
 - Partite: giorno e ora «un giorno alla volta» (15/12, scartato «tutto in elenco»); risposte «Disponibile» / «No» con l'icona.
+- Connettore di claude.ai: scrittura diretta con registro e annulla («strada 2», 15/12), non solo proposte.
 - WhatsApp: i messaggi li manda sempre la persona, un tocco ciascuno (14/12): niente invio automatico dal suo numero
   (API Business = altro numero; librerie non ufficiali = rischio di blocco).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
@@ -242,6 +249,9 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
   condivisa o no; copia dopo una nota; «Apri come documento»; foto; documento cambiato e fermo 30 minuti → proposte;
   Chiedi su un documento. Consenso OAuth «In produzione» (Google Auth Platform → Pubblico).
 - **Connettore claude.ai** (22/11): aggiunto (README); in chat dal telefono; una lezione importata come nota proposta.
+- **Connettore che scrive** (15/12): spento e riacceso in chat dopo il deploy (strumenti nuovi); l'indice di
+  `mcp_registro` costruito; una spesa, un task e una voce in lista scritti dalla chat e la notifica all'altra persona;
+  «annulla»; che Claude chieda il permesso prima di scrivere; `campi_liberi` e `profilo` sui dati veri.
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
@@ -294,5 +304,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - Note condivise, casi scoperti (7/11): un progetto condiviso reso privato rende private le note dell'altra persona solo al
   suo prossimo allineamento; foto aggiunte da una versione vecchia a una nota già condivisa restano private.
 - Account di accesso (Firebase Authentication) non coperti dal backup.
-- Connettore: scollegarlo dall'app (oggi da Claude; un token di rinnovo vale 60 giorni).
+- Connettore: scollegarlo dall'app (oggi da Claude; un token di rinnovo vale 60 giorni). Prossimi passi (15/12):
+  calendario scritto dal server (oggi `proponi`), Partite e proposte da accettare in chat, ricette e congedi diretti, note
+  nuove dirette con l'analisi, il registro visibile nell'app. **Assistente dentro l'app** sullo stesso motore (Chiedi che
+  agisce di più, sui crediti API): Mattia lo vuole; da decidere con lui se scrive subito con «Annulla» o con la conferma.
 - Cucina: mandare le ricette del progetto «cucina» di Claude col connettore; categorie e foto, se Mattia le vuole.

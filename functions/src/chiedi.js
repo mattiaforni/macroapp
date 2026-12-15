@@ -25,6 +25,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { MODELLI } from "./ai/claude.js";
 import { registra as registraConsumo, somma } from "./consumi.js";
 import { normalizza } from "./google/contatti.js";
+import { STRUMENTI_IN_PIU, PASSI_IN_PIU, lettureDi } from "./letture.js";
+import { azioniDi } from "./azioni.js";
 
 const URL = "https://api.anthropic.com/v1/messages";
 const GIRI_MAX = 8;               // chiamate al modello per domanda (ogni giro può usare più strumenti)
@@ -85,6 +87,8 @@ const STRUMENTI = [
     input_schema: { type: "object", properties: { progetto: { type: "string", description: "Nome del progetto." } }, required: ["progetto"] } },
   { name: "leggi_documento", description: "Il testo di un documento di Drive di un progetto, dal suo codice (es. d2), trovato con lo strumento documenti.",
     input_schema: { type: "object", properties: { codice: { type: "string" } }, required: ["codice"] } },
+  // 15/12: le sezioni che mancavano (src/letture.js).
+  ...STRUMENTI_IN_PIU,
 ];
 
 /** Gli strumenti di sola lettura, anche per il connettore MCP (src/mcp.js). */
@@ -117,20 +121,23 @@ const PROPONI = {
 /**
  * `proponi` per il connettore MCP di claude.ai (22/11): in più il tipo «nota», una nota del diario da aggiungere (anche
  * una lezione passata, con il suo giorno: l'import dello storico dalle chat), che confermata l'agente legge come le altre.
+ * Dal 15/12 il connettore propone solo questi tipi: il resto lo scrive da sé (src/azioni.js).
  */
+export const TIPI_MCP = ["evento", "evento_modifica", "nota", "ricetta", "congedo"];
 export const PROPONI_MCP = {
   ...PROPONI,
-  description: "Propone un'azione nell'app «Debiti e Doveri»: compare tra le cose da confermare (pagina Proposte e, per un progetto, la sua pagina) e la persona la conferma con la spunta o la scarta: niente cambia senza di lei. Una chiamata per azione. Per un task da segnare fatto o da spostare e per un evento da modificare usa il codice trovato con gli strumenti task o eventi. Per una nota del diario (anche una lezione passata da importare) usa tipo «nota» con il testo, il giorno e il progetto.",
+  description: "Propone un'azione nell'app «Debiti e Doveri» per ciò che la chat non scrive da sé: un evento del calendario (nuovo o da modificare), una nota nuova del diario, una ricetta, i dati dei congedi. Compare tra le cose da confermare (pagina Proposte e, per un progetto, la sua pagina) e la persona la conferma o la scarta: niente cambia senza di lei. Una chiamata per azione. Per un evento da modificare usa il codice trovato con lo strumento eventi. Per task, lista, spese, manuale, progetti e note che ci sono già usa gli strumenti scrivi_….",
   input_schema: { ...PROPONI.input_schema, properties: {
     ...PROPONI.input_schema.properties,
-    tipo: { ...PROPONI.input_schema.properties.tipo, enum: [...PROPONI.input_schema.properties.tipo.enum, "nota", "ricetta", "congedo"],
-      description: `${PROPONI.input_schema.properties.tipo.description} nota: una nota del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative). congedo: i dati del piano dei congedi per una nascita (sezione Congedi): giorno = la nascita, prevista o avvenuta; dipendente; integrazione; reddito facoltativo. Se il piano c'è già, confermata ne corregge i dati (le cose spuntate restano).` },
-    giorno: { ...PROPONI.input_schema.properties.giorno, description: `${PROPONI.input_schema.properties.giorno.description} congedo: il giorno della nascita, previsto o vero.` },
+    tipo: { type: "string", enum: TIPI_MCP,
+      description: "evento: un evento nuovo nel calendario della casa (testo = titolo, giorno, ora, luogo); evento_modifica: cambia giorno, ora, titolo o luogo di un evento che c'è (codice). nota: una nota nuova del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative). congedo: i dati del piano dei congedi per una nascita (sezione Congedi): giorno = la nascita, prevista o avvenuta; dipendente; integrazione; reddito facoltativo. Se il piano c'è già, confermata ne corregge i dati (le cose spuntate restano)." },
+    codice: { type: "string", description: "evento_modifica: il codice dell'evento (e:…)." },
+    giorno: { type: "string", description: "AAAA-MM-GG. evento: il giorno; evento_modifica: il giorno nuovo (vuoto se non cambia); nota: il giorno in cui è successo; congedo: il giorno della nascita, previsto o vero." },
     titolo: { type: "string", description: "nota: il titolo, una riga (facoltativo)." },
-    testo: { ...PROPONI.input_schema.properties.testo, description: `${PROPONI.input_schema.properties.testo.description} nota: il testo intero della nota. ricetta: il nome della ricetta.` },
-    progetto: { ...PROPONI.input_schema.properties.progetto, description: "task e nota: il nome di un progetto che c'è (facoltativo)." },
-    note: { ...PROPONI.input_schema.properties.note, description: "task e manuale: note (facoltative). ricetta: consigli e varianti (facoltativi)." },
-    condivisa: { ...PROPONI.input_schema.properties.condivisa, description: `${PROPONI.input_schema.properties.condivisa.description} Una ricetta è della casa, salvo condivisa = false.` },
+    testo: { type: "string", description: "evento: il titolo; evento_modifica: il titolo nuovo (vuoto se non cambia); nota: il testo intero della nota; ricetta: il nome della ricetta." },
+    progetto: { type: "string", description: "nota: il nome di un progetto che c'è (facoltativo)." },
+    note: { type: "string", description: "ricetta: consigli e varianti (facoltativi)." },
+    condivisa: { type: "boolean", description: "Una ricetta è della casa, salvo condivisa = false." },
     // 29/11: i campi della ricetta, gli stessi della ricetta che Claude mostra in chat (porzioni di base, ingredienti con
     // quantità e unità, passi con il tempo): l'app adatta le dosi alle porzioni scelte.
     descrizione: { type: "string", description: "ricetta: una riga che la descrive (facoltativa)." },
@@ -168,7 +175,7 @@ function passoDi(nome, x = {}) {
     case "documenti": return x.progetto ? `Guardo i documenti di ${x.progetto}` : "Guardo i documenti";
     case "leggi_documento": return "Leggo un documento";
     case "proponi": return "Preparo un'azione da confermare";
-    default: return "Cerco";
+    default: return PASSI_IN_PIU[nome] || "Cerco";
   }
 }
 
@@ -180,7 +187,7 @@ function passoDi(nome, x = {}) {
  * persona vede. `conNota`: `proponi` accetta anche il tipo «nota»; `conRicetta` (29/11): anche il tipo «ricetta»;
  * `conCongedo` (1/12): anche il tipo «congedo», i dati del piano dei congedi.
  */
-export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, tokenPer = null, casa = {}, utente = {}, stabili = false, conNota = false, conRicetta = false, conCongedo = false }) {
+export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, tokenPer = null, casa = {}, utente = {}, stabili = false, conNota = false, conRicetta = false, conCongedo = false, scrive = false, soloTipi = null, wansport = null, avvisa = null }) {
   const fonti = new Map();
   const conta = {};
   const documentiVisti = new Map(); // codice → { f, p } (per leggi_documento)
@@ -197,7 +204,8 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
     return c;
   };
   const chi = (u) => (u === uid ? "tu" : s(nomi[u]).split(" ")[0] || "l'altra persona");
-  const TIPO_CODICE = { n: "nota", t: "task", e: "evento", d: "documento", s: "spesa", v: "voce", p: "progetto", r: "ricetta" };
+  const TIPO_CODICE = { n: "nota", t: "task", e: "evento", d: "documento", s: "spesa", v: "voce", p: "progetto", r: "ricetta",
+    l: "lista", k: "ricorrente", g: "giocatore", m: "partita", b: "prodotto", a: "proposta" };
   /** La fonte di un codice: vista in questa chiamata o, con i codici stabili, ricostruita dal codice stesso. */
   const fonteDi = (c) => {
     const k = s(c).replace(/[[\]\s]/g, "");
@@ -273,8 +281,13 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
         data: giorno(x.date), descrizione: s(x.description), importo: euro(x.amount), categoria: s(x.category), pagata_da: chi(x.paidBy),
         divisa: x.split === "full" ? "tutta a carico dell'altro" : "a metà",
       }));
+      // Il saldo di adesso, su tutte le spese e i pareggi (come nella pagina Spese): quanto l'altra persona deve a chi chiede.
+      const quota = (x) => (x.split === "full" ? Number(x.amount) || 0 : (Number(x.amount) || 0) / 2);
+      const netto = Math.round(tutte.filter((x) => x.visibility === "shared").reduce((n, x) => n + (x.paidBy === uid ? quota(x) : -quota(x)), 0) * 100) / 100;
       return { numero: spese.length, totale: euro(tot(spese)), per_categoria: per(spese, (x) => s(x.category)), per_chi_ha_pagato: per(spese, (x) => chi(x.paidBy)),
-        pareggi: pareggi.length ? `${pareggi.length} per ${euro(tot(pareggi))}` : "nessuno", spese: elenco, ...(spese.length > 40 ? { nota: "Elenco limitato alle 40 più recenti; totali su tutte." } : {}) };
+        saldo_di_oggi: netto === 0 ? "in pari" : netto > 0 ? `l'altra persona ti deve ${euro(netto)}` : `devi ${euro(-netto)} all'altra persona`,
+        pareggi: pareggi.sort((x, y) => ms(y.date) - ms(x.date)).slice(0, 20).map((x) => ({ codice: codice("s", { tipo: "spesa", id: x.id, titolo: "Pareggio", sotto: `${giorno(x.date)} · ${euro(x.amount)}` }),
+          data: giorno(x.date), importo: euro(x.amount), restituiti_da: chi(x.paidBy) })), spese: elenco, ...(spese.length > 40 ? { nota: "Elenco limitato alle 40 più recenti; totali su tutte." } : {}) };
     },
     async task({ stato = "aperti", testo = "", progetto = "" }) {
       const prog = progetto ? await trovaProgetto(progetto) : null;
@@ -314,16 +327,18 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
       if (progetto) {
         const p = await trovaProgetto(progetto);
         if (!p) return { errore: `Nessun progetto si chiama «${progetto}».` };
-        return { codice: codice("p", { tipo: "progetto", id: p.id, titolo: p.name, sotto: "sintesi del progetto" }), nome: p.name, sintesi: s(p.sintesi).slice(0, 12000) || "(ancora senza sintesi)" };
+        return { codice: codice("p", { tipo: "progetto", id: p.id, titolo: p.name, sotto: "sintesi del progetto" }), nome: p.name, condiviso: p.visibility === "shared", di: chi(p.ownerUid),
+          archiviato: !!p.archived, colore: s(p.colore), istruzioni: s(p.istruzioni).slice(0, 4000), cartella_drive: s(p.cartella?.link), sintesi: s(p.sintesi).slice(0, 12000) || "(ancora senza sintesi)" };
       }
-      return { progetti: (await progetti()).filter((p) => !p.archived).map((p) => ({ nome: p.name, condiviso: p.visibility === "shared", istruzioni: !!s(p.istruzioni), sintesi: !!s(p.sintesi) })) };
+      return { progetti: (await progetti()).map((p) => ({ nome: p.name, condiviso: p.visibility === "shared", istruzioni: !!s(p.istruzioni), sintesi: !!s(p.sintesi), ...(p.archived ? { archiviato: true } : {}) })) };
     },
     async manuale({ testo = "" }) {
       const ps = parole(testo);
       const voci = (await visibili("manual_entries", "name", 800)).filter((v) => !ps.length || punteggio(`${v.name} ${v.category} ${v.notes} ${v.address}`, ps) > 0).slice(0, 20);
       return { voci: voci.map((v) => ({ codice: codice("v", { tipo: "voce", id: v.id, titolo: s(v.name), sotto: s(v.category) || (v.type === "person" ? "persona" : v.type === "info" ? "informazione" : "negozio") }),
         nome: s(v.name), tipo: v.type === "person" ? "persona" : v.type === "info" ? "informazione" : "negozio o artigiano", categoria: s(v.category),
-        telefono: s(v.phone), email: s(v.email), indirizzo: s(v.address), note: s(v.notes).slice(0, 800) })) };
+        telefono: s(v.phone), email: s(v.email), indirizzo: s(v.address), sito: s(v.url), note: s(v.notes).slice(0, 800), condivisa: v.visibility === "shared",
+        ...(Array.isArray(v.documenti) && v.documenti.length ? { documenti: v.documenti.map((d) => s(d.nome)) } : {}) })) };
     },
     // Le ricette della Cucina (29/11). Poche: intere, con le dosi per le porzioni di base e i nomi al posto dei riferimenti.
     async ricette({ testo = "" } = {}) {
@@ -350,6 +365,7 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
       const riassunto = s(x.riassunto).slice(0, 160);
       const testo = s(x.testo), g = s(x.giorno), ora = s(x.ora), luogo = s(x.luogo).slice(0, 120);
       if (!riassunto) return { errore: "Manca il riassunto." };
+      if (soloTipi && !soloTipi.includes(tipo)) return { errore: `Da qui «${tipo}» non si propone: usa lo strumento che scrive (scrivi_task, scrivi_lista, scrivi_spesa, scrivi_manuale).` };
       if (g && !(/^\d{4}-\d{2}-\d{2}$/.test(g) && giorno(new Date(`${g}T12:00:00Z`)) === g)) return { errore: "giorno: AAAA-MM-GG." };
       if (ora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(ora)) return { errore: "ora: HH:MM." };
       const casaSi = (cosa) => (hid ? null : { errore: `${cosa}: la persona non è in una casa.` });
@@ -510,11 +526,16 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
     },
     async lista() {
       if (!hid) return { da_comprare: [], comprate_di_recente: [] };
-      const voci = (await db.collection("shopping_items").where("householdId", "==", hid).where("visibility", "==", "shared").orderBy("createdAt", "desc").limit(500).get()).docs.map((d) => d.data());
-      return { da_comprare: voci.filter((v) => !v.done).map((v) => `${s(v.text)}${s(v.detail) ? ` (${s(v.detail)})` : ""}`),
-        comprate_di_recente: voci.filter((v) => v.done && v.boughtAt).sort((x, y) => ms(y.boughtAt) - ms(x.boughtAt)).slice(0, 25).map((v) => `${s(v.text)} (${giorno(v.boughtAt)})`) };
+      const voci = (await db.collection("shopping_items").where("householdId", "==", hid).where("visibility", "==", "shared").orderBy("createdAt", "desc").limit(500).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+      // Con il codice (15/12): serve a chi scrive (segnare comprata, correggere, togliere).
+      const voce = (v, sotto) => ({ codice: codice("l", { tipo: "lista", id: v.id, titolo: s(v.text), sotto }), cosa: s(v.text), ...(s(v.detail) ? { dettaglio: s(v.detail) } : {}) });
+      return { da_comprare: voci.filter((v) => !v.done).map((v) => ({ ...voce(v, "in lista"), ...(v.addedBy ? { messa_da: chi(v.addedBy) } : {}) })),
+        comprate_di_recente: voci.filter((v) => v.done && v.boughtAt).sort((x, y) => ms(y.boughtAt) - ms(x.boughtAt)).slice(0, 25).map((v) => ({ ...voce(v, `comprata il ${giorno(v.boughtAt)}`), comprata: giorno(v.boughtAt) })) };
     },
   };
+  // Le letture delle altre sezioni (src/letture.js) e, per il connettore, le scritture dirette (src/azioni.js).
+  const contesto = { db, uid, hid, casa, utente, nomi, stabili, visibili, codice, fonteDi, chi, giorno, ms, euro, parole, punteggio, progetti, nomeProgetto, trovaProgetto, wansport, avvisa };
+  Object.assign(esegui, lettureDi(contesto), scrive ? azioniDi(contesto) : {});
   return { fonti, esegui, proposte, nomi: STRUMENTI.map((t) => t.name) };
 }
 
