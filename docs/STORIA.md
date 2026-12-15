@@ -835,3 +835,16 @@ fila su sua richiesta, un passo per commit.
   «Il circolo» per collegarlo dall'app e dire quali campi contano (c'è un campo che è sempre libero e uno all'aperto:
   senza esclusione ogni ora risulterebbe «libera»), e in «Voglio giocare» sotto ogni ora «libero», «dalle 19:15» o
   «pieno». Solo letture: prenotare resta fuori finché non lo chiede lui. Resta l'avviso quando si libera un campo.
+
+## 16 dicembre
+
+- **Partite: quadro dei campi liberi, ora vera, veste «Tessere».** Mattia ha collegato il circolo dal telefono: «molto
+  bello, legge bene le ore». Tre richieste. (1) Scelte le 20, il campo c'era dalle 20:30 ma «Hai scelto» diceva «alle
+  20»: ora l'ora scelta diventa l'inizio vero del campo, anche nel messaggio e nella partita (un'ora scritta a mano resta
+  com'è). (2) In apertura di Partite un quadro con la prossima disponibilità nelle ore in cui gioca di solito:
+  «Prossimo campo libero» grande, poi i cinque successivi; un tocco apre «Voglio giocare» con quell'ora già scelta
+  (`prossimiCampi` in core/tennis.js; le ore con un impegno in calendario non contano). (3) Il design: «tutto un po'
+  troppo nero, le intestazioni non sono chiare, non capisco cosa posso cliccare», e l'app in generale «troppo
+  minimale». Tre vesti a confronto sulle stesse due schermate (A com'è, B Tessere, C Tabellone col giallo): ha scelto
+  **Tessere**, applicata a Partite e ai suoi fogli (classe `veste-tessere`, segno `.tessere-segno` nei fogli; scoperto
+  che `.tessere` era già la griglia della Lista). Il resto dell'app resta com'è finché non vede le altre sezioni.
