@@ -66,6 +66,31 @@ function forma(x, livello = 0) {
   return maschera(x);
 }
 
+/** Tutti i nodi a un percorso con «*» («dati.sedi.*.risorse.*.tslots.*»). */
+function nodi(x, passi) {
+  if (!passi.length) return [x];
+  if (x == null || typeof x !== "object") return [];
+  const [p, ...resto] = passi;
+  return (p === "*" ? Object.values(x) : [x[p]]).flatMap((y) => nodi(y, resto));
+}
+/** Di tanti oggetti uguali: ogni chiave, in quanti c'è e quali valori (mascherati) prende. Dice cosa distingue un'ora dall'altra. */
+function riassunto(elenco) {
+  const chiavi = new Map();
+  for (const o of elenco) {
+    if (!o || typeof o !== "object") continue;
+    for (const [k, v] of Object.entries(o)) {
+      const c = chiavi.get(k) || chiavi.set(k, { n: 0, valori: new Map() }).get(k);
+      c.n++;
+      const forma1 = JSON.stringify(v && typeof v === "object" ? (Array.isArray(v) ? (v.length ? [`${v.length} voci`, forma(v[0], 5)] : []) : forma(v, 5)) : maschera(v));
+      c.valori.set(forma1, (c.valori.get(forma1) || 0) + 1);
+    }
+  }
+  return [`${elenco.length} oggetti`, ...[...chiavi].map(([k, c]) => {
+    const v = [...c.valori].sort((a, b) => b[1] - a[1]);
+    return `  ${k} (${c.n}): ${v.slice(0, 8).map(([f, n]) => `${f.slice(0, 700)} ×${n}`).join(" | ")}${v.length > 8 ? ` | … ${v.length} valori` : ""}`;
+  })].join("\n");
+}
+
 // ───────────── Struttura di una pagina ─────────────
 const attr = (tag, nome) => new RegExp(`\\s${nome}\\s*=\\s*["']([^"']*)["']`, "i").exec(tag)?.[1] ?? null;
 const PRENOTA = /prenot|booking|slot|camp[oi]|court|calend|orari|planning|grigli|tabell|dispon|risors|timeline|sched/i;
@@ -280,7 +305,10 @@ if (iRichieste > 0) {
         let ramo = JSON.parse(risposta.testo);
         for (const passo of String(r.dentro || "").split(".").filter(Boolean)) ramo = ramo?.[passo];
         QUANTI = r.quanti || 3;
-        corpo = `JSON${r.dentro ? ` (${r.dentro})` : ""}: ${JSON.stringify(forma(ramo), null, 1)}`;
+        // «riassunto»: percorsi con «*»; di tutti gli oggetti trovati, le chiavi e i valori che prendono.
+        corpo = r.riassunto
+          ? [].concat(r.riassunto).map((q) => `${q}: ${riassunto(nodi(ramo, q.split(".")))}`).join("\n")
+          : `JSON${r.dentro ? ` (${r.dentro})` : ""}: ${JSON.stringify(forma(ramo), null, 1)}`;
         QUANTI = 3;
       }
       catch (e) { corpo = /<[a-z]/i.test(risposta.testo) ? strutturaHtml(risposta.testo, { base }) : `testo: ${maschera(risposta.testo.slice(0, 300))}`; }

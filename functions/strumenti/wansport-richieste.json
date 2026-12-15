@@ -1,9 +1,8 @@
 {
   "solo": true,
-  "cerca": ["tmpl-pannello-prenotazioni|1|100|300"],
+  "cerca": ["full_tslot|3|200|500", "hide_tslot|3|200|400", "lista_prenotazioni|4|200|500"],
   "richieste": [
-    { "nota": "ore del primo campo, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "dentro": "dati.sedi.0.risorse.0.tslots", "quanti": 16, "lungo": true },
-    { "nota": "ore del terzo campo, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "dentro": "dati.sedi.0.risorse.2.tslots", "quanti": 16, "lungo": true },
-    { "nota": "blocchi del terzo campo", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "dentro": "dati.sedi.0.risorse.2.listaBlocchi", "quanti": 6 }
+    { "nota": "ore di tutti i campi, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "riassunto": ["dati.sedi.*.risorse.*", "dati.sedi.*.risorse.*.tslots.*", "dati.sedi.*.risorse.*.listaBlocchi.*"], "lungo": true },
+    { "nota": "ore di tutti i campi, tra sei giorni", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+6}&isWannaplay=0", "riassunto": ["dati", "dati.sedi.*.risorse.*.tslots.*"], "lungo": true }
   ]
 }
