@@ -1,22 +1,20 @@
 {
   "solo": true,
   "cerca": [
-    "aggiornaPannello=function|2",
-    "aggiornaPannello:function|2",
-    "findAvailableResources|2",
-    "initEventOrganizationsFinder|1",
-    "getAvailabilityProgramsByPlayer|1",
-    "select_sede|2",
-    "tslotId=|2",
-    "data-tslot|2",
-    "view:\"|4",
-    "layout:\"|3",
-    "WsPrenotazioni.init|2",
-    "caricaPlanning|2",
-    "renderPlanning|2",
-    "filtroData|3"
+    "caricaSezione:function|1",
+    "caricaSezione=function|1",
+    "caricaPannelloPrenotazioni:function|1",
+    "trigger(\"caricaPannelloPrenotazioni\"|1",
+    "on(\"caricaPannelloPrenotazioni\"|1",
+    "isWannaplay:this.isWannaplay|1",
+    "data-tslot|1",
+    "slot-libero|1",
+    "MODALITA_VISTA_SINGOLA_RISORSA=|1"
   ],
   "richieste": [
-    { "nota": "ora del server", "percorso": "/index.php?option=com_wansport&task=start.getServerTime&format=raw" }
+    { "nota": "pannello prenotazioni", "percorso": "/index.php?option=com_wansport&task=prenotazioni.caricaPannelloPrenotazioni&format=raw", "lungo": true },
+    { "nota": "pannello prenotazioni, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.caricaPannelloPrenotazioni&format=raw&filtroData={oggi+1}&dataSelezionata={oggi+1}", "lungo": true },
+    { "nota": "finestra temporale", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getFinestraTemporalePerSport&format=raw" },
+    { "nota": "organizzazioni: avvio", "percorso": "/index.php?option=com_wansport&task=eventorganization.initEventOrganizationsFinder&format=raw" }
   ]
 }
