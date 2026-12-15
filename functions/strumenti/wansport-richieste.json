@@ -1,10 +1,8 @@
 {
   "solo": true,
-  "cerca": [
-    "aggiornaPannello=function|1|0|4200",
-    ".immagine_sport_top_griglia\").hide()|1|3000|100",
-    "aggiornaPannelloPrenotazioniRisorsa=function|1|0|1500",
-    "bindingPannello=function|1|0|1800"
-  ],
-  "richieste": []
+  "cerca": [],
+  "richieste": [
+    { "nota": "griglia di domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "lungo": true },
+    { "nota": "sport e campi della sede", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getListaSportECampiAttiviPerLaSede&format=raw", "lungo": true }
+  ]
 }
