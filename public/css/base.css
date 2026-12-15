@@ -1075,9 +1075,12 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .tennis__quadro-primo b { font-family: var(--display); font-size: 25px; font-weight: 500; line-height: 1.2; color: var(--inchiostro); }
 .tennis__quadro-primo span { grid-column: 1; font-size: 13.5px; color: var(--inchiostro-2); }
 .tennis__quadro-primo svg { grid-column: 2; grid-row: 1 / 3; width: 20px; height: 20px; color: var(--accento); }
-.tennis__quadro-poi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--accento) 30%, transparent); }
-.tennis__quadro-poi button { min-height: 36px; font-size: 14.5px; font-weight: 500; color: var(--inchiostro); text-decoration: underline; text-decoration-color: var(--accento); text-underline-offset: 4px; }
-.tennis__quadro-poi span { font-size: 13px; color: var(--inchiostro-3); }
+.tennis__quadro-poi { padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--accento) 30%, transparent); }
+/* Gli altri campi liberi (16/12): tessere verticali strette, il giorno sopra e l'ora sotto, sei in una riga. */
+.tennis__quadro-tessere { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
+.tennis__quadro-tessere button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 7px 0 6px; color: var(--inchiostro); }
+.tennis__quadro-tessere button small { font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--inchiostro-2); white-space: nowrap; }
+.tennis__quadro-tessere button b { font-family: var(--display); font-size: 17px; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; }
 /* Col circolo collegato, sotto ogni ora una parola: «libero», «dalle 19:15», «pieno». */
 .tennis__ore .pillola:has(small) { flex-direction: column; gap: 0; padding: 6px 0 4px; line-height: 1.15; }
 .tennis__ore .pillola small { font-family: var(--ui); font-size: 11px; font-weight: 500; letter-spacing: .01em; color: var(--inchiostro-3); font-variant-numeric: normal; }
@@ -1097,6 +1100,10 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .tennis__di b { font-family: var(--display); font-size: 24px; line-height: 1; font-weight: 400; }
 .tennis__di i { font-style: normal; font-size: 10.5px; min-height: 13px; color: var(--accento); white-space: nowrap; }
 .tennis__di.libero b { color: var(--inchiostro-3); }
+/* Un giorno in cui puoi (un campo libero nelle tue ore, o ore senza impegni): in verde, come «libero» sotto le ore. */
+.tennis__di.disponibile b { color: var(--verde); }
+.tennis__di.disponibile i { color: var(--verde); }
+.tennis__di.scelto i { color: var(--accento); }
 .tennis__di.on { box-shadow: inset 0 -2px 0 var(--inchiostro); color: var(--inchiostro); }
 .tennis__di.on small { color: var(--inchiostro); }
 .tennis__di.on b { font-weight: 500; }
@@ -1134,7 +1141,6 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .tennis__parola--accento { color: var(--accento); font-weight: 600; }
 .tennis__parola { gap: 6px; }
 .tennis__parola svg { width: 15px; height: 15px; stroke-width: 1.6; flex: none; }
-.tennis__durata { display: flex; align-items: center; gap: 14px; margin-top: 8px; font-size: 15px; color: var(--inchiostro-2); }
 .tennis__invito { flex-wrap: wrap; }
 .tennis__quale { flex-basis: 100%; padding: 2px 0 6px; }
 .tennis__scelto .testo b { font-weight: 600; }
@@ -1152,10 +1158,11 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .riga.tennis__scelto { background: var(--accento-tinta); }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .segmenti--schede .pillola.on { color: var(--accento); box-shadow: inset 0 -2px 0 var(--accento); }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro { border-left: none; padding: 16px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro-poi { gap: 6px; }
-:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro-poi button { text-decoration: none; background: color-mix(in srgb, var(--accento) 22%, var(--accento-tinta)); padding: 0 10px; }
+:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__quadro-tessere button { background: color-mix(in srgb, var(--accento) 22%, var(--accento-tinta)); }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__striscia { border-bottom: none; gap: 5px; }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di { background: var(--foglio-2); padding: 9px 0 7px; }
+:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di.disponibile { background: var(--verde-tinta); }
+:is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di.disponibile b { color: var(--inchiostro); }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di.on { background: var(--accento); box-shadow: none; }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__di.on :is(small, b, i) { color: var(--su-accento); }
 :is(.veste-tessere, #foglio:has(.tessere-segno)) .tennis__domanda { font-family: var(--ui); font-style: normal; font-size: 14px; font-weight: 600; color: var(--inchiostro); margin: 16px 0 8px; }

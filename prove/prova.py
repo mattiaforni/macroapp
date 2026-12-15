@@ -2768,6 +2768,9 @@ with sync_playwright() as p:
             invito: t.testoInvito({ orari: [{ giorno: '2026-12-15', ora: '19:00' }], durata: 90, luogo: 'Borgo' }, oggi),
             conferma: t.perNome(t.testoConferma({ giorno: '2026-12-15', ora: '19:00', luogo: 'Borgo', campo: true }, oggi), 'Luca Bianchi'),
             senza: t.perNome('Ciao {nome}! Ti va?', ''), link: t.linkWhatsApp('333 1234567', 'Ciao Luca!'), linkVuoto: t.linkWhatsApp('', 'a b'),
+            telegram: [t.linkMessaggio({ telefono: '333 1234567', canale: 'telegram' }, 'Ciao Lu!'), t.linkMessaggio({ telefono: '333 1234567', canale: 'telegram', telegram: '@lu_bianchi' }, 'Ciao'),
+              t.linkMessaggio({ canale: 'telegram' }, 'a b'), t.linkMessaggio({ telefono: '333 1234567' }, 'Ciao'), t.utenteTelegram('https://t.me/lu_bianchi'), t.utenteTelegram('due parole'),
+              t.sottoGiocatore({ id: 'c', canale: 'telegram', telegram: 'cino_t' }, partite, oggi), t.abitudini({ durata: 120 }).durata],
             sotto: ['a', 'b', 'c'].map((id) => t.sottoGiocatore({ id, telefono: id === 'c' ? '' : '333', livello: id === 'a' ? '4.1' : '' }, partite, oggi)),
             ordine: t.perInvito([{ id: 'a', nome: 'Aldo' }, { id: 'b', nome: 'Bea' }, { id: 'c', nome: 'Cino' }], partite, oggi).map((g) => g.nome),
             passata: [t.passata(partite[0], oggi), t.passata({ stato: 'aperta', orari, durata: 60 }, oggi)],
@@ -2793,6 +2796,9 @@ with sync_playwright() as p:
         assert frasi["conferma"] == "Perfetto Luca, allora ci vediamo martedì 15 alle 19 a Borgo. Il campo è prenotato.", frasi["conferma"]
         assert frasi["senza"] == "Ciao! Ti va?" and frasi["link"] == "https://wa.me/393331234567?text=Ciao%20Luca!" and frasi["linkVuoto"] == "https://wa.me/?text=a%20b", frasi
         assert frasi["sotto"] == ["4.1 · giocato una settimana fa", "sentito 3 giorni fa", "mai invitato · senza numero"], frasi["sotto"]
+        # WhatsApp o Telegram, persona per persona (16/12): su Telegram dal numero, o dal suo utente; senza l'uno né l'altro si sceglie la chat
+        assert frasi["telegram"] == ["https://t.me/+393331234567?text=Ciao%20Lu!", "https://t.me/lu_bianchi?text=Ciao", "https://t.me/share/url?url=a%20b",
+                                     "https://wa.me/393331234567?text=Ciao", "lu_bianchi", "", "mai invitato · Telegram", 60], frasi["telegram"]
         assert frasi["ordine"] == ["Cino", "Aldo", "Bea"] and frasi["passata"] == [True, False], frasi
         # Senza giocatori il + porta ad aggiungerne uno
         pg.click("#view > button.fab")
@@ -2870,12 +2876,10 @@ with sync_playwright() as p:
         assert ultimo != primo and pg.locator("#foglio .tennis__giorno").get_attribute("data-giorno") == ultimo
         pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
         assert pg.locator("#foglio .tennis__di.scelto").count() == 2 and pg.locator("#foglio [data-scelto]").count() == 2, "ciò che hai scelto: nella striscia e in parole"
-        # La durata in una riga, le scelte dietro «cambia»
-        assert pg.inner_text("#foglio .tennis__durata span") == "Per un'ora" and pg.locator("#foglio .tennis__durata + .segmenti").is_hidden()
-        pg.click("#foglio [data-durata]")
-        pg.click("#foglio .tennis__durata + .segmenti .pillola >> text=due ore")
-        assert pg.inner_text("#foglio .tennis__durata span") == "Per due ore"
-        pg.click("#foglio .tennis__durata + .segmenti .pillola >> text=un'ora")
+        # La durata non si sceglie più (16/12: «non mi serve»): sempre un'ora
+        assert pg.locator("#foglio .tennis__durata, #foglio [data-durata]").count() == 0 and "due ore" not in pg.inner_text("#foglio .foglio__corpo")
+        # I giorni in cui puoi sono evidenziati (16/12); senza circolo, quelli con ore senza impegni
+        assert pg.locator("#foglio .tennis__di.disponibile").count() >= 1 and pg.locator("#foglio .tennis__di[data-liberi]").count() == 0
         scritto = pg.input_value("#foglio textarea")
         assert scritto.startswith("Ciao {nome}! Ti va di giocare ") and " o " in scritto and scritto.endswith("? Fammi sapere!"), scritto
         assert "oggi" not in scritto and "domani" not in scritto, "nel messaggio sempre il giorno: può partire il giorno dopo"
@@ -3023,15 +3027,34 @@ with sync_playwright() as p:
         assert "Tocca + e scegli quando" in pg.inner_text("#view .vuoto")
         # Dal foglio di un giocatore, «Invita»: «Voglio giocare» con lui già scelto
         pg.click("#view .segmenti .pillola[data-scheda='giocatori']")
+        # A Luca si scrive su Telegram (16/12): la scelta nel suo foglio, col suo utente
         pg.click(f"#view .riga[data-id='{luca['id']}']")
+        assert pg.locator("#foglio [data-canale] .pillola.on").inner_text() == "WhatsApp" and pg.locator("#foglio [data-telegram]").is_hidden()
+        pg.click("#foglio [data-canale] .pillola >> text=Telegram")
+        pg.fill("#foglio [data-telegram] input", "due parole")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=si scrive come @nome")
+        pg.fill("#foglio [data-telegram] input", "@lu_bianchi")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=Giocatore aggiornato")
+        luca_db = pg.evaluate(f"window.__finto.coll('tennis_players').get('{luca['id']}')")
+        assert luca_db["canale"] == "telegram" and luca_db["telegram"] == "lu_bianchi", luca_db
+        pg.wait_for_selector(f"#view .riga[data-id='{luca['id']}'] .testo span >> text=Telegram")
+        pg.click(f"#view .riga[data-id='{luca['id']}']")
+        assert pg.locator("#foglio .foglio__secondarie a.btn").get_attribute("href") == "https://t.me/lu_bianchi" and pg.locator("#foglio .foglio__secondarie a.btn").inner_text().strip() == "Telegram"
         pg.click("#foglio [data-invita]")
         pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
         assert pg.locator("#foglio .riga .spunta.on").count() == 1 and pg.locator(f"#foglio .riga[data-id='{luca['id']}'] .spunta.on").count() == 1
         pg.locator("#foglio .tennis__di").nth(6).click()
         pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
         assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi a Lu"
-        pg.click("#foglio button[aria-label='Indietro']")
+        ctx.route("https://t.me/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Telegram</p>"))
+        url = apre_whatsapp(lambda: conferma(pg))
+        assert url.startswith("https://t.me/lu_bianchi?text=Ciao%20Lu!"), url  # la sua chat su Telegram, col testo
+        pg.wait_for_selector("#foglio h2 >> text=Partita da fissare")
+        pg.click("#foglio button[aria-label='Elimina partita']")
         pg.wait_for_selector("#foglio", state="hidden")
+        pg.wait_for_selector("#toast >> text=Partita eliminata")
         pg.click("#view .segmenti .pillola[data-scheda='partite']")
 
         # Il circolo (15/12): si collega col proprio accesso al sito dei campi; poi quali campi contano, e in «Voglio
@@ -3064,6 +3087,11 @@ with sync_playwright() as p:
         assert "Campo" in pg.inner_text("#view .tennis__quadro-primo span")
         assert pg.locator("#view .tennis__quadro-poi [data-libero]").count() >= 1
         assert pg.locator("#view [data-quadro]").evaluate("e => e.nextElementSibling !== null && e.previousElementSibling === null"), "il quadro è la prima cosa della pagina"
+        # Gli altri in tessere verticali (16/12): il giorno sopra, l'ora sotto, al più sei in una riga
+        tessere = pg.locator("#view .tennis__quadro-tessere button")
+        assert 1 <= tessere.count() <= 6 and tessere.first.locator("small").count() == 1 and ":" in tessere.first.locator("b").inner_text()
+        assert len({round(t.bounding_box()["y"]) for t in tessere.all()}) == 1 and tessere.first.bounding_box()["height"] > tessere.first.bounding_box()["width"] * 0.7, "tessere strette, in una riga"
+        assert "per un'ora" not in pg.inner_text("#view [data-quadro]")
         shot(pg, "tennis-quadro")
         libero = pg.locator("#view .tennis__quadro-poi [data-libero]").first.get_attribute("data-libero")
         pg.locator("#view .tennis__quadro-poi [data-libero]").first.click()
@@ -3090,6 +3118,10 @@ with sync_playwright() as p:
         assert "19:15" in pg.inner_text("#foglio [data-scelto]") and "19:15" in pg.input_value("#foglio textarea"), pg.input_value("#foglio textarea")
         pg.click("#foglio .tennis__giorno [data-ora='20:00']")
         pg.wait_for_selector("#foglio [data-campi] >> text=20:00: Campo 1")
+        # Col circolo letto, i giorni con un campo libero nelle tue ore sono evidenziati e dicono quanti
+        assert pg.locator("#foglio .tennis__di[data-liberi]").count() == 7 and pg.locator("#foglio .tennis__di.disponibile").count() >= 1
+        assert all(int(d.get_attribute("data-liberi")) > 0 for d in pg.locator("#foglio .tennis__di.disponibile").all())
+        assert any("liber" in t for t in pg.locator("#foglio .tennis__di:not(.scelto) i").all_inner_texts()), pg.locator("#foglio .tennis__di i").all_inner_texts()
         shot(pg, "tennis-campi-liberi")
         letture_campi = [c for c in json.loads(pg.evaluate("sessionStorage.getItem('finto.campi')")) if c["azione"] == "liberi"]
         assert len(letture_campi) <= 2 and len({g for c in letture_campi for g in c["giorni"]}) == 7 and all(c["durata"] == 60 for c in letture_campi), f"i sette giorni letti una volta (più il foglio del circolo), non a ogni foglio: {letture_campi}"
