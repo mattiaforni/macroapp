@@ -44,7 +44,7 @@ jobs:
             || echo "== lo strumento si è fermato ==" >> "$RUNNER_TEMP/rapporto.txt"
           echo "$(wc -c < "$RUNNER_TEMP/rapporto.txt") caratteri di rapporto"
 
-      # Nove annotazioni per passo (GitHub ne tiene dieci per passo e cinquanta per job).
+      # Nove annotazioni per passo (GitHub ne tiene dieci per passo e cinquanta per job, ciascuna tagliata a 4096 byte).
       - name: Rapporto 1
         run: node functions/strumenti/wansport-esplora.mjs --annota "$RUNNER_TEMP/rapporto.txt" 0
       - name: Rapporto 2

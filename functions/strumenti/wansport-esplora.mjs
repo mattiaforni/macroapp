@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { accedi, chiedi, gettoneDi, WansportError } from "../src/tennis/wansport.js";
 
-const PEZZO = 10000;       // caratteri per annotazione
+const PEZZO = 3600;        // caratteri per annotazione: GitHub le taglia a 4096 byte (visto il 15/12)
 const PER_PARTE = 9;       // annotazioni per passo del flusso (GitHub ne tiene 10 per passo)
 const MAX_PAGINE = 14;
 const MAX_SCRIPT = 12;
@@ -183,7 +183,8 @@ const base = `${s.sito}/`;
 const pubblica = await chiedi({ sito: s.sito, jar: (await import("../src/tennis/wansport.js")).barattolo() }, "/start").catch(() => ({ testo: "" }));
 const scriptPubblici = new Set([...pubblica.testo.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map((m) => m[1].replace(/\?.*$/, "")));
 
-scrivi("", "== pagina dopo l'accesso ==", strutturaHtml(s.pagina, { base }));
+// La pagina dopo l'accesso è quasi tutta modelli (un'app a pagina sola): va in fondo, accorciata. In cima i comandi.
+const inFondo = ["", "== pagina dopo l'accesso ==", strutturaHtml(s.pagina, { base }).slice(0, 7000)];
 
 // Le altre pagine del sito raggiungibili da qui: solo letture (niente comandi, niente uscita).
 const daVedere = [];
@@ -208,29 +209,34 @@ raccogli(s.pagina);
 daVedere.sort((a, b) => Number(PRENOTA.test(b)) - Number(PRENOTA.test(a)));
 let viste = 0;
 for (const p of daVedere) {
-  if (viste >= MAX_PAGINE) { scrivi("", `(altre ${daVedere.length - viste} pagine non aperte)`); break; }
+  if (viste >= MAX_PAGINE) { inFondo.push("", `(altre ${daVedere.length - viste} pagine non aperte)`); break; }
   if (p === "/" || p === "/index.php" || p === "/start") continue;
   viste++;
   try {
     const r = await chiedi(s, p);
-    scrivi("", `== pagina ${indirizzo(p, base)} == ${r.status} → ${indirizzo(r.url, base)}`, /html/.test(r.tipo) ? strutturaHtml(r.testo, { base }) : `(${r.tipo}, ${r.testo.length} caratteri)`);
+    inFondo.push("", `== pagina ${indirizzo(p, base)} == ${r.status} → ${indirizzo(r.url, base)}`, /html/.test(r.tipo) ? strutturaHtml(r.testo, { base }).slice(0, 2500) : `(${r.tipo}, ${r.testo.length} caratteri)`);
     if (/html/.test(r.tipo)) raccogli(r.testo);
-  } catch (e) { scrivi("", `== pagina ${indirizzo(p, base)} == errore: ${String(e.message || e).slice(0, 120)}`); }
+  } catch (e) { inFondo.push("", `== pagina ${indirizzo(p, base)} == errore: ${String(e.message || e).slice(0, 120)}`); }
 }
 
 // Gli script che il sito carica solo da dentro: i comandi che usano.
 scrivi("", `== script visti solo dopo l'accesso: ${scriptVisti.size} ==`);
 let letti = 0;
+const contesti = [];
+const LEGGE = /planning|disponib|tslot|slot|risors|calendar|orari|campi|sport|get|load|lista|elenco/i;
+const SCRIVE = /prenota(?!zioni)|salva|elimina|cancella|disdi|paga|acquist|delete|save|remove|update|insert|upload|set[A-Z]|aggiungi|rimuovi|conferm|invia/;
 for (const [percorso, src] of scriptVisti) {
   if (letti >= MAX_SCRIPT) { scrivi(`(altri ${scriptVisti.size - letti} script non letti)`); break; }
   letti++;
   try {
     const r = await chiedi(s, src);
     const c = comandiJs(r.testo);
-    scrivi("", `-- ${percorso} (${r.testo.length} caratteri, ${c.size} comandi)`);
-    for (const [task, attorno] of [...c].slice(0, 60)) scrivi(`  ${task}: ${attorno.slice(0, PRENOTA.test(task) || PRENOTA.test(attorno) ? 680 : 220)}`);
+    // Prima tutti i nomi (pochi caratteri), poi il codice attorno solo a quelli che leggono campi, orari, disponibilità.
+    scrivi("", `-- ${percorso} (${r.testo.length} caratteri, ${c.size} comandi)`, `  ${[...c.keys()].join(", ")}`);
+    for (const [task, attorno] of c) if (LEGGE.test(task) && !SCRIVE.test(task)) contesti.push(`  ${task} [${percorso.split("/").pop()}]: ${attorno.slice(0, 620)}`);
   } catch (e) { scrivi(`-- ${percorso}: errore ${String(e.message || e).slice(0, 100)}`); }
 }
+scrivi("", `== comandi che leggono (${contesti.length}, i primi 40) ==`, ...contesti.slice(0, 40), ...inFondo);
 
 // Dal secondo giro: richieste scelte a mano, di sola lettura.
 const iRichieste = process.argv.indexOf("--richieste");
