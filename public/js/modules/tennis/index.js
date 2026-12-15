@@ -1,4 +1,4 @@
-// Tennis (14/12, richiesta di Mattia): le persone con cui gioca e gli inviti a giocare, con i messaggi per WhatsApp
+// Tennis (14/12, richiesta di Mattia): le persone con cui gioca e gli inviti a giocare, con i messaggi per WhatsApp o Telegram (16/12: si sceglie per persona)
 // già scritti. Nel menu si chiama «Partite». Due schede in alto, a parole: «Agenda» e «Giocatori».
 //
 // «Voglio giocare» (il +): gli orari dei prossimi giorni tra cui scegliere — le abitudini della persona, giorno per
@@ -25,9 +25,9 @@ import { cercaContatti, caricaContatti, suContatti } from "../../core/contatti-g
 import { statoGoogle } from "../../core/google.js";
 import { eventiNoti, leggiEventi, scriviEventi, creaEvento, eliminaEvento, calendariNoti } from "../../core/calendario.js";
 import {
-  DURATE, ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
+  ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
   orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer, prossimiCampi,
-  linkWhatsApp, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
+  CANALI, canaleDi, nomeCanale, utenteTelegram, linkMessaggio, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
 } from "../../core/tennis.js";
 
 export const id = "tennis";
@@ -176,7 +176,14 @@ export function apriGiocatore(esistente = null) {
   let legame = { voceId: g.voceId || null, googleId: g.googleId || null };
   const nome = el("input.nota__titolo-campo", { value: g.nome || "", placeholder: "Nome", autofocus: true, enterkeyhint: "done", autocomplete: "off" });
   const soprannome = el("input", { value: g.soprannome || "", placeholder: "Nei messaggi, al posto del nome", autocomplete: "off", enterkeyhint: "done" });
-  const telefono = el("input", { value: g.telefono || "", type: "tel", inputmode: "tel", placeholder: "Per aprire la sua chat su WhatsApp", autocomplete: "off", enterkeyhint: "done" });
+  const telefono = el("input", { value: g.telefono || "", type: "tel", inputmode: "tel", placeholder: "Per aprire la sua chat", autocomplete: "off", enterkeyhint: "done" });
+  // Dove gli scrivi (16/12): WhatsApp o Telegram, persona per persona. Su Telegram, se dal numero non si trova, il suo utente.
+  let canale = canaleDi(g);
+  const telegram = el("input", { value: g.telegram || "", placeholder: "@utente, se dal numero non lo trova", autocomplete: "off", autocapitalize: "none", enterkeyhint: "done" });
+  const campoTelegram = campo("Utente Telegram", telegram);
+  campoTelegram.hidden = canale !== "telegram";
+  campoTelegram.dataset.telegram = "";
+  const dove = el("div.campo", { "data-canale": "" }, el("label", {}, "Gli scrivo su"), parole(CANALI, canale, (v) => { canale = v; campoTelegram.hidden = v !== "telegram"; }));
   const livello = el("input", { value: g.livello || "", placeholder: "4.1, come me, più forte…", autocomplete: "off", enterkeyhint: "done" });
   const note = el("textarea", { rows: 1, placeholder: "Quando può di solito, dove preferisce (facoltative)" }, g.note || "");
   note.style.minHeight = "0";
@@ -212,23 +219,26 @@ export function apriGiocatore(esistente = null) {
       el("div.campo", { style: "margin-top:14px" }, nome, suggeriti),
       campo("Come lo chiami", soprannome),
       campo("Telefono", telefono),
+      dove,
+      campoTelegram,
       campo("Livello", livello),
       campo("Note", note),
       esistente ? el("div.foglio__piede", {},
         el("button.btn.btn--pericolo", { type: "button", onclick: () => { sheet.close(); eliminaGiocatore(esistente); } }, icon("cestino"), "Elimina"),
-        esistente.telefono ? el("a.btn", { href: linkWhatsApp(esistente.telefono, ""), target: "_blank", rel: "noopener" }, icon("messaggio"), "WhatsApp") : null,
+        esistente.telefono || utenteTelegram(esistente.telegram) ? el("a.btn", { href: linkMessaggio(esistente, ""), target: "_blank", rel: "noopener", "data-chat": canaleDi(esistente) }, icon("messaggio"), nomeCanale(esistente)) : null,
         el("button.btn", { type: "button", "data-invita": "", onclick: () => { sheet.close(); setTimeout(() => apriVoglio({ invita: [esistente.id] }), 0); } }, icon("racchetta"), "Invita"),
       ) : null,
     ].filter(Boolean),
     onConfirm: () => {
       smetti();
-      const dati = { nome: nome.value.trim().replace(/\s+/g, " "), soprannome: soprannome.value.trim().replace(/\s+/g, " "), telefono: telefono.value.trim(), livello: livello.value.trim(), note: note.value.trim(), ...legame };
+      const dati = { nome: nome.value.trim().replace(/\s+/g, " "), soprannome: soprannome.value.trim().replace(/\s+/g, " "), telefono: telefono.value.trim(), canale, telegram: utenteTelegram(telegram.value), livello: livello.value.trim(), note: note.value.trim(), ...legame };
       if (!dati.nome) { nome.focus(); return false; }
+      if (canale === "telegram" && telegram.value.trim() && !dati.telegram) { toast("L'utente di Telegram si scrive come @nome"); telegram.focus(); return false; }
       if (esistente) { update(GIOCATORI, esistente.id, dati); toast("Giocatore aggiornato"); }
       else { create(GIOCATORI, dati, VIS.PRIVATE); toast(dati.telefono ? "Giocatore aggiunto" : "Giocatore aggiunto, senza numero"); }
     },
   });
-  for (const c of [nome, soprannome, telefono, livello]) c.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
+  for (const c of [nome, soprannome, telefono, telegram, livello]) c.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
   return sheet;
 }
 
@@ -273,8 +283,7 @@ function apriAbitudini(onSalvate) {
     body: [
       el("p.meta", { style: "margin:14px 0 4px" }, "Le ore che «Voglio giocare» ti propone, giorno per giorno. Tocca un giorno per cambiarle; lì ne puoi sempre aggiungere altre."),
       settimana,
-      el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Di solito per"), parole(DURATE, p.durata, (v) => { p.durata = v; })),
-      campo("Dove", luogo),
+      el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Dove"), luogo),
       campo("Sito dei campi", sito),
     ],
     onConfirm: async () => {
@@ -311,7 +320,7 @@ function apriMessaggi(onSalvati) {
   return openSheet({
     title: "I miei messaggi",
     body: [
-      el("p.meta", { style: "margin:14px 0 4px" }, "Tra graffe ciò che cambia: {nome} chi lo riceve, {quando} gli orari, {dove} il posto, {durata} quanto si gioca. Con più inviti, ogni volta ne trovi uno a caso."),
+      el("p.meta", { style: "margin:14px 0 4px" }, "Tra graffe ciò che cambia: {nome} chi lo riceve, {quando} gli orari, {dove} il posto. Con più inviti, ogni volta ne trovi uno a caso."),
       lista,
       el("button.tennis__parola.tennis__parola--accento", { type: "button", "data-aggiungi-invito": "", onclick: () => { raccogli(); if (inviti.length >= 8) { toast("Otto inviti bastano"); return; } inviti.push(""); disegna(); campi.at(-1).focus(); } }, "Aggiungi un invito"),
       el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Conferma, a chi gioca con te"), conferma),
@@ -338,7 +347,7 @@ function apriMessaggi(onSalvati) {
 export function apriVoglio({ invita = null, orario = null } = {}) {
   const { giocatori, partite, prefs } = stato;
   let salta = 0;                 // 0 = i prossimi sette giorni, 7 = i sette dopo
-  let durata = prefs.durata;
+  const durata = prefs.durata;   // sempre un'ora (16/12: la scelta della durata non serviva)
   let aperto = null;             // «un giorno alla volta»: il giorno di cui si vedono le ore
   const tutteLeOre = new Set();  // i giorni in cui si vedono anche le ore fuori dalle abitudini
   const scelti = new Map();      // «giorno ora» → { giorno, ora }
@@ -420,10 +429,18 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
     return [
       el("div.tennis__striscia", { role: "tablist" }, ...giorni.map((x) => {
         const quante = x.ore.filter((o) => presa(x, o)).length + altri.filter((o) => o.giorno === x.giorno && scelti.has(chiave(o)) && !x.ore.some((y) => y.ora === o.ora)).length;
+        // I giorni in cui puoi (16/12, «evidenzia i giorni dove ci sono disponibilità»): col circolo letto, quante delle
+        // tue ore senza impegni hanno un campo libero; senza circolo, quante ore sono senza impegni.
+        const mie = x.ore.filter((o) => !o.occupato);
+        const letti = prefs.circolo ? campiDi(x.giorno, durata) : undefined;
+        const liberi = Array.isArray(letti) ? mie.filter((o) => campiPer(letti, o.ora, { esclusi: prefs.circolo.esclusi })?.inizio).length : null;
+        const disponibile = liberi == null ? mie.length > 0 : liberi > 0;
         return el("button.tennis__di", { type: "button", role: "tab", "data-di": x.giorno, "aria-selected": x.giorno === aperto ? "true" : "false",
-          class: [x.giorno === aperto ? "on" : "", x.ore.length ? "" : "libero", quante ? "scelto" : ""].join(" ").trim(),
+          "data-liberi": liberi == null ? null : String(liberi),
+          class: [x.giorno === aperto ? "on" : "", disponibile ? "disponibile" : "libero", quante ? "scelto" : ""].join(" ").trim(),
           onclick: () => { aperto = x.giorno; disegnaQuando(); } },
-          el("small", {}, colonnaBreve(x.data)), el("b", {}, String(x.data.getDate())), el("i", {}, quante ? quanti(quante, "1 ora", "ore") : ""));
+          el("small", {}, colonnaBreve(x.data)), el("b", {}, String(x.data.getDate())),
+          el("i", {}, quante ? quanti(quante, "1 ora", "ore") : liberi ? `${liberi} ${liberi === 1 ? "libero" : "liberi"}` : ""));
       })),
       g ? el("div.tennis__giorno.tennis__giorno--aperto", { "data-giorno": g.giorno },
         el("p.tennis__domanda", {}, `${cap(giornoEsteso(g.giorno))}: a che ora?`), oreDi(g)) : null,
@@ -496,10 +513,6 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
   disegnaQuando();
   riscrivi();
   disegnaChi();
-  // La durata in una riga: «Per un'ora · cambia» apre le tre scelte.
-  const perQuanto = el("span", {}, `Per ${durataInFrase(durata)}`);
-  const durate = parole(DURATE, durata, (v) => { durata = v; perQuanto.textContent = `Per ${durataInFrase(v)}`; riscrivi(); disegnaQuando(); });
-  durate.hidden = true;
   const altro = el("div.tennis__altro", { hidden: true }, giornoAltro, oraAltro, el("button.tennis__parola.tennis__parola--accento", { type: "button", onclick: aggiungiAltro }, "Aggiungi"));
   sheet = openSheet({
     title: "Voglio giocare",
@@ -510,13 +523,11 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
       riepilogo,
       el("button.tennis__parola", { type: "button", "data-altro": "", onclick: (e) => { altro.hidden = !altro.hidden; e.currentTarget.hidden = true; } }, "Un altro giorno, o un'ora precisa"),
       altro,
-      el("div.tennis__durata", {}, perQuanto, el("button.tennis__parola", { type: "button", "data-durata": "", onclick: (e) => { durate.hidden = false; e.currentTarget.hidden = true; } }, "cambia")),
-      durate,
       fascia("Con chi"),
       chi,
       el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio"), testo),
       el("div.tennis__sotto-messaggio", {},
-        el("p.meta", {}, "{nome} diventa il nome di ciascuno. Un tocco per persona: WhatsApp si apre col testo, tu premi invia."),
+        el("p.meta", {}, "{nome} diventa il nome di ciascuno. Un tocco per persona: WhatsApp (o Telegram, per chi l'hai scelto) si apre col testo, tu premi invia."),
         prefs.messaggi.inviti.length > 1 ? el("button.tennis__parola", { type: "button", "data-altro-testo": "", onclick: () => { modello = unInvito(prefs.messaggi.inviti, modello); aMano = false; riscrivi(); if (!scelti.size) toast("Scegli un orario: il testo cambia"); } }, "Un altro testo") : null),
     ],
     confirmLabel: "Scrivi",
@@ -525,8 +536,8 @@ export function apriVoglio({ invita = null, orario = null } = {}) {
       if (!invitati.size) { toast("Scegli almeno una persona"); return false; }
       const chi = daInvitare();
       const corpo = testo.value.trim() || scritto();
-      // Dentro il tocco: WhatsApp si apre subito sulla chat della prima persona; le altre dal foglio della partita.
-      window.open(linkWhatsApp(chi[0].telefono || "", perNome(corpo, chi[0].nome, chi[0].soprannome)), "_blank", "noopener");
+      // Dentro il tocco: la chat della prima persona si apre subito (WhatsApp o Telegram, com'è scelto per lei); le altre dal foglio della partita.
+      window.open(linkMessaggio(chi[0], perNome(corpo, chi[0].nome, chi[0].soprannome)), "_blank", "noopener");
       const dati = {
         orari: orari(), durata, luogo: prefs.luogo, testo: corpo,
         inviti: chi.map((g, n) => ({ pid: g.id, nome: g.nome, stato: n ? "da_mandare" : "mandato", quando: n ? null : Date.now() })),
@@ -565,7 +576,7 @@ export function apriPartita(p0) {
   const p = { ...p0, inviti: (p0.inviti || []).map((i) => ({ ...i })) };
   let chiede = null; // pid di chi ha detto sì, mentre si sceglie quale orario
   const corpo = el("div.tennis-partita");
-  const telefonoDi = (pid) => stato.giocatori.find((g) => g.id === pid)?.telefono || "";
+  const giocatoreDi = (pid) => stato.giocatori.find((g) => g.id === pid) || null;
   const fissata = () => p.stato === "fissata";
 
   function salva(dati) { Object.assign(p, dati); update(PARTITE, p.id, dati); disegna(); }
@@ -574,7 +585,7 @@ export function apriPartita(p0) {
   // La conferma e l'avviso agli altri: dai testi della persona, o come li ha riscritti per questa partita.
   const confermaTesto = () => (fissata() ? p.confermaTesto || testoConferma(p, new Date(), stato.prefs.messaggi.conferma) : "");
   const trovatoTesto = () => p.trovatoTesto || testoTrovato(stato.prefs.messaggi.trovato);
-  const per = (testo, i) => linkWhatsApp(telefonoDi(i.pid), perNome(testo, i.nome, soprannomeDi(i.pid)));
+  const per = (testo, i) => linkMessaggio(giocatoreDi(i.pid), perNome(testo, i.nome, soprannomeDi(i.pid)));
   const linkInvito = (i) => per(p.testo, i);
   const linkConferma = (i) => per(confermaTesto(), i);
   const linkTrovato = (i) => per(trovatoTesto(), i);
@@ -640,7 +651,7 @@ export function apriPartita(p0) {
       else if (i.stato === "no") { sotto = "non può"; azioni = [parola("Cambia risposta", inAttesa(i), false, "ripeti")]; }
     } else if (i.stato === "da_mandare") {
       sotto = "messaggio da mandare";
-      azioni = [apre("Scrivi su WhatsApp", () => linkInvito(i), () => segna(i.pid, { stato: "mandato", quando: Date.now() }), true)];
+      azioni = [apre(`Scrivi su ${nomeCanale(giocatoreDi(i.pid))}`, () => linkInvito(i), () => segna(i.pid, { stato: "mandato", quando: Date.now() }), true)];
     } else if (i.stato === "mandato") {
       sotto = "messaggio mandato: cosa ha risposto?";
       azioni = [parola("Disponibile", si(i), true, "spunta"), parola("No", () => segna(i.pid, { stato: "no", quando: Date.now() }), false, "chiudi"), apre("Scrivi ancora", () => linkInvito(i), () => {})];
@@ -662,7 +673,7 @@ export function apriPartita(p0) {
     const campi = stato.prefs.sito ? el("a.riga__link", { href: stato.prefs.sito, target: "_blank", rel: "noopener" }, "Apri il sito dei campi", icon("freccia")) : null;
     corpo.replaceChildren(...[
       el("p.tennis__quando", {}, fissata() ? `${cap(orarioInFrase(p))} con ${p.conNome || "…"}` : cap(orariInFrase(p.orari))),
-      el("p.meta", {}, [durataInFrase(p.durata || 60), p.luogo || null].filter(Boolean).join(" · ")),
+      (p.durata || 60) !== 60 || p.luogo ? el("p.meta", {}, [(p.durata || 60) !== 60 ? durataInFrase(p.durata) : null, p.luogo || null].filter(Boolean).join(" · ")) : null,
       !fissata() ? campi : null,
       fissata() ? el("div.riga.riga--task.tennis__campo", { "data-campo": p.campo ? "prenotato" : "da-prenotare", onclick: (e) => { if (!e.target.closest("a")) salva({ campo: !p.campo }); } },
         el("div.testo", {}, el("b", {}, p.campo ? "Campo prenotato" : "Campo da prenotare"), campi),
@@ -702,9 +713,11 @@ export function apriPartita(p0) {
   trovato.addEventListener("input", () => { p.trovatoTesto = trovato.value.trim() || null; });
   trovato.addEventListener("change", () => { tieni({ trovatoTesto: trovato.value.trim() || null }); if (!p.trovatoTesto) trovato.value = trovatoTesto(); });
   const riapriBtn = el("button.btn", { type: "button", onclick: riapri }, icon("ripeti"), "Riapri");
-  // Lo stesso messaggio, senza nome, a più chat insieme: WhatsApp chiede a chi mandarlo.
-  const insiemeBtn = el("button.btn", { type: "button", title: "Lo stesso messaggio, senza il nome, a più chat: le scegli in WhatsApp", onclick: () => {
-    window.open(linkWhatsApp("", perNome(p.testo, "", "")), "_blank", "noopener");
+  // Lo stesso messaggio, senza nome, a più chat insieme: WhatsApp chiede a chi mandarlo (Telegram, se chi manca è tutto lì).
+  const insiemeBtn = el("button.btn", { type: "button", title: "Lo stesso messaggio, senza il nome, a più chat: le scegli tu", onclick: () => {
+    const restano = p.inviti.filter((i) => i.stato === "da_mandare").map((i) => giocatoreDi(i.pid));
+    const tutti = restano.length && restano.every((g) => canaleDi(g) === "telegram") ? "telegram" : "whatsapp";
+    window.open(linkMessaggio({ canale: tutti }, perNome(p.testo, "", "")), "_blank", "noopener");
     salva({ inviti: p.inviti.map((i) => (i.stato === "da_mandare" ? { ...i, stato: "mandato", quando: Date.now() } : i)) });
   } }, icon("persone"), "A tutti insieme");
 
@@ -721,7 +734,7 @@ export function apriPartita(p0) {
     onConfirm: () => {
       const da = prossima();
       if (!da) return true;
-      window.open(da.href, "_blank", "noopener"); // dentro il tocco: WhatsApp si apre sulla chat
+      window.open(da.href, "_blank", "noopener"); // dentro il tocco: la chat si apre (WhatsApp o Telegram)
       da.fatto();
       return false; // il foglio resta: tornando c'è la persona dopo
     },
@@ -806,10 +819,12 @@ export function mount(container) {
     return [el("div.tennis__quadro", { "data-quadro": "" },
       el("small", {}, "Prossimo campo libero"),
       el("button.tennis__quadro-primo", { type: "button", "data-libero": chiave(primo), onclick: apri(primo) },
-        el("b", {}, cap(orarioInFrase(primo))), el("span", {}, `${primo.nomi.join(", ")} · per ${durataInFrase(p.durata)}`), icon("freccia")),
-      poi.length ? el("div.tennis__quadro-poi", {}, el("small", {}, "Poi"),
-        ...poi.slice(0, 5).map((x) => el("button", { type: "button", "data-libero": chiave(x), title: x.nomi.join(", "), onclick: apri(x) }, orarioBreve(x))),
-        poi.length > 5 ? el("span", {}, `e altri ${poi.length - 5}`) : null) : null)];
+        el("b", {}, cap(orarioInFrase(primo))), el("span", {}, primo.nomi.join(", ")), icon("freccia")),
+      // Gli altri in tessere verticali, come i giorni di «Voglio giocare» (16/12): il giorno sopra, l'ora sotto.
+      poi.length ? el("div.tennis__quadro-poi", {}, el("small", {}, poi.length > 6 ? `Poi · e altri ${poi.length - 6}` : "Poi"),
+        el("div.tennis__quadro-tessere", {}, ...poi.slice(0, 6).map((x) => { const d = new Date(`${x.giorno}T12:00:00`);
+          return el("button", { type: "button", "data-libero": chiave(x), title: `${cap(orarioInFrase(x))}: ${x.nomi.join(", ")}`, onclick: apri(x) },
+            el("small", {}, `${colonnaBreve(d)} ${d.getDate()}`), el("b", {}, x.ora)); }))) : null)];
   }
 
   function partite() {
@@ -821,7 +836,7 @@ export function mount(container) {
     return [
       ...quadro(),
       !vive.length && dati.ha("partite") ? vuoto("Nessuna partita in vista", stato.giocatori.length
-        ? "Tocca + e scegli quando: i messaggi per WhatsApp sono già scritti."
+        ? "Tocca + e scegli quando: i messaggi sono già scritti."
         : "Comincia dalla scheda Giocatori: aggiungi chi gioca con te.") : null,
       fissate.length ? fascia("In programma") : null,
       ...fissate.map(rigaPartita),

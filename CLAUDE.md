@@ -239,6 +239,7 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
 - Connettore di claude.ai: scrittura diretta con registro e annulla («strada 2», 15/12), non solo proposte.
 - Veste «Tessere» (16/12, scelta tra tre: «troppo nero, non capisco cosa posso toccare»; prima Partite, poi, visti
   Diario, Task e Spese, «a tutta l'app»): regola 1. In Partite verde = campo libero, tratteggiato = pieno.
+- Partite: durata sempre un'ora, non si sceglie (16/12, «non mi serve»). WhatsApp o Telegram si sceglie per giocatore.
 - WhatsApp: i messaggi li manda sempre la persona, un tocco ciascuno (14/12): niente invio automatico dal suo numero
   (API Business = altro numero; librerie non ufficiali = rischio di blocco).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
@@ -263,6 +264,8 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Campi del circolo** (15–16/12; collegamento e lettura verificati da Mattia il 16/12): il quadro «Prossimo campo
   libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Tessere sul telefono, in tutte le sezioni; un
   giorno oltre la finestra del sito.
+- **Telegram in Partite** (16/12): che `t.me/+39…?text=` apra la chat col testo (dipende da come la persona si lascia
+  trovare dal numero), `t.me/<utente>?text=`, e senza recapito la scelta della chat; i giorni in verde coi campi veri.
 - **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
   testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,

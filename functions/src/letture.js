@@ -91,7 +91,7 @@ export function lettureDi(c) {
       const scelte = partite.filter((p) => stato === "tutte" || (stato === "fissate" ? p.stato === "fissata" : p.stato !== "fissata"));
       return {
         giocatori: giocatori.map((g) => ({ codice: codice("g", { tipo: "giocatore", id: g.id, titolo: s(g.nome), sotto: s(g.livello) }),
-          nome: s(g.nome), soprannome: s(g.soprannome), livello: s(g.livello), telefono: s(g.telefono), note: s(g.note).slice(0, 300) })),
+          nome: s(g.nome), soprannome: s(g.soprannome), livello: s(g.livello), telefono: s(g.telefono), scrivi_su: g.canale === "telegram" ? "telegram" : "whatsapp", note: s(g.note).slice(0, 300) })),
         partite: scelte.slice(0, 30).map((p) => ({
           codice: codice("m", { tipo: "partita", id: p.id, titolo: p.stato === "fissata" ? `Partita con ${s(p.conNome)}` : "Partita cercata", sotto: p.stato === "fissata" ? `${s(p.giorno)} ${s(p.ora)}` : giorno(p.createdAt) }),
           stato: p.stato === "fissata" ? "fissata" : "aperta", cercata_il: giorno(p.createdAt), durata_minuti: p.durata || 60, luogo: s(p.luogo),

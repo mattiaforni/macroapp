@@ -873,3 +873,13 @@ fila su sua richiesta, un passo per commit.
   saldo delle Spese è un blocco verde, o color frutto se devi, con sotto tre tessere; il numero del giorno è color
   accento; un task senza giorno non tiene vuota la colonna. Nelle prove: i testi delle etichette si leggono con
   `text_content` (in pagina sono maiuscoli per CSS), il filtro del progetto preso si riconosce dal fondo.
+- **Partite: WhatsApp o Telegram per persona, giorni disponibili, tessere dei campi, via la durata.** Quattro richieste
+  di Mattia (una quinta è arrivata tronca). (1) Per ciascun giocatore si sceglie dove gli si scrive: «Gli scrivo su
+  WhatsApp · Telegram» nel suo foglio (`tennis_players.canale`), e su Telegram il suo utente (`telegram`) se dal numero
+  non si trova; tutti i pulsanti («Scrivi a …», conferma, avviso) aprono la chat giusta (`linkMessaggio` in
+  core/tennis.js: `t.me/<utente>?text=` o `t.me/+39…?text=`; senza l'uno né l'altro `t.me/share/url`). «A tutti insieme»
+  resta su WhatsApp, salvo che chi manca sia tutto su Telegram. (2) Nel quadro in cima, i campi dopo il primo sono
+  tessere verticali strette (giorno sopra, ora sotto), sei in una riga, come i giorni di «Voglio giocare». (3) In
+  «Voglio giocare» i giorni in cui può sono in verde: col circolo letto quelli con un campo libero nelle sue ore senza
+  impegni, con «2 liberi» sotto; senza circolo quelli con ore senza impegni. (4) La durata non si sceglie più, né in
+  «Voglio giocare» né nelle abitudini: sempre un'ora (`abitudini()` dà 60; le partite vecchie tengono la loro).

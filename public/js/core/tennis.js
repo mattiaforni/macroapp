@@ -3,7 +3,8 @@
 // (le abitudini della persona meno ciò che è già in calendario), come si dicono in una frase, i messaggi pronti per
 // WhatsApp e la storia degli inviti di ciascun giocatore.
 //
-// tennis_players { nome, soprannome (come lo chiami nei messaggi), telefono, livello, note, voceId?, googleId? }
+// tennis_players { nome, soprannome (come lo chiami nei messaggi), telefono, canale ("whatsapp" | "telegram": dove gli
+//                  scrivi, 16/12), telegram (il suo utente, senza @, se il numero non basta), livello, note, voceId?, googleId? }
 // tennis_matches { orari [{ giorno "AAAA-MM-GG", ora "HH:MM" }], durata (minuti), luogo, testo (con «{nome}»),
 //                  inviti [{ pid, nome, stato: da_mandare | mandato | si | no | avvisato, quando (ms), confermato? }],
 //                  stato: aperta | fissata, giorno, ora, con (pid), conNome, evento { id, calId }?, campo (prenotato),
@@ -70,7 +71,8 @@ export function abitudini(t) {
   }
   return {
     giorni,
-    durata: DURATE.some(([m]) => m === x.durata) ? x.durata : PREDEFINITE.durata,
+    // Sempre un'ora (16/12, Mattia: «non voglio selezionare la durata, non mi serve»); le partite già scritte tengono la loro.
+    durata: PREDEFINITE.durata,
     luogo: String(x.luogo || "").trim(),
     sito: /^https:\/\/\S+$/.test(String(x.sito || "").trim()) ? String(x.sito).trim() : "",
     messaggi: messaggi(x.messaggi),
@@ -234,6 +236,28 @@ export function linkWhatsApp(telefono, testo) {
   return `https://wa.me/${numeroInternazionale(telefono)}?text=${encodeURIComponent(testo)}`;
 }
 
+// Dove si scrive a ciascuno (16/12, richiesta di Mattia): WhatsApp o Telegram, scelto nel foglio del giocatore.
+export const CANALI = [["whatsapp", "WhatsApp"], ["telegram", "Telegram"]];
+export const canaleDi = (g) => (g?.canale === "telegram" ? "telegram" : "whatsapp");
+export const nomeCanale = (g) => (canaleDi(g) === "telegram" ? "Telegram" : "WhatsApp");
+/** «@luca_r», «t.me/luca_r» → «luca_r»; ciò che non è un utente di Telegram → "". */
+export const utenteTelegram = (x) => { const u = String(x || "").trim().replace(/^(https?:\/\/)?t\.me\//i, "").replace(/^@/, ""); return /^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u) ? u : ""; };
+
+/**
+ * Telegram aperto sulla chat col messaggio già scritto: dall'utente (t.me/nome), se no dal numero (t.me/+39…, se la
+ * persona si lascia trovare dal numero); senza l'uno né l'altro Telegram chiede a chi mandarlo.
+ */
+export function linkTelegram({ telefono = "", telegram = "" } = {}, testo = "") {
+  const t = encodeURIComponent(testo);
+  const u = utenteTelegram(telegram);
+  const n = numeroInternazionale(telefono);
+  if (u || n) return `https://t.me/${u || `+${n}`}${t ? `?text=${t}` : ""}`;
+  return `https://t.me/share/url?url=${t}`;
+}
+
+/** La chat di quel giocatore, dove gli scrivi tu (`canale`), col messaggio pronto. */
+export const linkMessaggio = (g, testo) => (canaleDi(g) === "telegram" ? linkTelegram(g || {}, testo) : linkWhatsApp(g?.telefono || "", testo));
+
 // ───────────── Partite e giocatori ─────────────
 
 /** Quando si gioca (fissata) o il primo degli orari proposti. */
@@ -297,7 +321,8 @@ export function sottoGiocatore(g, partite, ora = new Date()) {
     s.giocata ? `giocato ${quantoFa(s.giocata, ora)}` : null,
     s.invitato && !s.prossima && (!s.giocata || s.invitato > s.giocata.getTime()) ? `sentito ${quantoFa(s.invitato, ora)}` : null,
     !s.inviti ? "mai invitato" : null,
-    !g.telefono ? "senza numero" : null,
+    canaleDi(g) === "telegram" ? "Telegram" : null,
+    !g.telefono && !(canaleDi(g) === "telegram" && utenteTelegram(g.telegram)) ? "senza numero" : null,
   ].filter(Boolean).join(" · ");
 }
 
