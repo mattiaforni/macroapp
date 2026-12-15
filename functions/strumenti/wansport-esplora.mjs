@@ -12,7 +12,7 @@
 // il gettone anti-falsificazione): si usa dal secondo giro in poi, quando si sa quali comandi provare. Solo letture:
 // niente che prenoti, disdica o cambi qualcosa.
 import { readFileSync } from "node:fs";
-import { accedi, chiedi, gettoneDi, WansportError } from "../src/tennis/wansport.js";
+import { accedi, chiedi, gettoneDi, WansportError, campiLiberi } from "../src/tennis/wansport.js";
 
 const PEZZO = 3600;        // caratteri per annotazione: GitHub le taglia a 4096 byte (visto il 15/12)
 const PER_PARTE = 9;       // annotazioni per passo del flusso (GitHub ne tiene 10 per passo)
@@ -306,7 +306,10 @@ if (iRichieste > 0) {
         for (const passo of String(r.dentro || "").split(".").filter(Boolean)) ramo = ramo?.[passo];
         QUANTI = r.quanti || 3;
         // «riassunto»: percorsi con «*»; di tutti gli oggetti trovati, le chiavi e i valori che prendono.
-        corpo = r.riassunto
+        // «liberi»: le ore libere come le calcola l'app (campiLiberi), coi nomi dei campi mascherati.
+        corpo = r.liberi
+          ? campiLiberi(ramo.dati, { durata: r.durata || 60 }).map((c) => `${c.id} ${maschera(c.nome)}${c.prenotabile ? "" : " (non prenotabile)"}: ${c.liberi.join(" ") || "niente"}`).join("\n")
+          : r.riassunto
           ? [].concat(r.riassunto).map((q) => `${q}: ${riassunto(nodi(ramo, q.split(".")))}`).join("\n")
           : `JSON${r.dentro ? ` (${r.dentro})` : ""}: ${JSON.stringify(forma(ramo), null, 1)}`;
         QUANTI = 3;

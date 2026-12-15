@@ -4,15 +4,18 @@
 // nascosto anti-falsificazione, POST di `user.login`), e poi si leggono le stesse pagine che legge il sito.
 // Niente dipendenze: `fetch` di Node, i reindirizzamenti seguiti a mano per tenere i cookie.
 //
-// Fatto: accesso (`accedi`) e richieste con la sessione (`chiedi`). La lettura dei campi liberi arriva quando si sa
-// come il sito la chiede (functions/strumenti/wansport-esplora.mjs, flusso «Wansport»).
+// Accesso (`accedi`), richieste con la sessione (`chiedi`) e, dal 15/12, la griglia di un giorno (`leggiGiorno`,
+// lo stesso comando con cui il sito disegna il pannello delle prenotazioni: per ogni campo le ore della griglia, i
+// blocchi — corsi, lezioni — e le prenotazioni) da cui `campiLiberi` ricava le ore in cui un campo è libero.
+// Solo letture: qui non c'è, e non si aggiunge senza che Mattia lo chieda, niente che prenoti, disdica o paghi.
+// Come il sito chiede le cose si è visto con functions/strumenti/wansport-esplora.mjs (flusso «Wansport»).
 
 const AGENTE = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
 const SITO = /^https:\/\/[a-z0-9-]+\.wansport\.com$/;
 const MAX_SALTI = 6;
 
 export class WansportError extends Error {
-  /** codice: "sito" | "rete" | "modulo" | "credenziali" */
+  /** codice: "sito" | "rete" | "modulo" | "credenziali" | "sessione" (non si è più dentro) | "risposta" */
   constructor(msg, codice) { super(msg); this.codice = codice; }
 }
 
@@ -109,4 +112,66 @@ export function gettoneDi(html) {
   const j = /<input\b[^>]*\bid="jFormToken"[^>]*>/i.exec(html);
   if (j && attributo(j[0], "value")) return attributo(j[0], "value");
   return /<input\b[^>]*\bname="([0-9a-f]{32})"[^>]*\bvalue="1"/i.exec(html)?.[1] || "";
+}
+
+// ───────────── Campi liberi ─────────────
+
+const minuti = (s) => { const m = /(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(s || "").trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const oraDi = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+/** Da…a in minuti; una fine a mezzanotte (o dopo) vale il giorno dopo. */
+function tratto(inizio, fine) {
+  const da = minuti(inizio);
+  let a = minuti(fine);
+  if (da == null || a == null) return null;
+  if (a <= da) a += 1440;
+  return { da, a };
+}
+
+/**
+ * La griglia di un giorno ("AAAA-MM-GG") come la dà il sito: → `dati` ({ sedi: [{ risorse: [{ id, nome, tslots,
+ * listaBlocchi, listaPrenotazioni }] }] }). Errore `sessione` se il sito non risponde più da dentro.
+ */
+export async function leggiGiorno(sessione, giorno, { fetch = globalThis.fetch } = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno)) throw new WansportError("Giorno non valido", "risposta");
+  const r = await chiedi(sessione, `/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData=${giorno}&isWannaplay=0`,
+    { fetch, intestazioni: { "X-Requested-With": "XMLHttpRequest" } });
+  if (r.status !== 200) throw new WansportError(`Il sito risponde ${r.status}`, "rete");
+  let json;
+  try { json = JSON.parse(r.testo); } catch (e) { throw new WansportError("Il sito non risponde più da dentro", "sessione"); }
+  if (!json?.success || !Array.isArray(json.dati?.sedi)) throw new WansportError("Risposta del sito non riconosciuta", json?.success === false ? "sessione" : "risposta");
+  return json.dati;
+}
+
+/**
+ * Le ore in cui si può cominciare a giocare, campo per campo: gli inizi della griglia da cui `durata` minuti stanno
+ * dentro l'orario del campo senza toccare un blocco, una prenotazione o un'ora che il sito nasconde.
+ * → [{ id, nome, liberi: ["19:00", "20:15"], prenotabile }] (`prenotabile` falso: il giorno è fuori dalla finestra in
+ * cui il sito lascia prenotare). Niente nomi di chi ha prenotato: qui non servono e non escono.
+ */
+export function campiLiberi(dati, { durata = 60 } = {}) {
+  const campi = [];
+  for (const sede of dati?.sedi || []) {
+    for (const r of sede?.risorse || []) {
+      const ore = (r.tslots || []).map((t) => ({ ...tratto(t.starttimeHMS || t.starttime, t.endtimeHMS || t.endtime), t }))
+        .filter((x) => x.da != null && x.t.published !== false && x.t.full_tslot !== false);
+      const chiuse = (x) => x.t.hide_tslot || x.t.is_inizio_prenotazioni_disabilitato || x.t.crea_prenotazioni_in_ts_inizio_disabilitato;
+      const presi = [...(r.listaBlocchi || []), ...(r.listaPrenotazioni || [])].map((b) => tratto(b.starttime, b.endtime)).filter(Boolean)
+        .concat(ore.filter((x) => x.t.hide_tslot).map(({ da, a }) => ({ da, a })));
+      const chiusura = Math.max(0, ...ore.map((x) => x.a));
+      const liberi = ore.filter((x) => !chiuse(x) && x.da + durata <= chiusura && !presi.some((b) => b.da < x.da + durata && b.a > x.da)).map((x) => oraDi(x.da));
+      campi.push({ id: String(r.id), nome: String(r.nome || "").trim() || `Campo ${r.id}`, liberi: [...new Set(liberi)].sort(),
+        prenotabile: !r.isFuoriFinestraTemporale && !dati.isPrenotazioneNonPossibilePerFuoriApertura });
+    }
+  }
+  return campi;
+}
+
+/** I campi liberi di più giorni con una sola sessione, pochi alla volta: → { "AAAA-MM-GG": [campi] }. */
+export async function liberiNeiGiorni(sessione, giorni, { durata = 60, fetch = globalThis.fetch, insieme = 4 } = {}) {
+  const esito = {};
+  const coda = [...new Set(giorni)];
+  await Promise.all(Array.from({ length: Math.min(insieme, coda.length) }, async () => {
+    for (let g = coda.shift(); g; g = coda.shift()) esito[g] = campiLiberi(await leggiGiorno(sessione, g, { fetch }), { durata });
+  }));
+  return esito;
 }

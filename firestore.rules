@@ -199,6 +199,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Account del sito del circolo per leggere i campi liberi (indirizzo, utente e password): lo legge e lo scrive
+    // solo la function `campi`. Lo stato che serve all'app sta in users/{uid}.tennis.circolo.
+    match /tennis_account/{uid} {
+      allow read, write: if false;
+    }
+
     // Stato degli avvisi a orario per casa (ultimo giro, eventi annunciati, promemoria mandati, riepilogo del
     // giorno): solo la function `giroAvvisi`.
     match /avvisi_stato/{hid} {

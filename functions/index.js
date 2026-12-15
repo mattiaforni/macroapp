@@ -346,6 +346,83 @@ export const avvisa = onCall(
   },
 );
 
+// Sessioni aperte sul sito del circolo, per persona: dieci minuti, per non rientrare a ogni foglio aperto.
+const sessioniCircolo = new Map();
+/**
+ * Campi del circolo (15/12): le ore in cui un campo è libero, lette dal sito delle prenotazioni (Wansport, senza API)
+ * entrando con l'account della persona, tenuto in tennis_account/{uid} che legge solo il server.
+ * { azione: "collega", sito, utente, password } → prova l'accesso e lo salva → { collegato, utente }.
+ * { azione: "stato" } → { collegato, utente }. { azione: "scollega" } → toglie l'account.
+ * { azione: "liberi", giorni: ["AAAA-MM-GG"…] (al più 14), durata } → { giorni: { giorno: [{ id, nome, liberi, prenotabile }] }, letto }.
+ * Solo letture: niente prenotazioni. Vedi src/tennis/wansport.js.
+ */
+export const campi = onCall({ timeoutSeconds: 60 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Accesso richiesto");
+  const w = await import("./src/tennis/wansport.js");
+  const uid = req.auth.uid;
+  const db = await getDb();
+  const ref = db.collection("tennis_account").doc(uid);
+  const azione = req.data?.azione;
+  const tradotto = (err) => {
+    if (err instanceof HttpsError) return err;
+    if (err instanceof w.WansportError) {
+      if (err.codice === "credenziali") return new HttpsError("permission-denied", err.message, { motivo: "credenziali" });
+      if (err.codice === "sito") return new HttpsError("invalid-argument", err.message, { motivo: "sito" });
+      return new HttpsError("unavailable", err.message, { motivo: err.codice });
+    }
+    console.error("campi", azione, String(err.message || err).slice(0, 200));
+    return new HttpsError("internal", "Lettura dei campi non riuscita");
+  };
+  try {
+    if (azione === "stato") {
+      const conto = await ref.get();
+      return { collegato: conto.exists, utente: conto.exists ? conto.data().utente : null };
+    }
+    if (azione === "scollega") {
+      sessioniCircolo.delete(uid);
+      await ref.delete();
+      return { collegato: false, utente: null };
+    }
+    if (azione === "collega") {
+      const sito = w.sitoValido(req.data?.sito);
+      const utente = String(req.data?.utente || "").trim();
+      const password = String(req.data?.password || "");
+      if (!sito) throw new HttpsError("invalid-argument", "L'indirizzo è quello del circolo: https://<circolo>.wansport.com", { motivo: "sito" });
+      const sessione = await w.accedi({ sito, utente, password });
+      const { FieldValue } = await import("firebase-admin/firestore");
+      await ref.set({ ownerUid: uid, sito, utente, password, aggiornato: FieldValue.serverTimestamp() });
+      sessioniCircolo.set(uid, { sessione, quando: Date.now() });
+      console.log("campi collega: accesso riuscito");
+      return { collegato: true, utente };
+    }
+    if (azione === "liberi") {
+      const oggi = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      const giorni = [...new Set((Array.isArray(req.data?.giorni) ? req.data.giorni : []).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g) && g >= oggi))].slice(0, 14);
+      const durata = [60, 90, 120].includes(req.data?.durata) ? req.data.durata : 60;
+      if (!giorni.length) return { giorni: {}, letto: Date.now() };
+      const conto = await ref.get();
+      if (!conto.exists) throw new HttpsError("failed-precondition", "Il circolo non è collegato", { motivo: "collegamento" });
+      const entra = async () => {
+        const sessione = await w.accedi(conto.data());
+        sessioniCircolo.set(uid, { sessione, quando: Date.now() });
+        return sessione;
+      };
+      const aperta = sessioniCircolo.get(uid);
+      let esito;
+      try {
+        esito = await w.liberiNeiGiorni(aperta && Date.now() - aperta.quando < 10 * 60e3 ? aperta.sessione : await entra(), giorni, { durata });
+      } catch (err) {
+        // La sessione tenuta è scaduta: si rientra una volta.
+        if (!(err instanceof w.WansportError) || err.codice !== "sessione" || !aperta) throw err;
+        esito = await w.liberiNeiGiorni(await entra(), giorni, { durata });
+      }
+      console.log("campi liberi:", giorni.length, "giorni,", Object.values(esito).flat().reduce((n, c) => n + c.liberi.length, 0), "inizi liberi");
+      return { giorni: esito, letto: Date.now() };
+    }
+    throw new HttpsError("invalid-argument", "Azione sconosciuta");
+  } catch (err) { throw tradotto(err); }
+});
+
 // Quanto a lungo vale una scheda in cache: un prodotto trovato un mese (OFF cambia poco), uno
 // non trovato un giorno (qualcuno potrebbe aggiungerlo, o il codice era letto male).
 const CACHE_TROVATO_MS = 30 * 24 * 3600 * 1000;

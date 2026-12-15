@@ -1,8 +1,11 @@
 {
   "solo": true,
-  "cerca": ["full_tslot|3|200|500", "hide_tslot|3|200|400", "lista_prenotazioni|4|200|500"],
+  "cerca": [],
   "richieste": [
-    { "nota": "ore di tutti i campi, domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "riassunto": ["dati.sedi.*.risorse.*", "dati.sedi.*.risorse.*.tslots.*", "dati.sedi.*.risorse.*.listaBlocchi.*"], "lungo": true },
-    { "nota": "ore di tutti i campi, tra sei giorni", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+6}&isWannaplay=0", "riassunto": ["dati", "dati.sedi.*.risorse.*.tslots.*"], "lungo": true }
+    { "nota": "liberi domani", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "liberi": true },
+    { "nota": "liberi dopodomani, un'ora e mezza", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+2}&isWannaplay=0", "liberi": true, "durata": 90 },
+    { "nota": "liberi tra sei giorni", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+6}&isWannaplay=0", "liberi": true },
+    { "nota": "liberi tra venti giorni", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+20}&isWannaplay=0", "liberi": true },
+    { "nota": "prenotazioni di domani: cosa hanno le ore", "percorso": "/index.php?option=com_wansport&task=prenotazioni.getPannelloPrenotazioni&format=raw&filtroData={oggi+1}&isWannaplay=0", "riassunto": ["dati.sedi.*.risorse.*.listaPrenotazioni.*"] }
   ]
 }
