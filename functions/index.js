@@ -457,13 +457,13 @@ export const matchmaking = onCall({ timeoutSeconds: 60 }, async (req) => {
     if (azione === "collega") {
       const conto = m.codiceValido(d.codice);
       if (!conto) throw new HttpsError("invalid-argument", "Il codice comincia con «tcm:»: copialo intero da TC Matchmaking", { motivo: "forma" });
-      const { nome } = await m.chiama(conto, "chi");
+      const { nome, app } = await m.chiama(conto, "chi");
       const { match } = await m.chiama(conto, "miei");
       const { FieldValue } = await import("firebase-admin/firestore");
       // Le novità contano da adesso: quello che c'è già non si notifica.
-      await ref.set({ ownerUid: uid, ...conto, nome, visti: m.novita(null, match).visti, errore: null, aggiornato: FieldValue.serverTimestamp() });
+      await ref.set({ ownerUid: uid, ...conto, nome, app: m.sitoApp(conto.progetto, "", app), visti: m.novita(null, match).visti, errore: null, aggiornato: FieldValue.serverTimestamp() });
       console.log("matchmaking collega: riuscito");
-      return { collegato: true, nome, progetto: conto.progetto, app: m.sitoApp(conto.progetto) };
+      return { collegato: true, nome, progetto: conto.progetto, app: m.sitoApp(conto.progetto, "", app) };
     }
     const snap = await ref.get();
     if (azione === "scollega") {
@@ -481,7 +481,7 @@ export const matchmaking = onCall({ timeoutSeconds: 60 }, async (req) => {
     if (azione === "miei") {
       const { match } = await chiama("miei");
       if (conto.errore) await ref.update({ errore: null }).catch(() => {});
-      return { match, app: m.sitoApp(conto.progetto), progetto: conto.progetto };
+      return { match, app: conto.app || m.sitoApp(conto.progetto), progetto: conto.progetto };
     }
     if (azione === "pubblica") {
       const orari = (Array.isArray(d.orari) ? d.orari : []).filter((o) => o && typeof o.giorno === "string" && typeof o.ora === "string").slice(0, 4);

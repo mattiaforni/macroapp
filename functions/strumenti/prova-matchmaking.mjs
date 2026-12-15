@@ -8,6 +8,8 @@ const CHIAVE = "abcdefghijklmnopqrstuvwxyzABCD_-";
 assert.deepEqual(codiceValido(` tcm:tc-circolo-prova:${CHIAVE} `), { progetto: "tc-circolo-prova", chiave: CHIAVE });
 for (const x of ["", `tcm:tc:${CHIAVE}`, `tcm:tc-circolo:${CHIAVE}x`, `tc-circolo:${CHIAVE}`, `tcm:Tc-Circolo:${CHIAVE}`, `tcm:evil.com/x:${CHIAVE}`]) assert.equal(codiceValido(x), null, x);
 assert.equal(sitoApp("tc-prova", "2027-05-12"), "https://tc-prova.web.app/?giorno=2027-05-12");
+assert.equal(sitoApp("tc-prova", "2027-05-12", "https://tc-altro.web.app"), "https://tc-altro.web.app/?giorno=2027-05-12");
+assert.equal(sitoApp("tc-prova", "", "https://evil.com"), "https://tc-prova.web.app/");
 assert.equal(quando({ giorno: "2027-05-13", dalle: "19:00" }), "gio 13 mag alle 19:00");
 
 // TC Matchmaking finto: risponde solo all'indirizzo giusto, col codice giusto.

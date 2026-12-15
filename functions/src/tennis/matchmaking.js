@@ -21,8 +21,13 @@ export function codiceValido(s) {
 }
 
 export const indirizzo = (progetto) => `https://europe-west1-${progetto}.cloudfunctions.net/dd`;
-/** Dove si apre l'app, anche su un giorno («?giorno=AAAA-MM-GG» apre la Bacheca lì). */
-export const sitoApp = (progetto, giorno = "") => `https://${progetto}.web.app/${giorno ? `?giorno=${giorno}` : ""}`;
+const APP = /^https:\/\/[a-z0-9-]+\.(web\.app|firebaseapp\.com)$/;
+/**
+ * Dove si apre l'app, anche su un giorno («?giorno=AAAA-MM-GG» apre la Bacheca lì). `app` è l'indirizzo che TC Matchmaking
+ * dice («chi»: da dove si è fatto il codice; con un sito suo può non essere <progetto>.web.app); se manca, quello di base.
+ */
+export const sitoApp = (progetto, giorno = "", app = "") =>
+  `${APP.test(app || "") ? app : `https://${progetto}.web.app`}/${giorno ? `?giorno=${giorno}` : ""}`;
 
 /** Una richiesta a TC Matchmaking a nome della persona (`conto`: { progetto, chiave }). → il corpo della risposta. */
 export async function chiama(conto, azione, dati = {}, { fetch = globalThis.fetch } = {}) {
