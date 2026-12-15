@@ -306,3 +306,23 @@ export function perInvito(giocatori, partite, ora = new Date()) {
   const ultimo = (g) => { const s = storia(g.id, partite, ora); return Math.max(s.invitato || 0, s.giocata?.getTime() || 0, s.prossima?.getTime() || 0); };
   return [...giocatori].map((g) => [ultimo(g), g]).sort((a, b) => a[0] - b[0] || (a[1].nome || "").localeCompare(b[1].nome || "")).map(([, g]) => g);
 }
+
+/**
+ * I prossimi campi liberi nelle ore in cui la persona gioca di solito (15/12, il quadro in cima a Partite): dai
+ * giorni proposti (abitudini, meno ciò che è già passato o troppo vicino), tolte le ore prese da un impegno del
+ * calendario, quelle in cui il circolo ha un campo (`campiDel(giorno)` → i campi letti, o niente se non letti).
+ * → [{ giorno, fascia (l'ora dell'abitudine), ora (l'inizio vero del campo), nomi }] in ordine di tempo.
+ */
+export function prossimiCampi({ prefs, eventi = [], campiDel, da = new Date(), giorni = 7 } = {}) {
+  const esito = [];
+  for (const g of giorniProposti({ da, giorni, prefs, durata: prefs.durata, eventi })) {
+    const campi = campiDel(g.giorno);
+    if (!Array.isArray(campi)) continue;
+    for (const x of g.ore) {
+      if (x.occupato) continue;
+      const c = campiPer(campi, x.ora, { esclusi: prefs.circolo?.esclusi || [] });
+      if (c?.inizio) esito.push({ giorno: g.giorno, fascia: x.ora, ora: c.inizio, nomi: c.nomi });
+    }
+  }
+  return esito;
+}

@@ -101,7 +101,7 @@ Una riga per file, per orientarsi; i dettagli di ciascuno sono in `docs/MAPPA.md
 | `modules/manuale` · `modules/proposte` | manuale di casa e rubrica · tutte le azioni in attesa |
 | `modules/cucina` | Cucina (29/11): ricette, dosi adattate anche nei passi, conti alla rovescia, ingredienti in lista |
 | `modules/congedo` · `core/congedo.js` | Congedi (1/12): piano dei congedi per una nascita, pillole Insieme · Tu · l'altra, testi a chi guarda, scadenze con spunta · regole e conti |
-| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore · frasi, messaggi, regole, `campiPer` |
+| `modules/tennis` · `core/tennis.js` | Partite (14/12; «Tennis» è già un progetto): giocatori, «Voglio giocare» (orari dalle abitudini meno il calendario), un tocco per persona su WhatsApp, risposte, partita fissata in calendario; «Il circolo» (15/12): campi liberi sotto le ore, quadro del prossimo campo libero in cima; veste «Tessere» · frasi, messaggi, regole, `campiPer` |
 | `modules/barra`, `modelli`, `notifiche`, `google`, `impostazioni` | pagine del menu (Account, Collegamenti) |
 
 ## Regole di lavoro
@@ -234,6 +234,9 @@ Scelte di Mattia da non riproporre (il perché e il contesto in docs/STORIA.md, 
   persona nel foglio di lettura porta alle sue note (la scheda in rubrica da lì).
 - Partite: giorno e ora «un giorno alla volta» (15/12, scartato «tutto in elenco»); risposte «Disponibile» / «No» con l'icona.
 - Connettore di claude.ai: scrittura diretta con registro e annulla («strada 2», 15/12), non solo proposte.
+- Partite in veste «Tessere» (16/12, scelta tra tre: «troppo nero, non capisco cosa posso toccare»): ciò che si tocca è
+  un blocco, intestazioni a etichetta colorata, verde = campo libero (`.veste-tessere` in base.css). Il resto dell'app
+  resta «Quaderno» finché non vede come verrebbe (Aperti).
 - WhatsApp: i messaggi li manda sempre la persona, un tocco ciascuno (14/12): niente invio automatico dal suo numero
   (API Business = altro numero; librerie non ufficiali = rischio di blocco).
 - Icona: due palline, giallo e verdolino (26/10). Nome: «Debiti e Doveri» (25/10).
@@ -255,9 +258,9 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
-- **Campi del circolo** (15/12): «Il circolo» collegato dal telefono col proprio accesso; i campi da considerare (via
-  il muro e quelli che non usa); «libero / dalle … / pieno» sotto le ore confrontato col sito; tempi della lettura di
-  sette giorni; un giorno oltre la finestra del sito.
+- **Campi del circolo** (15–16/12; collegamento e lettura verificati da Mattia il 16/12): il quadro «Prossimo campo
+  libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Tessere sul telefono; un
+  giorno oltre la finestra del sito.
 - **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
   testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
@@ -287,8 +290,10 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 
 ## Aperti
 
-- Partite, campi del circolo (15/12): la lettura c'è (sotto). Restano: l'avviso quando si libera un campo nelle sue
-  ore; l'ora del campo nel messaggio (oggi «alle 19» anche se il campo è dalle 19:15); prenotare dall'app: Mattia lo
+- Veste «Tessere» nel resto dell'app (16/12): Mattia trova l'app in generale «troppo minimale»; mostrargli Diario, Task
+  e Spese in Tessere prima di toccarle.
+- Partite, campi del circolo (15/12): la lettura e il quadro in cima ci sono. Restano: l'avviso (notifica) quando si
+  libera un campo nelle sue ore; prenotare dall'app: Mattia lo
   vorrebbe, il sito ha il comando, ma finché non lo dice lui nessuna prova di prenotazione. Dopo: pagina pubblica per
   rispondere all'invito. Il nome del circolo non va nel repository.
 - Bozze confermate: finiscono in `notes`, che nessuna pagina mostra: una pagina, togliere la conferma o bozze vere in Gmail.
