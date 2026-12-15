@@ -2757,7 +2757,11 @@ with sync_playwright() as p:
           const giorni = t.giorniProposti({ da: oggi, prefs, eventi: [{ inizio: new Date(2026, 11, 15, 18, 30), fine: new Date(2026, 11, 15, 19, 30), titolo: 'Cena' },
             { inizio: new Date(2026, 11, 16), fine: new Date(2026, 11, 17), titolo: 'Ferie', tuttoIlGiorno: true }], altri: [{ giorno: '2026-12-30', ora: '07:30' }] });
           const partite = [{ stato: 'fissata', giorno: '2026-12-01', ora: '19:00', con: 'a', inviti: [{ pid: 'a', stato: 'si', quando: 1 }, { pid: 'b', stato: 'no', quando: new Date(2026, 11, 11).getTime() }, { pid: 'c', stato: 'da_mandare' }] }];
+          const sue = t.abitudini({ giorni: { 5: [], 1: ['21:00'] }, feriali: ['19:00'], messaggi: { inviti: [' ', 'Si gioca {quando}?'], conferma: '' } });
           return {
+            sue, sueFrase: t.abitudiniInFrase(sue), venerdi: t.giorniProposti({ da: oggi, prefs: sue }).map((g) => g.giorno), tutti: t.giorniProposti({ da: oggi, prefs: sue, tutti: true }).length,
+            dalNome: t.perNome('{nome}, si gioca?', ''), soprannome: t.perNome('Ciao {nome}!', 'Luca Bianchi', 'Lu'), esteso: [t.giornoEsteso('2026-12-14', oggi), t.giornoEsteso('2026-12-17', oggi)],
+            unAltro: t.unInvito(['a', 'b'], 'b'), modello: t.testoInvito({ orari: [{ giorno: '2026-12-15', ora: '19:00' }], durata: 90, modello: 'Si gioca {quando} {dove}, {durata}?' }, oggi),
             prefs, giorni: giorni.map((g) => [g.giorno, g.ore.map((o) => o.ora + (o.occupato ? ' ' + o.occupato : '')).join(',')]),
             frase: t.orariInFrase(orari, oggi), doppia: t.orariInFrase([...orari, { giorno: '2026-12-17', ora: '18:00' }], oggi),
             vicini: t.orariInFrase([{ giorno: '2026-12-14', ora: '20:00' }, { giorno: '2026-12-15', ora: '18:30' }, { giorno: '2026-12-24', ora: '01:00' }], oggi),
@@ -2769,14 +2773,23 @@ with sync_playwright() as p:
             passata: [t.passata(partite[0], oggi), t.passata({ stato: 'aperta', orari, durata: 60 }, oggi)],
           };
         })()""")
-        assert frasi["prefs"]["feriali"] == ["18:00", "19:00"] and frasi["prefs"]["luogo"] == "Borgo" and frasi["prefs"]["sito"] == "" and frasi["prefs"]["durata"] == 60, frasi["prefs"]
+        # Ogni giorno le sue ore (15/12): le vecchie «feriali» valgono per i giorni non ancora scritti; il venerdì vuoto non si propone
+        assert frasi["prefs"]["giorni"]["1"] == ["18:00", "19:00"] and frasi["prefs"]["giorni"]["0"] == ["09:00", "10:00", "11:00"], frasi["prefs"]
+        assert frasi["sue"]["giorni"]["1"] == ["21:00"] and frasi["sue"]["giorni"]["5"] == [] and frasi["sue"]["giorni"]["3"] == ["19:00"], frasi["sue"]
+        assert frasi["sueFrase"] == "lunedì alle 21 · da martedì a giovedì alle 19 · sabato e domenica alle 9, 10 e 11", frasi["sueFrase"]
+        assert "2026-12-18" not in frasi["venerdi"] and len(frasi["venerdi"]) == 6 and frasi["tutti"] == 7, frasi["venerdi"]
+        assert frasi["sue"]["messaggi"]["inviti"] == ["Si gioca {quando}?"] and frasi["sue"]["messaggi"]["conferma"].startswith("Perfetto {nome}"), frasi["sue"]["messaggi"]
+        assert len(frasi["prefs"]["messaggi"]["inviti"]) == 3, "senza testi suoi, i tre inviti di partenza"
+        assert frasi["dalNome"] == "Si gioca?" and frasi["soprannome"] == "Ciao Lu!" and frasi["unAltro"] == "a", frasi
+        assert frasi["esteso"] == ["oggi, lunedì 14 dicembre", "giovedì 17 dicembre"] and frasi["modello"] == "Si gioca martedì 15 alle 19, un'ora e mezza?", frasi
+        assert frasi["prefs"]["luogo"] == "Borgo" and frasi["prefs"]["sito"] == "" and frasi["prefs"]["durata"] == 60, frasi["prefs"]
         # Oggi alle 10: le 18 e le 19 di oggi ci sono; martedì la cena (18:30–19:30) prende tutte e due; mercoledì l'evento di un giorno intero non conta
         assert frasi["giorni"][0] == ["2026-12-14", "18:00,19:00"] and frasi["giorni"][1] == ["2026-12-15", "18:00 Cena,19:00 Cena"] and frasi["giorni"][2] == ["2026-12-16", "18:00,19:00"], frasi["giorni"]
         assert frasi["giorni"][5][1] == "09:00,10:00,11:00" and frasi["giorni"][-1] == ["2026-12-30", "07:30"] and len(frasi["giorni"]) == 8, frasi["giorni"]
         assert frasi["frase"] == "giovedì 17 alle 19 o sabato 19 alle 10", frasi["frase"]
         assert frasi["doppia"] == "giovedì 17 alle 18 o alle 19, oppure sabato 19 alle 10", frasi["doppia"]
         assert frasi["vicini"] == "oggi alle 20, domani alle 18:30 o giovedì 24 dicembre all'una", frasi["vicini"]
-        assert frasi["invito"] == "Ciao {nome}! Ti va di giocare martedì 15 alle 19? Sarebbe a Borgo, un'ora e mezza. Fammi sapere!", frasi["invito"]
+        assert frasi["invito"] == "Ciao {nome}! Ti va di giocare martedì 15 alle 19 a Borgo? Fammi sapere!", frasi["invito"]
         assert frasi["conferma"] == "Perfetto Luca, allora ci vediamo martedì 15 alle 19 a Borgo. Il campo è prenotato.", frasi["conferma"]
         assert frasi["senza"] == "Ciao! Ti va?" and frasi["link"] == "https://wa.me/393331234567?text=Ciao%20Luca!" and frasi["linkVuoto"] == "https://wa.me/?text=a%20b", frasi
         assert frasi["sotto"] == ["4.1 · giocato una settimana fa", "sentito 3 giorni fa", "mai invitato · senza numero"], frasi["sotto"]
@@ -2790,6 +2803,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(150)
         assert pg.evaluate("window.__finto.coll('tennis_players').size") == 0
         pg.fill("#foglio input.nota__titolo-campo", "Luca Bianchi")
+        pg.fill("#foglio input[placeholder^='Nei messaggi']", "Lu")  # il soprannome: nei messaggi al posto del nome
         pg.fill("#foglio input[type=tel]", "333 1234567")
         pg.fill("#foglio input[placeholder^='4.1']", "4.1")
         pg.press("#foglio input.nota__titolo-campo", "Enter")
@@ -2800,10 +2814,10 @@ with sync_playwright() as p:
         pg.fill("#foglio input.nota__titolo-campo", "Anna Neri")
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Giocatore aggiunto, senza numero")
-        giocatori_db = pg.evaluate("[...window.__finto.coll('tennis_players')].map(([id, g]) => ({ id, nome: g.nome, telefono: g.telefono, livello: g.livello, visibility: g.visibility }))")
+        giocatori_db = pg.evaluate("[...window.__finto.coll('tennis_players')].map(([id, g]) => ({ id, nome: g.nome, soprannome: g.soprannome, telefono: g.telefono, livello: g.livello, visibility: g.visibility }))")
         assert sorted(g["nome"] for g in giocatori_db) == ["Anna Neri", "Luca Bianchi"] and all(g["visibility"] == "private" for g in giocatori_db), giocatori_db
         luca = next(g for g in giocatori_db if g["nome"] == "Luca Bianchi"); anna = next(g for g in giocatori_db if g["nome"] == "Anna Neri")
-        assert luca["telefono"] == "333 1234567" and luca["livello"] == "4.1", luca
+        assert luca["telefono"] == "333 1234567" and luca["livello"] == "4.1" and luca["soprannome"] == "Lu" and anna["soprannome"] == "", luca
         assert pg.locator(f"#view .riga[data-id='{anna['id']}'] .testo span").inner_text() == "mai invitato · senza numero"
         assert pg.locator(f"#view .riga[data-id='{luca['id']}'] .testo span").inner_text() == "4.1 · mai invitato"
         # Aprendo un giocatore già scritto niente tastiera
@@ -2813,8 +2827,25 @@ with sync_playwright() as p:
         assert pg.evaluate("document.activeElement.tagName") != "INPUT", "niente tastiera su una cosa già scritta"
         assert pg.locator("#foglio .foglio__secondarie a.btn").get_attribute("href") == "https://wa.me/393331234567?text="
         pg.click("#foglio button[aria-label='Indietro']")
-        # Voglio giocare
         pg.click("#view .segmenti .pillola[data-scheda='partite']")
+        # I miei messaggi (15/12): più inviti, uno a caso; qui se ne tiene uno solo, così il testo è quello
+        assert "tre inviti" in pg.inner_text("#view .riga[data-id='messaggi']")
+        pg.click("#view .riga[data-id='messaggi']")
+        pg.wait_for_selector("#foglio h2 >> text=I miei messaggi")
+        pg.wait_for_timeout(200)
+        assert pg.evaluate("document.activeElement.tagName") != "TEXTAREA", "testi già scritti: niente tastiera"
+        assert pg.locator("#foglio textarea[data-invito]").count() == 3
+        pg.click("#foglio [data-aggiungi-invito]")
+        assert pg.locator("#foglio textarea[data-invito]").count() == 4 and pg.evaluate("document.activeElement.hasAttribute('data-invito')")
+        for _ in range(3): pg.locator("#foglio [data-togli]").last.click()
+        assert pg.locator("#foglio textarea[data-invito]").count() == 1 and pg.locator("#foglio [data-togli]").count() == 0, "l'ultimo invito non si toglie"
+        pg.fill("#foglio textarea[data-testo='trovato']", "Ciao {nome}, ho già trovato. Alla prossima!")
+        conferma(pg)
+        pg.wait_for_selector("#toast >> text=Messaggi salvati")
+        testi = pg.evaluate("window.__finto.coll('users').get('uid-test').tennis.messaggi")
+        assert testi["inviti"] == ["Ciao {nome}! Ti va di giocare {quando} {dove}? Fammi sapere!"] and testi["trovato"].startswith("Ciao {nome}, ho già trovato"), testi
+        assert "un invito" in pg.inner_text("#view .riga[data-id='messaggi']")
+        # Voglio giocare
         pg.click("#view > button.fab")
         pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
         pg.wait_for_timeout(200)
@@ -2822,22 +2853,46 @@ with sync_playwright() as p:
         assert "null" not in pg.inner_text("#foglio .foglio__corpo")
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Scegli almeno un orario")
+        # Giorno e ora (15/12, due modi in prova). «Un giorno alla volta»: la striscia dei sette giorni, le ore di quello aperto
+        assert pg.locator("#foglio .tennis__vista .pillola.on").inner_text() == "Un giorno alla volta"
+        assert pg.locator("#foglio .tennis__di").count() == 7 and pg.locator("#foglio .tennis__di.on").count() == 1
+        assert pg.locator("#foglio .tennis__giorno").count() == 1 and "a che ora?" in pg.inner_text("#foglio .tennis__domanda")
+        assert all(":" in o for o in pg.locator("#foglio .tennis__giorno [data-ora]").all_inner_texts()), "le ore scritte come ore"
+        quante = pg.locator("#foglio .tennis__giorno [data-ora]").count()
+        pg.click("#foglio .tennis__giorno [data-altre]")
+        assert pg.locator("#foglio .tennis__giorno [data-ora]").count() > quante, "altre ore: anche quelle fuori dalle abitudini"
+        pg.click("#foglio .tennis__giorno [data-altre]")
+        # «Tutto in elenco»: ogni giorno col suo nome, una riga per ora
+        pg.click("#foglio .tennis__vista .pillola >> text=Tutto in elenco")
         giorni = pg.locator("#foglio .tennis__giorno")
         assert giorni.count() >= 6, giorni.count()
+        assert "dicembre" in giorni.nth(0).locator(".fascia span").inner_text() or giorni.nth(0).locator(".fascia span").inner_text().count(" ") >= 2, "il giorno per intero"
         primo = giorni.nth(0).get_attribute("data-giorno"); ultimo = giorni.nth(giorni.count() - 1).get_attribute("data-giorno")
-        giorni.nth(0).locator(".pillola").nth(0).click()
-        giorni.nth(giorni.count() - 1).locator(".pillola").nth(0).click()
-        assert pg.locator("#foglio .tennis__giorno .pillola.on").count() == 2
+        giorni.nth(0).locator("[data-ora]").nth(0).click()
+        giorni.nth(giorni.count() - 1).locator("[data-ora]").nth(0).click()
+        assert pg.locator("#foglio .tennis__giorno [data-ora].on").count() == 2 and pg.locator("#foglio .tennis__giorno .spunta.on").count() == 2
+        assert pg.locator("#foglio [data-scelto]").count() == 2, "ciò che hai scelto, in parole"
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'notte'); document.querySelector('#foglio .foglio__corpo').scrollTop = 0")
+        pg.wait_for_timeout(150)
+        shot(pg, "33e-tennis-elenco-scuro")
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'giorno')")
         scritto = pg.input_value("#foglio textarea")
         assert scritto.startswith("Ciao {nome}! Ti va di giocare ") and " o " in scritto and scritto.endswith("? Fammi sapere!"), scritto
         assert "oggi" not in scritto and "domani" not in scritto, "nel messaggio sempre il giorno: può partire il giorno dopo"
         # Un orario a mano, tra dieci giorni
         tra_dieci = pg.evaluate("(async () => (await import('/js/core/ui.js')).isoGiorno(new Date(Date.now() + 10 * 864e5)))()")
+        assert pg.locator("#foglio .tennis__altro").is_hidden()
+        pg.click("#foglio [data-altro]")
         pg.fill("#foglio .tennis__altro input[type=date]", tra_dieci)
         pg.fill("#foglio .tennis__altro input[type=time]", "07:30")
         pg.click("#foglio .tennis__altro button")
-        pg.wait_for_selector(f"#foglio .tennis__giorno[data-giorno='{tra_dieci}'] .pillola.on[data-ora='07:30']")
+        pg.wait_for_selector(f"#foglio .tennis__giorno[data-giorno='{tra_dieci}'] [data-ora='07:30'].on")
         assert "alle 7:30" in pg.input_value("#foglio textarea")
+        # Tornando a «un giorno alla volta» le scelte restano: i tre giorni segnati nella striscia, quello a mano aperto
+        pg.click("#foglio .tennis__vista .pillola >> text=Un giorno alla volta")
+        assert pg.locator("#foglio .tennis__di.scelto").count() == 3 and pg.locator("#foglio [data-scelto]").count() == 3
+        assert pg.locator("#foglio .tennis__di.on").get_attribute("data-di") == tra_dieci and pg.locator("#foglio .tennis__giorno [data-ora].on").count() == 1
+        assert pg.evaluate("localStorage.getItem('macroapp.tennis.vista')") == "giorni"
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Scegli almeno una persona")
         pg.click(f"#foglio .riga[data-id='{anna['id']}']")
@@ -2865,19 +2920,29 @@ with sync_playwright() as p:
         assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi ad Anna"
         url = apre_whatsapp(lambda: conferma(pg))
         assert url.startswith("https://wa.me/?text=Ciao%20Anna!%20Ti%20va%20di%20giocare"), url  # senza numero: WhatsApp chiede a chi
-        pg.wait_for_selector("#foglio .btn--conferma >> text=Scrivi a Luca")
+        pg.wait_for_selector("#foglio .btn--conferma >> text=Scrivi a Lu")
         url = apre_whatsapp(lambda: conferma(pg))
-        assert url.startswith("https://wa.me/393331234567?text=Ciao%20Luca!%20Ti%20va%20di%20giocare") and "%7Bnome%7D" not in url, url
+        assert url.startswith("https://wa.me/393331234567?text=Ciao%20Lu!%20Ti%20va%20di%20giocare") and "%7Bnome%7D" not in url, url
         pg.wait_for_selector("#foglio .btn--conferma >> text=Fatto")
         assert [i["stato"] for i in partita_db()["inviti"]] == ["mandato", "mandato"] and pg.locator("#foglio h2").inner_text() == "Partita da fissare"
         pg.wait_for_timeout(150)
         shot(pg, "33b-tennis-inviti-scuro")
         # Le risposte: Luca no; Anna sì, e con più orari si sceglie quale
-        pg.click(f"#foglio .tennis__invito[data-pid='{luca['id']}'] button >> text=No")
+        riga_luca = pg.locator(f"#foglio .tennis__invito[data-pid='{luca['id']}']")
+        assert "cosa ha risposto?" in riga_luca.inner_text() and "«Lu»" in riga_luca.inner_text(), riga_luca.inner_text()
+        riga_luca.locator("button >> text=Ha detto no").click()
         pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='no']")
-        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Sì")
+        # Una risposta segnata per sbaglio si cambia (15/12): torna in attesa
+        riga_luca.locator("button >> text=Cambia risposta").click()
+        pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='mandato']")
+        riga_luca.locator("button >> text=Ha detto no").click()
+        pg.wait_for_selector(f"#foglio .tennis__invito[data-pid='{luca['id']}'][data-stato='no']")
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Ha detto sì")
         pg.wait_for_selector("#foglio .tennis__quale >> text=Quando giocate?")
-        assert pg.locator("#foglio .tennis__quale .pillola").count() == 3
+        assert pg.locator("#foglio .tennis__quale .pillola").count() == 4, "i tre orari e «annulla»"
+        pg.click("#foglio .tennis__quale .pillola >> text=annulla")
+        assert pg.locator("#foglio .tennis__quale").count() == 0 and partita_db()["stato"] == "aperta"
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Ha detto sì")
         in_calendario = pg.evaluate("(async () => (await import('/js/core/calendario.js')).scriviEventi())()")
         pg.locator("#foglio .tennis__quale .pillola").nth(1).click()
         pg.wait_for_selector("#toast >> text=Partita fissata")
@@ -2891,6 +2956,22 @@ with sync_playwright() as p:
         url = apre_whatsapp(lambda: conferma(pg))  # «Conferma ad Anna»
         assert "Perfetto%20Anna%2C%20allora%20ci%20vediamo" in url and "Al%20campo%20penso%20io" in url, url
         pg.wait_for_selector("#foglio .btn--conferma >> text=Fatto")  # Luca ha detto no: niente da avvisare
+        # Il sì toccato per sbaglio: «Cambia risposta» riapre la partita (via l'evento), poi di nuovo sì
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Cambia risposta")
+        pg.wait_for_selector("#foglio h2 >> text=Partita da fissare")
+        assert partita_db()["stato"] == "aperta" and partita_db()["evento"] is None and partita_db()["inviti"][0]["stato"] == "mandato", partita_db()
+        pg.click(f"#foglio .tennis__invito[data-pid='{anna['id']}'] button >> text=Ha detto sì")
+        pg.locator("#foglio .tennis__quale .pillola").nth(1).click()
+        pg.wait_for_selector("#foglio h2 >> text=Partita fissata")
+        pg.wait_for_timeout(300)
+        # La conferma si riscrive per questa partita; svuotata torna quella di «I miei messaggi»
+        assert pg.input_value("#foglio textarea[data-testo='conferma']").startswith("Perfetto {nome}, allora ci vediamo ")
+        pg.fill("#foglio textarea[data-testo='conferma']", "A dopo {nome}!")
+        pg.locator("#foglio textarea[data-testo='conferma']").evaluate("e => e.dispatchEvent(new Event('change'))")
+        assert partita_db()["confermaTesto"] == "A dopo {nome}!"
+        url = apre_whatsapp(lambda: conferma(pg))
+        assert url.endswith("?text=A%20dopo%20Anna!"), url
+        pg.wait_for_selector("#foglio .btn--conferma >> text=Fatto")
         pg.click("#foglio .tennis__campo")
         pg.wait_for_selector("#foglio .tennis__campo[data-campo='prenotato'] >> text=Campo prenotato")
         assert partita_db()["campo"] is True and partita_db()["inviti"][0]["confermato"] is True
@@ -2907,9 +2988,19 @@ with sync_playwright() as p:
         # Abitudini: gli orari proposti e il posto, per persona (users.tennis)
         pg.click("#view .riga[data-id='abitudini']")
         pg.wait_for_selector("#foglio h2 >> text=Quando gioco di solito")
-        assert pg.locator("#foglio [data-campo='feriali'] .pillola.on").all_inner_texts() == ["18", "19", "20"]
-        pg.click("#foglio [data-campo='feriali'] .pillola[data-ora='21:00']")
-        pg.click("#foglio [data-campo='feriali'] .pillola[data-ora='18:00']")
+        # Ogni giorno le sue ore (15/12): una riga per giorno; toccata si apre
+        assert pg.locator("#foglio .tennis__giornata").count() == 7 and pg.locator("#foglio .tennis__giornata [data-ora]").count() == 0
+        assert pg.inner_text("#foglio [data-giornata='1'] .tennis__giornata-testa span") == "18:00 · 19:00 · 20:00"
+        pg.click("#foglio [data-giornata='1'] .tennis__giornata-testa")
+        assert pg.locator("#foglio [data-giornata='1'] [data-ora].on").all_inner_texts() == ["18:00", "19:00", "20:00"]
+        pg.click("#foglio [data-giornata='1'] [data-ora='21:00']")
+        pg.click("#foglio [data-giornata='1'] [data-ora='18:00']")
+        pg.click("#foglio [data-giornata='1'] [data-uguali]")
+        assert pg.inner_text("#foglio [data-giornata='4'] .tennis__giornata-testa span") == "19:00 · 20:00 · 21:00"
+        pg.click("#foglio [data-giornata='5'] .tennis__giornata-testa")
+        assert pg.locator("#foglio .tennis__giornata.aperta").count() == 1, "un giorno aperto alla volta"
+        pg.click("#foglio [data-giornata='5'] button >> text=Non gioco")
+        assert pg.inner_text("#foglio [data-giornata='5'] .tennis__giornata-testa span") == "non gioco"
         pg.fill("#foglio input[placeholder^='Il circolo']", "Borgo")
         pg.fill("#foglio input[type=url]", "campi.example")
         conferma(pg)
@@ -2918,8 +3009,9 @@ with sync_playwright() as p:
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Abitudini salvate")
         abit = pg.evaluate("window.__finto.coll('users').get('uid-test').tennis")
-        assert abit["feriali"] == ["19:00", "20:00", "21:00"] and abit["luogo"] == "Borgo" and abit["sito"] == "https://campi.example/start", abit
-        assert "feriali alle 19, 20 e 21" in pg.inner_text("#view .riga[data-id='abitudini']") and "Borgo" in pg.inner_text("#view .riga[data-id='abitudini']")
+        assert abit["giorni"]["1"] == ["19:00", "20:00", "21:00"] and abit["giorni"]["4"] == abit["giorni"]["1"] and abit["giorni"]["5"] == [] and abit["giorni"]["6"] == ["09:00", "10:00", "11:00"], abit
+        assert abit["luogo"] == "Borgo" and abit["sito"] == "https://campi.example/start" and len(abit["messaggi"]["inviti"]) == 1 and "feriali" not in abit, abit
+        assert "da lunedì a giovedì alle 19, 20 e 21" in pg.inner_text("#view .riga[data-id='abitudini']") and "Borgo" in pg.inner_text("#view .riga[data-id='abitudini']")
         # Riaprire la partita: torna da fissare, col link al sito dei campi; poi si elimina
         riga.click()
         pg.wait_for_selector("#foglio h2 >> text=Partita fissata")

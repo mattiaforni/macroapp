@@ -98,7 +98,7 @@ Indici come le altre collezioni della casa (`householdId+visibility+createdAt`, 
 ## `tennis_players` e `tennis_matches` (14/12)
 
 Pagina Partite (`modules/tennis`), tutto **privato** di chi lo scrive (`private`): l'altra persona della casa non li vede.
-`tennis_players`: `nome, telefono, livello, note, voceId?, googleId?` — le persone con cui si gioca; `voceId` / `googleId`
+`tennis_players`: `nome, soprannome (15/12: come lo chiami, nei messaggi al posto del nome), telefono, livello, note, voceId?, googleId?` — le persone con cui si gioca; `voceId` / `googleId`
 se nome e numero vengono dalla rubrica o da Google Contatti (non si riallineano da soli).
 `tennis_matches`: `orari: [{ giorno "AAAA-MM-GG", ora "HH:MM" }], durata (minuti: 60, 90, 120), luogo, testo, inviti: [{ pid, nome, stato, quando (ms), confermato? }], stato: "aperta"|"fissata", giorno, ora, con (pid), conNome, evento?: { id, calId }, campo`
 — una partita cercata: gli orari proposti, il messaggio (`testo`, dove «{nome}» è il nome di chi lo riceve) e un invito
@@ -106,7 +106,10 @@ per persona. `inviti[].stato`: `da_mandare` → `mandato` (WhatsApp aperto dall'
 `si` | `no`, o `avvisato` («ho già trovato», quando la partita si fissa con un altro). Al sì la partita è `fissata` con
 `giorno`, `ora`, `con`; `evento` è l'evento messo su Google Calendar (nel calendario personale, se no in quello della casa),
 `campo: true` = campo prenotato (lo spunta la persona). Regole e testi: `public/js/core/tennis.js`.
-In `users/{uid}`: `tennis?: { feriali: ["18:00", …], festivi: [...], durata, luogo, sito }` — le abitudini: gli orari che
+Dal 15/12 in `tennis_matches` anche `confermaTesto?`, `trovatoTesto?`: la conferma e l'avviso agli altri riscritti per quella partita.
+In `users/{uid}`: `tennis?: { giorni: { "0"…"6": ["18:00", …] }, durata, luogo, sito, messaggi: { inviti: [testi], conferma, trovato } }`
+(15/12: ogni giorno della settimana le sue ore, 0 = domenica, anche nessuna; i testi con `{nome} {quando} {dove} {durata} {campo}`;
+`feriali` / `festivi` del 14/12 si leggono ancora finché la persona non risalva) — le abitudini: gli orari che
 «Voglio giocare» propone, il posto scritto nei messaggi, la pagina dove si prenotano i campi.
 Indici come le altre collezioni (`householdId+visibility+createdAt`, `ownerUid+createdAt`).
 

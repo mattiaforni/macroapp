@@ -1059,24 +1059,68 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .riga__link svg { width: 12px; height: 12px; }
 
 /* ───────────── Tennis (modules/tennis, 14/12) ───────────── */
-/* «Voglio giocare»: un giorno per riga, il giorno a sinistra come nelle altre pagine e le ore a parole, in serif;
-   quella scelta è sottolineata, quella già presa da un impegno è barrata (si può scegliere lo stesso). */
-.tennis__giorno { display: flex; align-items: flex-start; gap: 14px; padding: 8px 0 6px; border-bottom: 1px solid var(--linea); }
-.tennis__giorno .riga__giorno { padding-top: 9px; }
-.tennis__ore { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 22px; }
-.tennis__ore .pillola { font-family: var(--display); font-size: 21px; font-weight: 400; min-width: 26px; justify-content: center; font-variant-numeric: tabular-nums; color: var(--inchiostro-2); }
+/* «Voglio giocare», scelta di giorno e ora (15/12: i numeri tutti uguali della prima versione «non si capivano»). Le
+   ore si scrivono sempre come ore («19:00»), in serif; quella scelta è sottolineata, quella già presa da un impegno è
+   barrata (si può scegliere lo stesso). Due modi in prova, a parole in .tennis__vista. */
+.tennis__vista .segmenti { padding: 2px 0 6px; }
+.tennis__vista .pillola { font-size: 13.5px; }
+.tennis__ore { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; }
+.tennis__ore .pillola { font-family: var(--display); font-size: 21px; font-weight: 400; justify-content: center; font-variant-numeric: tabular-nums; color: var(--inchiostro-2); }
+.tennis__ore .pillola.altra { color: var(--inchiostro-3); }
 .tennis__ore .pillola.occupata { color: var(--inchiostro-3); text-decoration: line-through; text-decoration-thickness: 1px; }
 .tennis__ore .pillola.on { color: var(--inchiostro); font-weight: 500; text-decoration: none; box-shadow: inset 0 -2px 0 var(--accento); }
-.tennis__ore--tutte { gap: 0 20px; }
+.tennis__ore--tutte { gap: 0 20px; padding: 2px 0 4px; }
 .tennis__ore--tutte .pillola { font-size: 19px; min-height: 40px; }
 .tennis__occupato { flex-basis: 100%; font-size: 12px; color: var(--inchiostro-3); padding-bottom: 4px; }
+.tennis__niente { font-size: 13.5px; font-style: italic; color: var(--inchiostro-3); }
+/* Modo A, un giorno alla volta: la striscia dei sette giorni — il nome sopra, il numero sotto, e sotto ancora quante
+   ore hai scelto lì — e le ore del giorno aperto, introdotte dal suo nome per intero. */
+.tennis__striscia { display: flex; border-bottom: 1px solid var(--linea); overflow-x: auto; scrollbar-width: none; }
+.tennis__striscia::-webkit-scrollbar { display: none; }
+.tennis__di { flex: 1 0 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0 6px; color: var(--inchiostro-2); }
+.tennis__di small { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-3); }
+.tennis__di b { font-family: var(--display); font-size: 24px; line-height: 1; font-weight: 400; }
+.tennis__di i { font-style: normal; font-size: 10.5px; min-height: 13px; color: var(--accento); white-space: nowrap; }
+.tennis__di.libero b { color: var(--inchiostro-3); }
+.tennis__di.on { box-shadow: inset 0 -2px 0 var(--inchiostro); color: var(--inchiostro); }
+.tennis__di.on small { color: var(--inchiostro); }
+.tennis__di.on b { font-weight: 500; }
+.tennis__domanda { font-family: var(--display); font-style: italic; font-size: 17px; margin: 14px 0 2px; color: var(--inchiostro-2); }
+.tennis__giorno--aperto { padding-bottom: 6px; border-bottom: 1px solid var(--linea); }
+/* Modo B, tutto in elenco: il nome del giorno come una sezione, una riga per ora con la spunta quadrata. */
+.tennis__giorno--elenco .fascia { margin-top: 14px; }
+.tennis__ora { min-height: 46px; padding-top: 4px; padding-bottom: 4px; }
+.tennis__ora .testo b { font-family: var(--display); font-size: 19px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.tennis__ora.on .testo b { font-weight: 500; }
+.tennis__ora.occupata:not(.on) .testo b { color: var(--inchiostro-3); }
+/* Gli orari scelti, in parole: un tocco li toglie. */
+.tennis__scelti { padding-top: 12px; }
+.tennis__scelti:empty { display: none; }
+.tennis__scelti .tennis__parola { color: var(--inchiostro); gap: 5px; min-height: 36px; }
+.tennis__scelti .tennis__parola svg { width: 12px; height: 12px; color: var(--inchiostro-3); }
+.tennis__sotto-messaggio { display: flex; align-items: flex-start; gap: 16px; margin: -10px 0 18px; }
+.tennis__sotto-messaggio .meta { flex: 1; margin: 0; padding-top: 12px; }
+.tennis__sotto-messaggio .tennis__parola { flex: none; }
+/* Abitudini: una riga per giorno della settimana, con le sue ore; aperta, le ore tra cui scegliere. */
+.tennis__giornata { border-bottom: 1px solid var(--linea); }
+.tennis__giornata-testa { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; text-align: left; }
+.tennis__giornata-testa b { flex: none; width: 92px; font-weight: 500; font-size: 15px; }
+.tennis__giornata-testa span { flex: 1; min-width: 0; font-family: var(--display); font-size: 17px; font-variant-numeric: tabular-nums; color: var(--inchiostro-2); }
+.tennis__giornata.libera .tennis__giornata-testa span { font-style: italic; font-size: 15px; color: var(--inchiostro-3); }
+.tennis__giornata.aperta .tennis__giornata-testa b { box-shadow: inset 0 -2px 0 var(--inchiostro); }
+/* I miei messaggi: «Togli» sotto ciascun invito, a destra. */
+.tennis__modello { display: flex; flex-direction: column; }
+.tennis__modello .tennis__parola { align-self: flex-end; min-height: 36px; }
 /* Un orario a mano: giorno, ora e «Aggiungi» su una riga, con la sola linea sotto. */
 .tennis__altro { display: flex; align-items: center; gap: 14px; padding-top: 6px; }
+.tennis__altro[hidden] { display: none; }
 .tennis__altro input { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid var(--linea-forte); background: none; color: inherit; font: inherit; font-size: 15px; padding: 8px 0; color-scheme: light dark; }
 .tennis__altro input[type=time] { flex: .6; }
 .tennis__altro input:focus { outline: none; border-bottom: 2px solid var(--accento); padding-bottom: 7px; }
 /* Azioni a parole accanto a una persona («Scrivi», «Sì · No»): come «Accetta · Scarta» delle proposte. */
 .tennis__parole { display: flex; align-items: center; gap: 0 16px; flex: none; }
+.tennis__parole--sotto { flex: 1 0 100%; flex-wrap: wrap; gap: 0 20px; }
+.tennis__invito .testo b small { font-weight: 400; font-size: 13px; color: var(--inchiostro-3); }
 .tennis__parola { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; font-size: 14.5px; font-weight: 500; color: var(--inchiostro-3); text-decoration: none; }
 .tennis__parola--accento { color: var(--accento); font-weight: 600; }
 .tennis__invito { flex-wrap: wrap; }

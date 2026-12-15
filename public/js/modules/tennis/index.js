@@ -1,11 +1,15 @@
 // Tennis (14/12, richiesta di Mattia): le persone con cui gioca e gli inviti a giocare, con i messaggi per WhatsApp
 // già scritti. Nel menu si chiama «Partite». Due schede in alto, a parole: «Agenda» e «Giocatori».
 //
-// «Voglio giocare» (il +): gli orari dei prossimi giorni tra cui scegliere — le abitudini della persona, con quelli
-// già presi da un impegno del calendario segnati —, chi invitare (in cima chi non senti da più tempo) e il messaggio,
-// che si scrive da solo dagli orari scelti e si può correggere. Poi, nel foglio della partita, un tocco per persona:
-// «Scrivi a Luca» apre WhatsApp sulla sua chat col messaggio pronto (wa.me: l'invio lo fa sempre la persona, WhatsApp
-// non lascia mandare da soli dal proprio numero). Le risposte si segnano con «Sì» o «No»; al sì la partita è fissata,
+// «Voglio giocare» (il +): gli orari dei prossimi giorni tra cui scegliere — le abitudini della persona, giorno per
+// giorno, con quelli già presi da un impegno del calendario segnati —, chi invitare (in cima chi non senti da più
+// tempo) e il messaggio, uno a caso tra gli inviti della persona, che si scrive dagli orari scelti e si può correggere.
+// Giorno e ora si scelgono in due modi, in prova dal 15/12 finché Mattia non ne sceglie uno (la prima versione, tutte
+// le ore di tutti i giorni come numeri, «non si capiva»): «un giorno alla volta» (la striscia dei giorni, poi le ore di
+// quello aperto) e «tutto in elenco» (ogni giorno col suo nome e una riga per ora, con la spunta).
+// Poi, nel foglio della partita, un tocco per persona: «Scrivi a Luca» apre WhatsApp sulla sua chat col messaggio
+// pronto (wa.me: l'invio lo fa sempre la persona, WhatsApp non lascia mandare da soli dal proprio numero). Le risposte
+// si segnano con «Ha detto sì» o «Ha detto no», e si cambiano con «Cambia risposta»; al sì la partita è fissata,
 // finisce in calendario e restano da mandare la conferma a chi gioca e un «ho già trovato» agli altri.
 // Tutto privato di chi lo scrive. Regole, frasi e testi in core/tennis.js.
 import { el, icon, toast, fascia, vuoto, fab, colonnaGiorno, attesa, contesto, isoGiorno, nomeProprio, quanti } from "../../core/ui.js";
@@ -19,9 +23,9 @@ import { cercaContatti, caricaContatti, suContatti } from "../../core/contatti-g
 import { statoGoogle } from "../../core/google.js";
 import { eventiNoti, leggiEventi, scriviEventi, creaEvento, eliminaEvento, calendariNoti } from "../../core/calendario.js";
 import {
-  DURATE, ORE_POSSIBILI, abitudini, abitudiniInFrase, chiave, inizioDi, oraBreve, giorniProposti, orariInFrase, orarioInFrase,
-  orarioBreve, oraInFrase, durataInFrase, testoInvito, testoConferma, testoTrovato, perNome, linkWhatsApp, quandoPartita, passata, STATI,
-  invitiInFrase, sottoGiocatore, perInvito,
+  DURATE, ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
+  orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome,
+  linkWhatsApp, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
 } from "../../core/tennis.js";
 
 export const id = "tennis";
@@ -33,6 +37,7 @@ export { navIcon as icon };
 const GIOCATORI = "tennis_players";
 const PARTITE = "tennis_matches";
 const CHIAVE_SCHEDA = "macroapp.tennis.scheda";
+const CHIAVE_VISTA = "macroapp.tennis.vista"; // «giorni» o «elenco»: i due modi di scegliere giorno e ora, in prova
 const leggi = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
@@ -43,6 +48,18 @@ async function leggiAbitudini() {
   const snap = await getDoc(doc(db, "users", session.user.uid));
   return abitudini(snap.exists() ? snap.data().tennis : null);
 }
+
+/** Salva abitudini e testi (tutto `users.tennis`): → true se è andata. */
+async function salvaAbitudini(nuove) {
+  try { await updateDoc(doc(db, "users", session.user.uid), { tennis: nuove }); }
+  catch (e) { console.warn("tennis: abitudini", e); toast("Non sono riuscito a salvare: riprova"); return false; }
+  stato.prefs = nuove;
+  return true;
+}
+
+/** Come chiamo questa persona nei messaggi e sui pulsanti: il soprannome, se no il nome proprio. */
+const soprannomeDi = (pid) => (stato.giocatori.find((g) => g.id === pid)?.soprannome || "").trim();
+const chiamo = (i) => soprannomeDi(i.pid) || nomeProprio(i.nome);
 
 const oraFine = (ora, minuti) => {
   const f = new Date(inizioDi({ giorno: "2026-01-01", ora }).getTime() + minuti * 60e3);
@@ -67,6 +84,7 @@ export function apriGiocatore(esistente = null) {
   const g = esistente || {};
   let legame = { voceId: g.voceId || null, googleId: g.googleId || null };
   const nome = el("input.nota__titolo-campo", { value: g.nome || "", placeholder: "Nome", autofocus: true, enterkeyhint: "done", autocomplete: "off" });
+  const soprannome = el("input", { value: g.soprannome || "", placeholder: "Nei messaggi, al posto del nome", autocomplete: "off", enterkeyhint: "done" });
   const telefono = el("input", { value: g.telefono || "", type: "tel", inputmode: "tel", placeholder: "Per aprire la sua chat su WhatsApp", autocomplete: "off", enterkeyhint: "done" });
   const livello = el("input", { value: g.livello || "", placeholder: "4.1, come me, più forte…", autocomplete: "off", enterkeyhint: "done" });
   const note = el("textarea", { rows: 1, placeholder: "Quando può di solito, dove preferisce (facoltative)" }, g.note || "");
@@ -101,6 +119,7 @@ export function apriGiocatore(esistente = null) {
     title: esistente ? "Giocatore" : "Nuovo giocatore",
     body: [
       el("div.campo", { style: "margin-top:14px" }, nome, suggeriti),
+      campo("Come lo chiami", soprannome),
       campo("Telefono", telefono),
       campo("Livello", livello),
       campo("Note", note),
@@ -111,13 +130,13 @@ export function apriGiocatore(esistente = null) {
     ].filter(Boolean),
     onConfirm: () => {
       smetti();
-      const dati = { nome: nome.value.trim().replace(/\s+/g, " "), telefono: telefono.value.trim(), livello: livello.value.trim(), note: note.value.trim(), ...legame };
+      const dati = { nome: nome.value.trim().replace(/\s+/g, " "), soprannome: soprannome.value.trim().replace(/\s+/g, " "), telefono: telefono.value.trim(), livello: livello.value.trim(), note: note.value.trim(), ...legame };
       if (!dati.nome) { nome.focus(); return false; }
       if (esistente) { update(GIOCATORI, esistente.id, dati); toast("Giocatore aggiornato"); }
       else { create(GIOCATORI, dati, VIS.PRIVATE); toast(dati.telefono ? "Giocatore aggiunto" : "Giocatore aggiunto, senza numero"); }
     },
   });
-  for (const c of [nome, telefono, livello]) c.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
+  for (const c of [nome, soprannome, telefono, livello]) c.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sheet.confirm(); } });
   return sheet;
 }
 
@@ -129,39 +148,90 @@ function eliminaGiocatore(g) {
 
 // ───────────── Abitudini ─────────────
 
-/** Quando e dove giochi di solito: da qui gli orari proposti in «Voglio giocare». */
+/**
+ * Quando e dove giochi di solito: da qui gli orari proposti in «Voglio giocare». Ogni giorno della settimana ha le sue
+ * ore (15/12: «il venerdì non posso»): una riga per giorno, che dice le sue ore; toccata si apre per cambiarle.
+ */
 function apriAbitudini(onSalvate) {
-  const p = { ...stato.prefs, feriali: [...stato.prefs.feriali], festivi: [...stato.prefs.festivi] };
+  const p = { ...stato.prefs, giorni: Object.fromEntries(SETTIMANA.map((g) => [g, [...stato.prefs.giorni[g]]])) };
+  let aperto = null;
   const luogo = el("input", { value: p.luogo, placeholder: "Il circolo, come lo scrivi nei messaggi", autocomplete: "off" });
   const sito = el("input", { value: p.sito, type: "url", inputmode: "url", placeholder: "https://… la pagina dove prenoti i campi", autocomplete: "off" });
-  function ore(quali) {
-    const riga = el("div.tennis__ore.tennis__ore--tutte");
-    const disegna = () => riga.replaceChildren(...ORE_POSSIBILI.map((o) => el("button.pillola", {
-      type: "button", class: p[quali].includes(o) ? "on" : "", "data-ora": o,
-      onclick: () => { p[quali] = p[quali].includes(o) ? p[quali].filter((x) => x !== o) : [...p[quali], o].sort(); disegna(); },
-    }, oraBreve(o))));
-    disegna();
-    return riga;
+  const settimana = el("div.tennis__settimana");
+  function disegna() {
+    settimana.replaceChildren(...SETTIMANA.map((g) => {
+      const sue = p.giorni[g];
+      const feriale = g >= 1 && g <= 5;
+      return el("div.tennis__giornata", { "data-giornata": String(g), class: [aperto === g ? "aperta" : "", sue.length ? "" : "libera"].join(" ").trim() },
+        el("button.tennis__giornata-testa", { type: "button", "aria-expanded": aperto === g ? "true" : "false", onclick: () => { aperto = aperto === g ? null : g; disegna(); } },
+          el("b", {}, cap(nomeGiorno(g))), el("span", {}, sue.length ? sue.join(" · ") : "non gioco")),
+        aperto === g ? el("div.tennis__ore.tennis__ore--tutte", {}, ...ORE_POSSIBILI.map((o) => el("button.pillola", {
+          type: "button", class: sue.includes(o) ? "on" : "", "data-ora": o, "aria-pressed": sue.includes(o) ? "true" : "false",
+          onclick: () => { p.giorni[g] = sue.includes(o) ? sue.filter((x) => x !== o) : [...sue, o].sort(); disegna(); },
+        }, o))) : null,
+        aperto === g ? el("div.tennis__parole.tennis__parole--sotto", {},
+          sue.length ? el("button.tennis__parola", { type: "button", onclick: () => { p.giorni[g] = []; disegna(); } }, "Non gioco") : null,
+          feriale ? el("button.tennis__parola", { type: "button", "data-uguali": "", onclick: () => { for (const x of [1, 2, 3, 4, 5]) p.giorni[x] = [...sue]; disegna(); toast("Da lunedì a venerdì come " + nomeGiorno(g)); } }, "Uguale da lunedì a venerdì") : null,
+        ) : null);
+    }));
   }
+  disegna();
   return openSheet({
     title: "Quando gioco di solito",
     body: [
-      el("p.meta", { style: "margin:14px 0 4px" }, "Gli orari che «Voglio giocare» ti propone nei prossimi giorni. Lì ne puoi sempre aggiungere altri."),
-      el("div.campo", { "data-campo": "feriali" }, el("label", {}, "Dal lunedì al venerdì, alle"), ore("feriali")),
-      el("div.campo", { "data-campo": "festivi" }, el("label", {}, "Sabato e domenica, alle"), ore("festivi")),
-      el("div.campo", {}, el("label", {}, "Di solito per"), parole(DURATE, p.durata, (v) => { p.durata = v; })),
+      el("p.meta", { style: "margin:14px 0 4px" }, "Le ore che «Voglio giocare» ti propone, giorno per giorno. Tocca un giorno per cambiarle; lì ne puoi sempre aggiungere altre."),
+      settimana,
+      el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Di solito per"), parole(DURATE, p.durata, (v) => { p.durata = v; })),
       campo("Dove", luogo),
       campo("Sito dei campi", sito),
     ],
     onConfirm: async () => {
       const indirizzo = sito.value.trim();
       if (indirizzo && !/^https:\/\/\S+$/.test(indirizzo)) { toast("L'indirizzo del sito comincia con https://"); sito.focus(); return false; }
-      const nuove = abitudini({ ...p, luogo: luogo.value, sito: indirizzo });
-      try { await updateDoc(doc(db, "users", session.user.uid), { tennis: nuove }); }
-      catch (e) { console.warn("tennis: abitudini", e); toast("Non sono riuscito a salvare: riprova"); return false; }
-      stato.prefs = nuove;
+      if (!(await salvaAbitudini(abitudini({ ...stato.prefs, ...p, luogo: luogo.value, sito: indirizzo })))) return false;
       onSalvate?.();
       toast("Abitudini salvate");
+    },
+  });
+}
+
+// ───────────── Messaggi ─────────────
+
+/**
+ * I testi che l'app scrive per te (15/12): gli inviti — più d'uno, ne prende uno a caso ogni volta —, la conferma a
+ * chi gioca e l'avviso agli altri. Tra graffe i pezzi che cambiano.
+ */
+function apriMessaggi(onSalvati) {
+  const m = stato.prefs.messaggi;
+  const inviti = [...m.inviti];
+  let campi = [];
+  const lista = el("div");
+  const raccogli = () => { campi.forEach((c, n) => { inviti[n] = c.value; }); };
+  function disegna() {
+    campi = inviti.map((testo) => el("textarea", { rows: 3, "data-invito": "", placeholder: "Ciao {nome}! Ti va di giocare {quando}?" }, testo));
+    lista.replaceChildren(...campi.map((c, n) => el("div.campo.tennis__modello", {},
+      el("label", {}, inviti.length > 1 ? `Invito ${n + 1}` : "Invito"), c,
+      inviti.length > 1 ? el("button.tennis__parola", { type: "button", "data-togli": "", onclick: () => { raccogli(); inviti.splice(n, 1); disegna(); } }, "Togli") : null)));
+  }
+  disegna();
+  const conferma = el("textarea", { rows: 3, "data-testo": "conferma" }, m.conferma);
+  const trovato = el("textarea", { rows: 3, "data-testo": "trovato" }, m.trovato);
+  return openSheet({
+    title: "I miei messaggi",
+    body: [
+      el("p.meta", { style: "margin:14px 0 4px" }, "Tra graffe ciò che cambia: {nome} chi lo riceve, {quando} gli orari, {dove} il posto, {durata} quanto si gioca. Con più inviti, ogni volta ne trovi uno a caso."),
+      lista,
+      el("button.tennis__parola.tennis__parola--accento", { type: "button", "data-aggiungi-invito": "", onclick: () => { raccogli(); if (inviti.length >= 8) { toast("Otto inviti bastano"); return; } inviti.push(""); disegna(); campi.at(-1).focus(); } }, "Aggiungi un invito"),
+      el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Conferma, a chi gioca con te"), conferma),
+      el("p.meta.ricetta__aiuto", {}, "{campo} diventa «Il campo è prenotato.» o «Al campo penso io.»"),
+      campo("Agli altri, quando hai già trovato", trovato),
+    ],
+    onConfirm: async () => {
+      raccogli();
+      if (!inviti.some((x) => x.trim())) { toast("Scrivi almeno un invito"); campi[0]?.focus(); return false; }
+      if (!(await salvaAbitudini(abitudini({ ...stato.prefs, messaggi: { inviti, conferma: conferma.value, trovato: trovato.value } })))) return false;
+      onSalvati?.();
+      toast("Messaggi salvati");
     },
   });
 }
@@ -171,48 +241,95 @@ function apriAbitudini(onSalvate) {
 /** Foglio per cercare una partita: orari, persone, messaggio. «Prepara» apre il foglio della partita, coi messaggi. */
 export function apriVoglio() {
   const { giocatori, partite, prefs } = stato;
+  let vista = leggi(CHIAVE_VISTA, "giorni") === "elenco" ? "elenco" : "giorni";
   let salta = 0;                 // 0 = i prossimi sette giorni, 7 = i sette dopo
   let durata = prefs.durata;
+  let aperto = null;             // «un giorno alla volta»: il giorno di cui si vedono le ore
+  const tutteLeOre = new Set();  // i giorni in cui si vedono anche le ore fuori dalle abitudini
   const scelti = new Map();      // «giorno ora» → { giorno, ora }
   const altri = [];              // orari aggiunti a mano
   const invitati = new Set();
+  let modello = unInvito(prefs.messaggi.inviti); // uno a caso tra gli inviti della persona
   let aMano = false;             // il messaggio è stato riscritto: non lo si rifà dagli orari
   let eventi = statoGoogle().permessi?.calendario ? eventiNoti() || [] : [];
 
   const quando = el("div.tennis__giorni");
+  const riepilogo = el("div.tennis__scelti");
   const chi = el("div");
   const testo = el("textarea", { rows: 3, placeholder: "Scegli gli orari: il messaggio si scrive da solo" });
   testo.addEventListener("input", () => { aMano = !!testo.value.trim(); });
   const giornoAltro = el("input", { type: "date", "aria-label": "Giorno", min: isoGiorno(new Date()) });
   const oraAltro = el("input", { type: "time", "aria-label": "Ora", step: 900 });
 
-  const orari = () => [...scelti.values()];
-  function riscrivi() { if (!aMano) testo.value = scelti.size ? testoInvito({ orari: orari(), durata, luogo: prefs.luogo }) : ""; }
+  const orari = () => [...scelti.values()].sort((a, b) => chiave(a).localeCompare(chiave(b)));
+  const scritto = () => testoInvito({ orari: orari(), durata, luogo: prefs.luogo, modello });
+  function riscrivi() { if (!aMano) testo.value = scelti.size ? scritto() : ""; }
   function tocca(o) {
-    if (scelti.has(chiave(o))) scelti.delete(chiave(o)); else scelti.set(chiave(o), o);
+    if (scelti.has(chiave(o))) scelti.delete(chiave(o));
+    else { scelti.set(chiave(o), o); if (!prefs.giorni[inizioDi(o).getDay()].includes(o.ora) && !altri.some((x) => chiave(x) === chiave(o))) altri.push(o); }
     riscrivi();
     disegnaQuando();
   }
+  const presa = (g, x) => scelti.has(chiave({ giorno: g.giorno, ora: x.ora }));
+
+  /** Le ore di un giorno, scritte come ore («19:00»), più «altre ore» per quelle fuori dalle abitudini. */
+  function oreDi(g) {
+    const sue = new Set(g.ore.map((x) => x.ora));
+    const fuori = tutteLeOre.has(g.giorno) ? ORE_POSSIBILI.filter((ora) => !sue.has(ora) && proponibile({ giorno: g.giorno, ora })) : [];
+    const presi = g.ore.filter((x) => x.occupato);
+    const bottone = (x, altra = false) => el("button.pillola", {
+      type: "button", "data-ora": x.ora, class: [presa(g, x) ? "on" : "", x.occupato ? "occupata" : "", altra ? "altra" : ""].join(" ").trim(),
+      "aria-pressed": presa(g, x) ? "true" : "false", title: x.occupato ? `Hai già: ${x.occupato}` : null,
+      onclick: () => tocca({ giorno: g.giorno, ora: x.ora }),
+    }, x.ora);
+    return el("div.tennis__ore", {},
+      ...[...g.ore.map((x) => [x, false]), ...fuori.map((ora) => [{ ora }, true])].sort((a, b) => a[0].ora.localeCompare(b[0].ora)).map(([x, altra]) => bottone(x, altra)),
+      !g.ore.length && !fuori.length ? el("span.tennis__niente", {}, "di solito non giochi") : null,
+      el("button.tennis__parola", { type: "button", "data-altre": "", onclick: () => { if (tutteLeOre.has(g.giorno)) tutteLeOre.delete(g.giorno); else tutteLeOre.add(g.giorno); disegnaQuando(); } },
+        tutteLeOre.has(g.giorno) ? "meno ore" : "altre ore"),
+      presi.length ? el("small.tennis__occupato", {}, `hai già: ${[...new Set(presi.map((x) => x.occupato))].join(", ")}`) : null);
+  }
+
+  /** Modo A, «un giorno alla volta»: la striscia dei giorni (il nome sopra, il numero sotto), poi le ore di quello aperto. */
+  function aGiorni(giorni) {
+    if (!giorni.some((g) => g.giorno === aperto)) aperto = (giorni.find((g) => g.ore.length) || giorni[0])?.giorno || null;
+    const g = giorni.find((x) => x.giorno === aperto);
+    return [
+      el("div.tennis__striscia", { role: "tablist" }, ...giorni.map((x) => {
+        const quante = x.ore.filter((o) => presa(x, o)).length + altri.filter((o) => o.giorno === x.giorno && scelti.has(chiave(o)) && !x.ore.some((y) => y.ora === o.ora)).length;
+        return el("button.tennis__di", { type: "button", role: "tab", "data-di": x.giorno, "aria-selected": x.giorno === aperto ? "true" : "false",
+          class: [x.giorno === aperto ? "on" : "", x.ore.length ? "" : "libero", quante ? "scelto" : ""].join(" ").trim(),
+          onclick: () => { aperto = x.giorno; disegnaQuando(); } },
+          el("small", {}, colonnaBreve(x.data)), el("b", {}, String(x.data.getDate())), el("i", {}, quante ? quanti(quante, "1 ora", "ore") : ""));
+      })),
+      g ? el("div.tennis__giorno.tennis__giorno--aperto", { "data-giorno": g.giorno },
+        el("p.tennis__domanda", {}, `${cap(giornoEsteso(g.giorno))}: a che ora?`), oreDi(g)) : null,
+    ];
+  }
+
+  /** Modo B, «tutto in elenco»: ogni giorno col suo nome per intero e una riga per ora, con la spunta. */
+  function aElenco(giorni) {
+    return giorni.map((g) => {
+      const sue = new Set(g.ore.map((x) => x.ora));
+      const fuori = tutteLeOre.has(g.giorno) ? ORE_POSSIBILI.filter((ora) => !sue.has(ora) && proponibile({ giorno: g.giorno, ora })).map((ora) => ({ ora })) : [];
+      return el("div.tennis__giorno.tennis__giorno--elenco", { "data-giorno": g.giorno },
+        el("div.fascia", {}, el("span", {}, cap(giornoEsteso(g.giorno))),
+          el("button", { type: "button", "data-altre": "", onclick: () => { if (tutteLeOre.has(g.giorno)) tutteLeOre.delete(g.giorno); else tutteLeOre.add(g.giorno); disegnaQuando(); } }, tutteLeOre.has(g.giorno) ? "meno ore" : "altre ore")),
+        ...[...g.ore, ...fuori].sort((a, b) => a.ora.localeCompare(b.ora)).map((x) => el("div.riga.tennis__ora", { "data-ora": x.ora, class: [presa(g, x) ? "on" : "", x.occupato ? "occupata" : ""].join(" ").trim(), onclick: () => tocca({ giorno: g.giorno, ora: x.ora }) },
+          el("div.testo", {}, el("b", {}, `alle ${x.ora}`), x.occupato ? el("span", {}, `hai già: ${x.occupato}`) : null),
+          el("button.spunta", { type: "button", class: presa(g, x) ? "on" : "", "aria-label": `${giornoEsteso(g.giorno)} alle ${x.ora}`, "aria-pressed": presa(g, x) ? "true" : "false" }, presa(g, x) ? icon("spunta") : null))));
+    });
+  }
 
   function disegnaQuando() {
-    const giorni = giorniProposti({ prefs, durata, eventi, salta, altri });
+    const giorni = giorniProposti({ prefs, durata, eventi, salta, altri, tutti: vista === "giorni" });
     quando.replaceChildren(...[
-      ...giorni.map((g) => {
-        const presi = g.ore.filter((x) => x.occupato);
-        return el("div.tennis__giorno", { "data-giorno": g.giorno },
-          colonnaGiorno(g.data),
-          el("div.tennis__ore", {},
-            ...g.ore.map((x) => el("button.pillola", {
-              type: "button", "data-ora": x.ora, class: [scelti.has(chiave({ giorno: g.giorno, ora: x.ora })) ? "on" : "", x.occupato ? "occupata" : ""].join(" ").trim(),
-              "aria-pressed": scelti.has(chiave({ giorno: g.giorno, ora: x.ora })) ? "true" : "false",
-              title: x.occupato ? `Hai già: ${x.occupato}` : null,
-              onclick: () => tocca({ giorno: g.giorno, ora: x.ora }),
-            }, oraBreve(x.ora))),
-            presi.length ? el("small.tennis__occupato", {}, `hai già: ${[...new Set(presi.map((x) => x.occupato))].join(", ")}`) : null,
-          ));
-      }),
+      ...(vista === "giorni" ? aGiorni(giorni) : aElenco(giorni)),
       !giorni.length ? el("p.meta", { style: "padding:12px 0" }, "Nessun orario in questi giorni: aggiungine uno qui sotto, o cambia le abitudini.") : null,
     ].filter(Boolean));
+    // Ciò che hai scelto, in parole: si vede anche quando il giorno non è aperto o è nell'altra settimana. Un tocco lo toglie.
+    riepilogo.replaceChildren(...(scelti.size ? [el("span.etichetta-campo", {}, "Hai scelto"),
+      el("div.tennis__parole.tennis__parole--sotto", {}, ...orari().map((o) => el("button.tennis__parola", { type: "button", "data-scelto": chiave(o), title: "Togli", onclick: () => tocca(o) }, orarioBreve(o), icon("chiudi"))))] : []));
   }
 
   function disegnaChi() {
@@ -229,6 +346,7 @@ export function apriVoglio() {
     if (inizioDi(o) < new Date()) { toast("Quell'orario è già passato"); return; }
     if (!altri.some((x) => chiave(x) === chiave(o))) altri.push(o);
     scelti.set(chiave(o), o);
+    aperto = o.giorno;
     oraAltro.value = "";
     riscrivi();
     disegnaQuando();
@@ -236,26 +354,33 @@ export function apriVoglio() {
 
   disegnaQuando();
   disegnaChi();
+  const altro = el("div.tennis__altro", { hidden: true }, giornoAltro, oraAltro, el("button.tennis__parola.tennis__parola--accento", { type: "button", onclick: aggiungiAltro }, "Aggiungi"));
   const sheet = openSheet({
     title: "Voglio giocare",
     body: [
       el("div.fascia", {}, el("span", {}, "Quando"),
         el("button", { type: "button", "data-settimana": "", onclick: (e) => { salta = salta ? 0 : 7; e.currentTarget.textContent = salta ? "i prossimi giorni" : "la settimana dopo"; disegnaQuando(); } }, "la settimana dopo")),
+      // In prova: i due modi di scegliere, finché Mattia non ne tiene uno.
+      el("div.tennis__vista", {}, parole([["giorni", "Un giorno alla volta"], ["elenco", "Tutto in elenco"]], vista, (v) => { vista = v; scrivi(CHIAVE_VISTA, v); disegnaQuando(); })),
       quando,
-      el("div.tennis__altro", {}, giornoAltro, oraAltro, el("button.tennis__parola.tennis__parola--accento", { type: "button", onclick: aggiungiAltro }, "Aggiungi")),
+      riepilogo,
+      el("button.tennis__parola", { type: "button", "data-altro": "", onclick: (e) => { altro.hidden = !altro.hidden; e.currentTarget.hidden = true; } }, "Un altro giorno, o un'ora precisa"),
+      altro,
       el("div.campo", { style: "margin-top:16px" }, el("label", {}, "Per"), parole(DURATE, durata, (v) => { durata = v; riscrivi(); disegnaQuando(); })),
       fascia("Con chi"),
       chi,
       el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio"), testo),
-      el("p.meta.ricetta__aiuto", {}, "{nome} diventa il nome di ciascuno. Lo mandi tu, un tocco per persona, dal foglio che si apre dopo."),
+      el("div.tennis__sotto-messaggio", {},
+        el("p.meta", {}, "{nome} diventa il nome di ciascuno. Lo mandi tu, un tocco per persona, dal foglio che si apre dopo."),
+        prefs.messaggi.inviti.length > 1 ? el("button.tennis__parola", { type: "button", "data-altro-testo": "", onclick: () => { modello = unInvito(prefs.messaggi.inviti, modello); aMano = false; riscrivi(); if (!scelti.size) toast("Scegli un orario: il testo cambia"); } }, "Un altro testo") : null),
     ],
     confirmLabel: "Prepara",
     onConfirm: () => {
       if (!scelti.size) { toast("Scegli almeno un orario"); return false; }
       if (!invitati.size) { toast("Scegli almeno una persona"); return false; }
       const dati = {
-        orari: orari().sort((a, b) => chiave(a).localeCompare(chiave(b))), durata, luogo: prefs.luogo,
-        testo: testo.value.trim() || testoInvito({ orari: orari(), durata, luogo: prefs.luogo }),
+        orari: orari(), durata, luogo: prefs.luogo,
+        testo: testo.value.trim() || scritto(),
         inviti: perInvito(giocatori, partite).filter((g) => invitati.has(g.id)).map((g) => ({ pid: g.id, nome: g.nome, stato: "da_mandare", quando: null })),
         stato: "aperta", giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false,
       };
@@ -267,6 +392,14 @@ export function apriVoglio() {
   // Il calendario riletto: un impegno messo da poco segna la sua ora.
   if (statoGoogle().permessi?.calendario) leggiEventi().then((e) => { eventi = e; if (sheet.aperto()) disegnaQuando(); }).catch(() => {});
   return sheet;
+}
+
+const GIORNI_CORTI = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+/** «oggi», «domani» o il giorno della settimana corto: sopra il numero, nella striscia dei giorni. */
+function colonnaBreve(d) {
+  const oggi = new Date();
+  const tra = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate())) / 864e5);
+  return tra === 0 ? "oggi" : GIORNI_CORTI[d.getDay()];
 }
 
 // ───────────── Foglio della partita ─────────────
@@ -289,20 +422,24 @@ export function apriPartita(p0) {
   function salva(dati) { Object.assign(p, dati); update(PARTITE, p.id, dati); disegna(); }
   function segna(pid, cambi) { salva({ inviti: p.inviti.map((i) => (i.pid === pid ? { ...i, ...cambi } : i)) }); }
 
-  const linkInvito = (i) => linkWhatsApp(telefonoDi(i.pid), perNome(p.testo, i.nome));
-  const linkConferma = (i) => linkWhatsApp(telefonoDi(i.pid), perNome(testoConferma(p), i.nome));
-  const linkTrovato = (i) => linkWhatsApp(telefonoDi(i.pid), perNome(testoTrovato(), i.nome));
+  // La conferma e l'avviso agli altri: dai testi della persona, o come li ha riscritti per questa partita.
+  const confermaTesto = () => (fissata() ? p.confermaTesto || testoConferma(p, new Date(), stato.prefs.messaggi.conferma) : "");
+  const trovatoTesto = () => p.trovatoTesto || testoTrovato(stato.prefs.messaggi.trovato);
+  const per = (testo, i) => linkWhatsApp(telefonoDi(i.pid), perNome(testo, i.nome, soprannomeDi(i.pid)));
+  const linkInvito = (i) => per(p.testo, i);
+  const linkConferma = (i) => per(confermaTesto(), i);
+  const linkTrovato = (i) => per(trovatoTesto(), i);
 
   /** La prossima cosa da mandare: { etichetta, href, fatto() } o null. È il pulsante in basso a destra. */
   function prossima() {
     if (!fissata()) {
       const i = p.inviti.find((x) => x.stato === "da_mandare");
-      return i ? { etichetta: `Scrivi ${aChi(i.nome)}`, href: linkInvito(i), fatto: () => segna(i.pid, { stato: "mandato", quando: Date.now() }) } : null;
+      return i ? { etichetta: `Scrivi ${aChi(chiamo(i))}`, href: linkInvito(i), fatto: () => segna(i.pid, { stato: "mandato", quando: Date.now() }) } : null;
     }
     const chi = p.inviti.find((x) => x.pid === p.con);
-    if (chi && !chi.confermato) return { etichetta: `Conferma ${aChi(chi.nome)}`, href: linkConferma(chi), fatto: () => segna(chi.pid, { confermato: true }) };
+    if (chi && !chi.confermato) return { etichetta: `Conferma ${aChi(chiamo(chi))}`, href: linkConferma(chi), fatto: () => segna(chi.pid, { confermato: true }) };
     const altro = p.inviti.find((x) => x.pid !== p.con && x.stato === "mandato");
-    return altro ? { etichetta: `Avvisa ${nomeProprio(altro.nome)}`, href: linkTrovato(altro), fatto: () => segna(altro.pid, { stato: "avvisato" }) } : null;
+    return altro ? { etichetta: `Avvisa ${chiamo(altro)}`, href: linkTrovato(altro), fatto: () => segna(altro.pid, { stato: "avvisato" }) } : null;
   }
 
   async function fissa(pid, o) {
@@ -326,35 +463,48 @@ export function apriPartita(p0) {
 
   function riapri() {
     togliEvento();
-    salva({ stato: "aperta", giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false,
+    salva({ stato: "aperta", giorno: null, ora: null, con: null, conNome: null, evento: null, campo: false, confermaTesto: null, trovatoTesto: null,
       inviti: p.inviti.map((i) => (i.pid === p.con ? { ...i, stato: "mandato", confermato: false } : i.stato === "avvisato" ? { ...i, stato: "mandato" } : i)) });
     toast("Partita riaperta");
   }
 
   const parola = (testo, onclick, accento = false) => el("button.tennis__parola", { type: "button", class: accento ? "tennis__parola--accento" : "", onclick }, testo);
-  const apre = (testo, href, dopo, accento = false) => el("a.tennis__parola", { class: accento ? "tennis__parola--accento" : "", href, target: "_blank", rel: "noopener", onclick: () => setTimeout(dopo, 0) }, testo);
+  // Il collegamento si rifà al tocco: il testo può essere stato riscritto un attimo prima, senza ridisegnare.
+  const apre = (testo, href, dopo, accento = false) => el("a.tennis__parola", { class: accento ? "tennis__parola--accento" : "", href: href(), target: "_blank", rel: "noopener",
+    onclick: (e) => { e.currentTarget.href = href(); setTimeout(dopo, 0); } }, testo);
   const si = (i) => () => { if (p.orari.length > 1) { chiede = i.pid; disegna(); } else fissa(i.pid, p.orari[0]); };
 
+  // Ogni riga dice a che punto è quella persona e, a parole, cosa puoi fare; una risposta segnata si può sempre
+  // cambiare (15/12: un «sì» toccato per sbaglio restava): «Cambia risposta» la riporta in attesa.
+  const inAttesa = (i) => () => segna(i.pid, { stato: "mandato" });
   function rigaInvito(i) {
     let sotto = STATI[i.stato] || "";
     let azioni = [];
     if (fissata()) {
-      if (i.pid === p.con) { sotto = i.confermato ? "gioca con te · confermato" : "gioca con te"; azioni = [apre(i.confermato ? "Riscrivi" : "Conferma", linkConferma(i), () => segna(i.pid, { confermato: true }), !i.confermato)]; }
-      else if (i.stato === "mandato") { sotto = "aspetta ancora una risposta"; azioni = [apre("Avvisa", linkTrovato(i), () => segna(i.pid, { stato: "avvisato" }), true)]; }
+      if (i.pid === p.con) {
+        sotto = i.confermato ? "ha detto sì: gioca con te · conferma mandata" : "ha detto sì: gioca con te";
+        azioni = [apre(i.confermato ? "Conferma ancora" : "Manda la conferma", () => linkConferma(i), () => segna(i.pid, { confermato: true }), !i.confermato), parola("Cambia risposta", riapri)];
+      } else if (i.stato === "mandato") { sotto = "non ha ancora risposto"; azioni = [apre("Avvisa che hai trovato", () => linkTrovato(i), () => segna(i.pid, { stato: "avvisato" }), true)]; }
+      else if (i.stato === "avvisato") { sotto = "avvisato che hai già trovato"; azioni = [parola("Non l'ho avvisato", inAttesa(i))]; }
       else if (i.stato === "da_mandare") sotto = "non invitato";
-      else if (i.stato === "si") sotto = "aveva detto sì";
+      else if (i.stato === "no") { sotto = "ha detto no"; azioni = [parola("Cambia risposta", inAttesa(i))]; }
     } else if (i.stato === "da_mandare") {
-      azioni = [apre("Scrivi", linkInvito(i), () => segna(i.pid, { stato: "mandato", quando: Date.now() }), true)];
+      sotto = "messaggio da mandare";
+      azioni = [apre("Scrivi su WhatsApp", () => linkInvito(i), () => segna(i.pid, { stato: "mandato", quando: Date.now() }), true)];
     } else if (i.stato === "mandato") {
-      azioni = [parola("Sì", si(i), true), parola("No", () => segna(i.pid, { stato: "no", quando: Date.now() })), apre("Riscrivi", linkInvito(i), () => {})];
+      sotto = "messaggio mandato: cosa ha risposto?";
+      azioni = [parola("Ha detto sì", si(i), true), parola("Ha detto no", () => segna(i.pid, { stato: "no", quando: Date.now() })), apre("Scrivi ancora", () => linkInvito(i), () => {})];
     } else if (i.stato === "no") {
-      azioni = [parola("Sì", si(i))];
+      sotto = "ha detto no";
+      azioni = [parola("Cambia risposta", inAttesa(i))];
     }
+    const sopra = soprannomeDi(i.pid);
     return el("div.riga.tennis__invito", { "data-pid": i.pid, "data-stato": i.stato },
-      el("div.testo", {}, el("b", {}, i.nome), el("span", {}, sotto)),
-      azioni.length ? el("div.tennis__parole", {}, ...azioni) : null,
+      el("div.testo", {}, el("b", {}, i.nome, sopra && sopra !== nomeProprio(i.nome) ? el("small", {}, ` «${sopra}»`) : null), el("span", {}, sotto)),
+      azioni.length ? el("div.tennis__parole.tennis__parole--sotto", {}, ...azioni) : null,
       chiede === i.pid ? el("div.tennis__quale", {}, el("span.etichetta-campo", {}, "Quando giocate?"),
-        el("div.segmenti", { style: "padding-top:0;flex-wrap:wrap" }, ...p.orari.map((o) => el("button.pillola", { type: "button", onclick: () => fissa(i.pid, o) }, orarioBreve(o))))) : null);
+        el("div.segmenti", { style: "padding-top:0;flex-wrap:wrap" }, ...p.orari.map((o) => el("button.pillola", { type: "button", onclick: () => fissa(i.pid, o) }, orarioBreve(o))),
+          el("button.pillola", { type: "button", onclick: () => { chiede = null; disegna(); } }, "annulla"))) : null);
   }
 
   function disegna() {
@@ -373,8 +523,13 @@ export function apriPartita(p0) {
       !fissata() && fuori.length ? el("div.campo", { style: "margin-top:14px" }, el("label", {}, "Invita anche"),
         el("div.segmenti", { style: "padding-top:0;flex-wrap:wrap" }, ...perInvito(fuori, stato.partite).map((g) => el("button.pillola", { type: "button", "data-aggiungi": g.id,
           onclick: () => salva({ inviti: [...p.inviti, { pid: g.id, nome: g.nome, stato: "da_mandare", quando: null }] }) }, g.nome)))) : null,
-      !fissata() ? el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio"), messaggio) : null,
+      !fissata() ? el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio di invito"), messaggio) : null,
+      fissata() ? el("div.campo", { style: "margin-top:18px" }, el("label", {}, "Messaggio di conferma"), conferma) : null,
+      fissata() && p.inviti.some((i) => i.pid !== p.con && (i.stato === "mandato" || i.stato === "avvisato")) ? campo("Agli altri: hai già trovato", trovato) : null,
     ].filter(Boolean));
+    // I testi seguono la partita (il campo prenotato cambia la conferma), ma non mentre li stai scrivendo.
+    if (document.activeElement !== conferma) conferma.value = confermaTesto();
+    if (document.activeElement !== trovato) trovato.value = trovatoTesto();
     // Il pulsante in basso a destra dice sempre la prossima cosa da fare.
     const b = document.querySelector("#foglio .btn--conferma");
     if (b && sheet?.aperto()) b.lastChild.textContent = prossima()?.etichetta || "Fatto";
@@ -384,12 +539,22 @@ export function apriPartita(p0) {
     insiemeBtn.hidden = fissata() || !p.inviti.some((i) => i.stato === "da_mandare");
   }
 
+  // I testi si salvano mentre li scrivi, senza ridisegnare il foglio: un'azione toccata subito dopo non si perde.
+  const tieni = (dati) => { Object.assign(p, dati); update(PARTITE, p.id, dati); };
   const messaggio = el("textarea", { rows: 3 }, p.testo || "");
-  messaggio.addEventListener("change", () => { if (messaggio.value.trim()) salva({ testo: messaggio.value.trim() }); else messaggio.value = p.testo; });
+  messaggio.addEventListener("input", () => { if (messaggio.value.trim()) p.testo = messaggio.value.trim(); });
+  messaggio.addEventListener("change", () => { if (messaggio.value.trim()) tieni({ testo: messaggio.value.trim() }); else messaggio.value = p.testo; });
+  // Riscritti qui valgono per questa partita; svuotati tornano quelli di «I miei messaggi».
+  const conferma = el("textarea", { rows: 3, "data-testo": "conferma" }, confermaTesto());
+  conferma.addEventListener("input", () => { p.confermaTesto = conferma.value.trim() || null; });
+  conferma.addEventListener("change", () => { tieni({ confermaTesto: conferma.value.trim() || null }); if (!p.confermaTesto) conferma.value = confermaTesto(); });
+  const trovato = el("textarea", { rows: 2, "data-testo": "trovato" }, trovatoTesto());
+  trovato.addEventListener("input", () => { p.trovatoTesto = trovato.value.trim() || null; });
+  trovato.addEventListener("change", () => { tieni({ trovatoTesto: trovato.value.trim() || null }); if (!p.trovatoTesto) trovato.value = trovatoTesto(); });
   const riapriBtn = el("button.btn", { type: "button", onclick: riapri }, icon("ripeti"), "Riapri");
   // Lo stesso messaggio, senza nome, a più chat insieme: WhatsApp chiede a chi mandarlo.
   const insiemeBtn = el("button.btn", { type: "button", title: "Lo stesso messaggio, senza il nome, a più chat: le scegli in WhatsApp", onclick: () => {
-    window.open(linkWhatsApp("", perNome(p.testo, "")), "_blank", "noopener");
+    window.open(linkWhatsApp("", perNome(p.testo, "", "")), "_blank", "noopener");
     salva({ inviti: p.inviti.map((i) => (i.stato === "da_mandare" ? { ...i, stato: "mandato", quando: Date.now() } : i)) });
   } }, icon("persone"), "A tutti insieme");
 
@@ -477,6 +642,10 @@ export function mount(container) {
         el("div.pallino", {}, icon("orologio")),
         el("div.testo", {}, el("b", {}, "Quando gioco di solito"), el("span", {}, [abitudiniInFrase(stato.prefs), stato.prefs.luogo || null].filter(Boolean).join(" · "))),
         icon("freccia", "riga__freccia")),
+      el("div.riga.riga--a-capo", { "data-id": "messaggi", onclick: () => apriMessaggi(render) },
+        el("div.pallino", {}, icon("messaggio")),
+        el("div.testo", {}, el("b", {}, "I miei messaggi"), el("span", {}, `${quanti(stato.prefs.messaggi.inviti.length, "un invito", "inviti, uno a caso")} · conferma · già trovato`)),
+        icon("freccia", "riga__freccia")),
     ];
   }
 
@@ -486,7 +655,7 @@ export function mount(container) {
     }
     return [...stato.giocatori].sort((a, b) => (a.nome || "").localeCompare(b.nome || "")).map((g) => el("div.riga.riga--a-capo", { "data-id": g.id, onclick: () => apriGiocatore(g) },
       el("div.pallino", {}, icon("persona")),
-      el("div.testo", {}, el("b", {}, g.nome), el("span", {}, sottoGiocatore(g, stato.partite))),
+      el("div.testo", {}, el("b", {}, g.nome, g.soprannome ? el("small", {}, ` «${g.soprannome}»`) : null), el("span", {}, sottoGiocatore(g, stato.partite))),
       icon("freccia", "riga__freccia")));
   }
 

@@ -242,7 +242,7 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
 - **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
-- **Partite** (14/12): indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
+- **Partite** (14/12): **quale dei due modi di scegliere giorno e ora tiene Mattia** (15/12: «un giorno alla volta» o «tutto in elenco», l'altro si toglie); indici di `tennis_players` e `tennis_matches` costruiti; WhatsApp che si apre sulla chat giusta col
   testo (e senza numero chiede a chi); tornando nell'app il pulsante con la persona dopo; l'evento nel calendario personale.
 - **Backup** (14/11): **prima Mattia** dà in console il ruolo di export ai due service account (docs/ARCHITETTURA.md,
   Backup, «Da fare una volta in console»: oggi il backup prende 403); poi Diagnosi con `backup` e `backupora`, un Ripristino

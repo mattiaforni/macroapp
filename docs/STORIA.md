@@ -794,3 +794,25 @@ fila su sua richiesta, un passo per commit.
   paginetta per rispondere all'invito. Prove: prova.py (step «tennis»: frasi e messaggi a date fisse, giocatori, foglio
   senza tastiera, orari, orario a mano, WhatsApp aperto per ciascuno, risposte, partita fissata, conferma, campo,
   abitudini, riapri, elimina; schermate 33* in scuro).
+
+## 15 dicembre
+
+- **Partite, dopo la prima prova di Mattia dal telefono** (pubblicata il 14 sera su sua richiesta). Le sue parole: la
+  scelta di giorno e ora «non è assolutamente intuitiva… un sacco di numeri e non capisco quali sono le date, quali
+  sono le ore»; chiede **due alternative**. Fatte tutte e due nell'app, da provare col dito (parole in cima a «Quando»,
+  ricordate in `macroapp.tennis.vista`), finché non ne sceglie una — l'altra poi si toglie: **«Un giorno alla volta»**
+  (striscia dei sette giorni col nome sopra il numero, e sotto «Giovedì 17 dicembre: a che ora?» con le sole ore di quel
+  giorno) e **«Tutto in elenco»** (ogni giorno col nome per intero come sezione, una riga «alle 19:00» per ora con la
+  spunta quadrata). In tutti e due le ore si scrivono sempre «19:00», mai «19»; «altre ore» apre quelle fuori dalle
+  abitudini; sotto, «Hai scelto» elenca gli orari presi (un tocco li toglie); giorno e ora a mano dietro «Un altro giorno,
+  o un'ora precisa». **Disponibilità giorno per giorno** («il venerdì non posso»): `users.tennis.giorni`, una riga per
+  giorno in «Quando gioco di solito», «Non gioco», «Uguale da lunedì a venerdì» (le vecchie `feriali` / `festivi` si
+  leggono finché non si risalva). **Risposte**: «Sì · No · Riscrivi» non si capivano e un sì toccato per sbaglio non si
+  poteva togliere: ora la riga dice a che punto è («messaggio mandato: cosa ha risposto?») e le azioni sono frasi («Ha
+  detto sì», «Ha detto no», «Scrivi ancora», «Manda la conferma», «Avvisa che hai trovato»); **«Cambia risposta»**
+  riporta in attesa (dal sì: riapre la partita e toglie l'evento), «annulla» quando chiede quale orario. **Messaggi
+  modificabili**: «I miei messaggi» nella pagina — più inviti, uno a caso ogni volta («Un altro testo» in «Voglio
+  giocare»), conferma, «ho già trovato», coi pezzi tra graffe —, e conferma e avviso si riscrivono anche nel foglio della
+  partita fissata, solo per quella. **Soprannome** («Come lo chiami») nel giocatore: va al posto del nome nei messaggi e
+  sui pulsanti. Scoperto dalle prove: riscrivendo un testo e toccando subito un'azione il foglio si ridisegnava sotto il
+  dito (il tocco si perdeva): i testi ora si salvano senza ridisegnare e i collegamenti a WhatsApp si rifanno al tocco.

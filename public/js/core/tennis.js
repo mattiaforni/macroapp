@@ -3,11 +3,14 @@
 // (le abitudini della persona meno ciò che è già in calendario), come si dicono in una frase, i messaggi pronti per
 // WhatsApp e la storia degli inviti di ciascun giocatore.
 //
-// tennis_players { nome, telefono, livello, note, voceId?, googleId? }
+// tennis_players { nome, soprannome (come lo chiami nei messaggi), telefono, livello, note, voceId?, googleId? }
 // tennis_matches { orari [{ giorno "AAAA-MM-GG", ora "HH:MM" }], durata (minuti), luogo, testo (con «{nome}»),
 //                  inviti [{ pid, nome, stato: da_mandare | mandato | si | no | avvisato, quando (ms), confermato? }],
-//                  stato: aperta | fissata, giorno, ora, con (pid), conNome, evento { id, calId }?, campo (prenotato) }
-// users.tennis   { feriali ["18:00", …], festivi [...], durata, luogo, sito } — le abitudini, per persona.
+//                  stato: aperta | fissata, giorno, ora, con (pid), conNome, evento { id, calId }?, campo (prenotato),
+//                  confermaTesto?, trovatoTesto? (la conferma e l'avviso agli altri, se riscritti per questa partita) }
+// users.tennis   { giorni { "0"…"6": ["18:00", …] } (0 = domenica: ogni giorno le sue ore, anche nessuna), durata, luogo,
+//                  sito, messaggi { inviti [testi], conferma, trovato } } — le abitudini e i testi, per persona.
+//                  (Fino al 14/12 `feriali` e `festivi`: si leggono ancora, per chi non ha risalvato.)
 import { isoGiorno, nomeProprio } from "./ui.js";
 import { numeroInternazionale } from "./rubrica.js";
 
@@ -22,26 +25,74 @@ const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "lug
 const ORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ore = (x, base) => (Array.isArray(x) ? [...new Set(x.filter((o) => ORA.test(o)))].sort() : base);
 
-/** Le abitudini come le usa l'app, da `users.tennis` (anche assente o scritto male). */
+/** I giorni della settimana nell'ordine in cui si leggono (lunedì → domenica), come numeri di `getDay()`. */
+export const SETTIMANA = [1, 2, 3, 4, 5, 6, 0];
+export const nomeGiorno = (g) => GIORNI[g];
+
+// I testi di partenza. Nei testi: {nome} chi lo riceve, {quando} gli orari, {dove} «a <il posto>», {durata} «un'ora e
+// mezza», {campo} «Il campo è prenotato.» o «Al campo penso io.». Più inviti: se ne prende uno a caso.
+export const MESSAGGI = {
+  inviti: [
+    "Ciao {nome}! Ti va di giocare {quando} {dove}? Fammi sapere!",
+    "Ciao {nome}, hai voglia di una partita {quando}? Fammi sapere quando puoi!",
+    "{nome}, si gioca? Io potrei {quando} {dove}. Dimmi tu!",
+  ],
+  conferma: "Perfetto {nome}, allora ci vediamo {quando} {dove}. {campo}",
+  trovato: "Ciao {nome}, per questa volta ho già trovato: grazie lo stesso, alla prossima!",
+};
+const LUNGO = 600;
+
+/** I testi come li usa l'app, da `users.tennis.messaggi` (assenti o vuoti: quelli di partenza). */
+export function messaggi(m) {
+  const x = m || {};
+  const uno = (s, base) => (typeof s === "string" && s.trim() ? s.trim().slice(0, LUNGO) : base);
+  const inviti = Array.isArray(x.inviti) ? x.inviti.map((s) => String(s || "").trim().slice(0, LUNGO)).filter(Boolean).slice(0, 8) : [];
+  return { inviti: inviti.length ? inviti : [...MESSAGGI.inviti], conferma: uno(x.conferma, MESSAGGI.conferma), trovato: uno(x.trovato, MESSAGGI.trovato) };
+}
+
+/** Uno a caso; con `dopo` (quello mostrato ora) il successivo, per cambiarlo con un tocco. */
+export function unInvito(inviti, dopo = null) {
+  if (dopo != null && inviti.includes(dopo)) return inviti[(inviti.indexOf(dopo) + 1) % inviti.length];
+  return inviti[Math.floor(Math.random() * inviti.length)] || MESSAGGI.inviti[0];
+}
+
+/**
+ * Le abitudini come le usa l'app, da `users.tennis` (anche assente o scritto male): `giorni[0…6]` sono le ore di
+ * ciascun giorno della settimana (0 = domenica), anche nessuna («il venerdì non posso»).
+ */
 export function abitudini(t) {
   const x = t || {};
+  const suoi = x.giorni && typeof x.giorni === "object" ? x.giorni : null;
+  const giorni = {};
+  for (let g = 0; g < 7; g++) {
+    const festivo = g === 0 || g === 6;
+    giorni[g] = suoi && Array.isArray(suoi[g]) ? ore(suoi[g], []) : ore(festivo ? x.festivi : x.feriali, festivo ? PREDEFINITE.festivi : PREDEFINITE.feriali);
+  }
   return {
-    feriali: ore(x.feriali, PREDEFINITE.feriali),
-    festivi: ore(x.festivi, PREDEFINITE.festivi),
+    giorni,
     durata: DURATE.some(([m]) => m === x.durata) ? x.durata : PREDEFINITE.durata,
     luogo: String(x.luogo || "").trim(),
     sito: /^https:\/\/\S+$/.test(String(x.sito || "").trim()) ? String(x.sito).trim() : "",
+    messaggi: messaggi(x.messaggi),
   };
 }
 
-/** «feriali alle 18, 19 e 20 · sabato e domenica alle 9, 10 e 11» */
+/** «da lunedì a giovedì alle 18, 19 e 20 · sabato e domenica alle 9, 10 e 11»: i giorni di fila con le stesse ore insieme. */
 export function abitudiniInFrase(p) {
   const elenco = (a) => { const o = a.map(oraBreve); return o.length > 1 ? `${o.slice(0, -1).join(", ")} e ${o.at(-1)}` : o[0]; };
-  return [p.feriali.length ? `feriali alle ${elenco(p.feriali)}` : null, p.festivi.length ? `sabato e domenica alle ${elenco(p.festivi)}` : null]
-    .filter(Boolean).join(" · ") || "nessun orario scelto";
+  const gruppi = [];
+  for (const g of SETTIMANA) {
+    const sue = p.giorni[g] || [];
+    const ultimo = gruppi.at(-1);
+    if (ultimo && ultimo.ore.join() === sue.join()) ultimo.giorni.push(g); else gruppi.push({ giorni: [g], ore: sue });
+  }
+  const nome = (gg) => (gg.length === 7 ? "tutti i giorni" : gg.length === 1 ? GIORNI[gg[0]] : gg.length === 2 ? `${GIORNI[gg[0]]} e ${GIORNI[gg[1]]}` : `da ${GIORNI[gg[0]]} a ${GIORNI[gg.at(-1)]}`);
+  return gruppi.filter((x) => x.ore.length).map((x) => `${nome(x.giorni)} alle ${elenco(x.ore)}`).join(" · ") || "nessun orario scelto";
 }
 
 export const chiave = (o) => `${o.giorno} ${o.ora}`;
+/** Un orario si propone solo se mancano almeno due ore. */
+export const proponibile = (o, da = new Date()) => inizioDi(o).getTime() - da.getTime() >= ANTICIPO_MS;
 export const inizioDi = (o) => new Date(`${o.giorno}T${o.ora}:00`);
 const perOrario = (a, b) => chiave(a).localeCompare(chiave(b));
 /** "19:00" → "19", "19:30" → "19:30" */
@@ -50,9 +101,10 @@ export const oraBreve = (ora) => { const [h, m] = ora.split(":"); return m === "
 /**
  * I giorni tra cui scegliere: `giorni` giorni da `da` (più `salta`), ciascuno con le ore delle abitudini; un'ora già
  * presa da un evento del calendario porta il suo titolo in `occupato` (si può scegliere lo stesso). Gli orari in
- * `altri` (aggiunti a mano) entrano nel loro giorno. → [{ giorno, data, ore: [{ ora, occupato }] }]
+ * `altri` (aggiunti a mano) entrano nel loro giorno. Con `tutti` anche i giorni senza ore (per sceglierne una a mano).
+ * → [{ giorno, data, ore: [{ ora, occupato }] }]
  */
-export function giorniProposti({ da = new Date(), giorni = 7, salta = 0, prefs, durata = 60, eventi = [], altri = [] } = {}) {
+export function giorniProposti({ da = new Date(), giorni = 7, salta = 0, prefs, durata = 60, eventi = [], altri = [], tutti = false } = {}) {
   const fuori = (eventi || []).filter((e) => !e.tuttoIlGiorno && e.stato !== "cancelled" && e.inizio && e.fine)
     .map((e) => ({ da: new Date(e.inizio).getTime(), a: new Date(e.fine).getTime(), titolo: e.titolo || "impegno" }));
   const occupato = (o) => {
@@ -63,10 +115,9 @@ export function giorniProposti({ da = new Date(), giorni = 7, salta = 0, prefs, 
   for (let n = 0; n < giorni; n++) {
     const d = new Date(da.getFullYear(), da.getMonth(), da.getDate() + salta + n, 12);
     const giorno = isoGiorno(d);
-    const festivo = d.getDay() === 0 || d.getDay() === 6;
-    const sue = new Set((festivo ? prefs.festivi : prefs.feriali).filter((ora) => inizioDi({ giorno, ora }).getTime() - da.getTime() >= ANTICIPO_MS));
+    const sue = new Set((prefs.giorni[d.getDay()] || []).filter((ora) => proponibile({ giorno, ora }, da)));
     for (const o of altri) if (o.giorno === giorno) sue.add(o.ora);
-    if (sue.size) elenco.push({ giorno, data: d, ore: [...sue].sort().map((ora) => ({ ora, occupato: occupato({ giorno, ora }) })) });
+    if (sue.size || tutti) elenco.push({ giorno, data: d, ore: [...sue].sort().map((ora) => ({ ora, occupato: occupato({ giorno, ora }) })) });
   }
   // Orari a mano fuori dalla settimana mostrata: il loro giorno si vede comunque.
   for (const o of altri) {
@@ -92,6 +143,12 @@ export function giornoInFrase(giorno, oggi = new Date(), { relativo = true } = {
   if (relativo && tra === 1) return "domani";
   return `${GIORNI[d.getDay()]} ${d.getDate()}${tra < 0 || tra > 6 ? ` ${MESI[d.getMonth()]}` : ""}`;
 }
+/** «martedì 15 dicembre», con «oggi, » o «domani, » davanti: il giorno scritto per intero, dove si sceglie. */
+export function giornoEsteso(giorno, oggi = new Date()) {
+  const d = new Date(`${giorno}T12:00:00`);
+  const tra = giorniTra(oggi, d);
+  return `${tra === 0 ? "oggi, " : tra === 1 ? "domani, " : ""}${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
+}
 /** «alle 19», «alle 19:30», «all'una» */
 export const oraInFrase = (ora) => (ora === "01:00" ? "all'una" : Number(ora.split(":")[0]) === 1 ? `all'${oraBreve(ora)}` : `alle ${oraBreve(ora)}`);
 export const orarioInFrase = (o, oggi, modo) => `${giornoInFrase(o.giorno, oggi, modo)} ${oraInFrase(o.ora)}`;
@@ -115,26 +172,41 @@ export function orariInFrase(orari, oggi = new Date(), modo = undefined) {
 export const durataInFrase = (minuti) => DURATE.find(([m]) => m === minuti)?.[1] || `${minuti} minuti`;
 
 // ───────────── Messaggi ─────────────
-// Nel testo «{nome}» è il nome proprio di chi lo riceve: lo stesso invito va a più persone.
+// Nel testo «{nome}» è chi lo riceve (il soprannome, se no il nome proprio): lo stesso invito va a più persone.
 
-/** L'invito proposto per questi orari: si può riscrivere nel foglio prima di mandarlo. */
-export function testoInvito({ orari, durata = 60, luogo = "" }, oggi = new Date()) {
-  const dove = [luogo ? `a ${luogo}` : null, durata !== 60 ? durataInFrase(durata) : null].filter(Boolean).join(", ");
-  return `Ciao {nome}! Ti va di giocare ${orariInFrase(orari, oggi, { relativo: false })}?${dove ? ` Sarebbe ${dove}.` : ""} Fammi sapere!`;
+/** Un testo di `MESSAGGI` (o riscritto dalla persona) con i suoi pezzi al posto delle graffe; «{nome}» resta. */
+export function componi(modello, { quando = "", luogo = "", durata = null, campo = null } = {}) {
+  return String(modello || "")
+    .replaceAll("{quando}", quando)
+    .replaceAll("{dove}", luogo ? `a ${luogo}` : "")
+    .replaceAll("{durata}", durata ? durataInFrase(durata) : "")
+    .replaceAll("{campo}", campo == null ? "" : campo ? "Il campo è prenotato." : "Al campo penso io.")
+    .replace(/[ \t]{2,}/g, " ").replace(/ ([?!.,;:])/g, "$1").trim();
+}
+
+/** L'invito per questi orari, da `modello` (uno dei testi della persona): si può riscrivere prima di mandarlo. */
+export function testoInvito({ orari, durata = 60, luogo = "", modello = MESSAGGI.inviti[0] }, oggi = new Date()) {
+  return componi(modello, { quando: orariInFrase(orari, oggi, { relativo: false }), luogo, durata });
 }
 
 /** A chi ha detto sì. */
-export function testoConferma(p, oggi = new Date()) {
-  return `Perfetto {nome}, allora ci vediamo ${orarioInFrase(p, oggi, { relativo: false })}${p.luogo ? ` a ${p.luogo}` : ""}. ${p.campo ? "Il campo è prenotato." : "Al campo penso io."}`;
+export function testoConferma(p, oggi = new Date(), modello = MESSAGGI.conferma) {
+  return componi(modello, { quando: orarioInFrase(p, oggi, { relativo: false }), luogo: p.luogo, durata: p.durata || 60, campo: !!p.campo });
 }
 
 /** Agli altri invitati, quando la partita è fissata con qualcun altro. */
-export const testoTrovato = () => "Ciao {nome}, per questa volta ho già trovato: grazie lo stesso, alla prossima!";
+export const testoTrovato = (modello = MESSAGGI.trovato) => componi(modello);
 
-/** Il testo per una persona: «{nome}» → il suo nome proprio (senza nome sparisce: «Ciao!»). */
-export function perNome(testo, nome = "") {
-  const n = nomeProprio(nome);
-  return String(testo || "").replace(/(\s*)\{nome\}/g, (_, spazio) => (n ? `${spazio}${n}` : ""));
+/**
+ * Il testo per una persona: «{nome}» → il soprannome, se no il nome proprio. Senza nome sparisce («Ciao!»), e una
+ * frase che cominciava dal nome riparte con la maiuscola.
+ */
+export function perNome(testo, nome = "", soprannome = "") {
+  const n = String(soprannome || "").trim() || nomeProprio(nome);
+  const t = String(testo || "").replace(/(\s*)\{nome\}/g, (_, spazio) => (n ? `${spazio}${n}` : ""));
+  if (n) return t;
+  const pulito = t.replace(/^[\s,;:]+/, "");
+  return pulito.charAt(0).toUpperCase() + pulito.slice(1);
 }
 
 /** WhatsApp aperto sulla chat di quel numero col messaggio già scritto; senza numero, WhatsApp chiede a chi mandarlo. */
