@@ -26,7 +26,7 @@ import { statoGoogle } from "../../core/google.js";
 import { eventiNoti, leggiEventi, scriviEventi, creaEvento, eliminaEvento, calendariNoti } from "../../core/calendario.js";
 import {
   DURATE, ORE_POSSIBILI, SETTIMANA, nomeGiorno, abitudini, abitudiniInFrase, chiave, inizioDi, proponibile, giorniProposti, giornoEsteso,
-  orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer,
+  orariInFrase, orarioInFrase, orarioBreve, oraInFrase, durataInFrase, unInvito, testoInvito, testoConferma, testoTrovato, perNome, campiPer, prossimiCampi,
   linkWhatsApp, quandoPartita, passata, STATI, invitiInFrase, sottoGiocatore, perInvito,
 } from "../../core/tennis.js";
 
@@ -335,7 +335,7 @@ function apriMessaggi(onSalvati) {
  * (WhatsApp si apre) e lascia aperto il foglio della partita per le altre. `invita`: chi è già scelto (dal foglio di
  * un giocatore); se no, le persone dell'ultima partita cercata.
  */
-export function apriVoglio({ invita = null } = {}) {
+export function apriVoglio({ invita = null, orario = null } = {}) {
   const { giocatori, partite, prefs } = stato;
   let salta = 0;                 // 0 = i prossimi sette giorni, 7 = i sette dopo
   let durata = prefs.durata;
@@ -358,7 +358,17 @@ export function apriVoglio({ invita = null } = {}) {
   const giornoAltro = el("input", { type: "date", "aria-label": "Giorno", min: isoGiorno(new Date()) });
   const oraAltro = el("input", { type: "time", "aria-label": "Ora", step: 900 });
 
-  const orari = () => [...scelti.values()].sort((a, b) => chiave(a).localeCompare(chiave(b)));
+  // L'ora vera: se a quell'ora il campo comincia più tardi («dalle 20:30»), in ciò che hai scelto, nel messaggio e
+  // nella partita va quella (15/12: «mi dice alle 20, ma il campo c'è dalle 20:30»). Un'ora scritta a mano resta com'è.
+  const precisi = new Set();
+  const vera = (o) => {
+    if (!prefs.circolo || precisi.has(chiave(o))) return o;
+    const letti = campiDi(o.giorno, durata);
+    const c = letti ? campiPer(letti, o.ora, { esclusi: prefs.circolo.esclusi }) : null;
+    return c?.inizio && c.inizio !== o.ora ? { giorno: o.giorno, ora: c.inizio } : o;
+  };
+  const sceltiVeri = () => [...scelti.values()].map((o) => ({ fascia: o, o: vera(o) })).sort((a, b) => chiave(a.o).localeCompare(chiave(b.o)));
+  const orari = () => sceltiVeri().map((x) => x.o);
   const scritto = () => testoInvito({ orari: orari(), durata, luogo: prefs.luogo, modello });
   function riscrivi() { if (!aMano) testo.value = scelti.size ? scritto() : ""; }
   function tocca(o) {
@@ -444,7 +454,9 @@ export function apriVoglio({ invita = null } = {}) {
     ].filter(Boolean));
     // Ciò che hai scelto, in parole: si vede anche quando il giorno non è aperto o è nell'altra settimana. Un tocco lo toglie.
     riepilogo.replaceChildren(...(scelti.size ? [el("span.etichetta-campo", {}, "Hai scelto"),
-      el("div.tennis__parole.tennis__parole--sotto", {}, ...orari().map((o) => el("button.tennis__parola", { type: "button", "data-scelto": chiave(o), title: "Togli", onclick: () => tocca(o) }, orarioBreve(o), icon("chiudi"))))] : []));
+      el("div.tennis__parole.tennis__parole--sotto", {}, ...sceltiVeri().map(({ fascia: f, o }) => el("button.tennis__parola", { type: "button", "data-scelto": chiave(o), title: "Togli", onclick: () => tocca(f) }, orarioBreve(o), icon("chiudi"))))] : []));
+    // Arrivati i campi (o cambiata la durata) l'ora vera può essere un'altra: il messaggio la segue.
+    riscrivi();
     bottone();
   }
 
@@ -471,6 +483,7 @@ export function apriVoglio({ invita = null } = {}) {
     if (inizioDi(o) < new Date()) { toast("Quell'orario è già passato"); return; }
     if (!altri.some((x) => chiave(x) === chiave(o))) altri.push(o);
     scelti.set(chiave(o), o);
+    precisi.add(chiave(o));
     aperto = o.giorno;
     oraAltro.value = "";
     riscrivi();
@@ -478,7 +491,10 @@ export function apriVoglio({ invita = null } = {}) {
   }
 
   let sheet = null;
+  // Dal quadro dei campi liberi: quell'ora è già scelta, e il suo giorno aperto.
+  if (orario && proponibile(orario)) { scelti.set(chiave(orario), orario); aperto = orario.giorno; if (!prefs.giorni[inizioDi(orario).getDay()].includes(orario.ora)) altri.push(orario); }
   disegnaQuando();
+  riscrivi();
   disegnaChi();
   // La durata in una riga: «Per un'ora · cambia» apre le tre scelte.
   const perQuanto = el("span", {}, `Per ${durataInFrase(durata)}`);
@@ -755,6 +771,47 @@ export function mount(container) {
       icon("freccia", "riga__freccia"));
   }
 
+  // Il quadro in cima (15/12, richiesta di Mattia): il prossimo campo libero nelle ore in cui gioca di solito, e i
+  // successivi. Si leggono i prossimi sette giorni all'apertura; un tocco apre «Voglio giocare» con quell'ora scelta.
+  let campiPagina = "";  // "" | "leggo" | l'errore in parole
+  let chiesti = "";
+  function leggiQuadro() {
+    const p = stato.prefs;
+    if (!p.circolo) return;
+    const giorni = Array.from({ length: 7 }, (_, n) => isoGiorno(new Date(Date.now() + n * 864e5)));
+    const cosa = `${p.durata}|${giorni.join()}`;
+    if (chiesti === cosa || giorni.every((g) => campiDi(g, p.durata) !== undefined)) return;
+    chiesti = cosa;
+    campiPagina = "leggo";
+    leggiCampi(giorni, p.durata).then(() => { campiPagina = ""; })
+      .catch((e) => { console.warn("tennis: campi", e); campiPagina = erroreCampi(e); })
+      .finally(() => { if (container.isConnected) render(); });
+  }
+  function quadro() {
+    const p = stato.prefs;
+    if (!p.circolo || !dati.ha("prefs")) return [];
+    leggiQuadro();
+    const eventi = statoGoogle().permessi?.calendario ? eventiNoti() || [] : [];
+    const letti = Array.from({ length: 7 }, (_, n) => isoGiorno(new Date(Date.now() + n * 864e5))).some((g) => campiDi(g, p.durata) !== undefined);
+    if (!letti) return [el("div.tennis__quadro.tennis__quadro--attesa", { "data-quadro": "" }, el("small", {}, "Campi liberi"),
+      el("p", {}, campiPagina && campiPagina !== "leggo" ? `Campi non letti: ${campiPagina}.` : "Leggo i campi del circolo…"))];
+    const liberi = prossimiCampi({ prefs: p, eventi, campiDel: (g) => campiDi(g, p.durata) });
+    const apri = (x) => () => {
+      if (!stato.giocatori.length) { scegli("giocatori"); toast("Prima aggiungi chi gioca con te"); apriGiocatore(); return; }
+      apriVoglio({ orario: { giorno: x.giorno, ora: x.fascia } });
+    };
+    if (!liberi.length) return [el("div.tennis__quadro", { "data-quadro": "" }, el("small", {}, "Campi liberi"),
+      el("p", {}, "Nei prossimi sette giorni nessun campo libero nelle ore in cui giochi di solito."))];
+    const [primo, ...poi] = liberi;
+    return [el("div.tennis__quadro", { "data-quadro": "" },
+      el("small", {}, "Prossimo campo libero"),
+      el("button.tennis__quadro-primo", { type: "button", "data-libero": chiave(primo), onclick: apri(primo) },
+        el("b", {}, cap(orarioInFrase(primo))), el("span", {}, `${primo.nomi.join(", ")} · per ${durataInFrase(p.durata)}`), icon("freccia")),
+      poi.length ? el("div.tennis__quadro-poi", {}, el("small", {}, "Poi"),
+        ...poi.slice(0, 5).map((x) => el("button", { type: "button", "data-libero": chiave(x), title: x.nomi.join(", "), onclick: apri(x) }, orarioBreve(x))),
+        poi.length > 5 ? el("span", {}, `e altri ${poi.length - 5}`) : null) : null)];
+  }
+
   function partite() {
     const perData = (a, b) => (quandoPartita(a)?.getTime() || 0) - (quandoPartita(b)?.getTime() || 0);
     const vive = stato.partite.filter((p) => !passata(p)).sort(perData);
@@ -762,6 +819,7 @@ export function mount(container) {
     const aperte = vive.filter((p) => p.stato !== "fissata");
     const vecchie = stato.partite.filter((p) => passata(p)).sort((a, b) => perData(b, a)).slice(0, 12);
     return [
+      ...quadro(),
       !vive.length && dati.ha("partite") ? vuoto("Nessuna partita in vista", stato.giocatori.length
         ? "Tocca + e scegli quando: i messaggi per WhatsApp sono già scritti."
         : "Comincia dalla scheda Giocatori: aggiungi chi gioca con te.") : null,

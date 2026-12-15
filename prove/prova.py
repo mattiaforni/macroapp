@@ -3059,6 +3059,20 @@ with sync_playwright() as p:
         pg.wait_for_selector("#foglio", state="hidden")
         assert pg.evaluate("[...window.__finto.coll('users').values()][0].tennis.circolo.esclusi") == ["5"]
         pg.wait_for_selector("#view .riga[data-id='circolo'] >> text=collegato")
+        # Il quadro in cima: il prossimo campo libero nelle ore di sempre; un tocco apre «Voglio giocare» con quell'ora scelta
+        pg.wait_for_selector("#view [data-quadro] .tennis__quadro-primo[data-libero]")
+        assert "Campo" in pg.inner_text("#view .tennis__quadro-primo span")
+        assert pg.locator("#view .tennis__quadro-poi [data-libero]").count() >= 1
+        assert pg.locator("#view [data-quadro]").evaluate("e => e.nextElementSibling !== null && e.previousElementSibling === null"), "il quadro è la prima cosa della pagina"
+        shot(pg, "tennis-quadro")
+        libero = pg.locator("#view .tennis__quadro-poi [data-libero]").first.get_attribute("data-libero")
+        pg.locator("#view .tennis__quadro-poi [data-libero]").first.click()
+        pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
+        assert pg.locator("#foglio [data-scelto]").count() == 1 and pg.locator("#foglio [data-scelto]").get_attribute("data-scelto") == libero, "l'ora del quadro è già scelta"
+        assert pg.locator("#foglio .tennis__di.on").get_attribute("data-di") == libero.split(" ")[0]
+        assert pg.input_value("#foglio textarea").strip(), "il messaggio è già scritto"
+        pg.click("#foglio button[aria-label='Indietro']")
+        pg.wait_for_selector("#foglio", state="hidden")
         pg.click("button.fab")
         pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
         pg.locator("#foglio .tennis__di").nth(3).click()
@@ -3072,11 +3086,13 @@ with sync_playwright() as p:
         assert pg.locator("#foglio .tennis__giorno [data-ora='21:00']").get_attribute("data-campo") == "pieno"
         pg.click("#foglio .tennis__giorno [data-ora='19:00']")
         pg.wait_for_selector("#foglio [data-campi] >> text=19:15: Campo 2")
+        # L'ora vera del campo: scelte le 19, il campo c'è dalle 19:15 → così in «Hai scelto» e nel messaggio
+        assert "19:15" in pg.inner_text("#foglio [data-scelto]") and "19:15" in pg.input_value("#foglio textarea"), pg.input_value("#foglio textarea")
         pg.click("#foglio .tennis__giorno [data-ora='20:00']")
         pg.wait_for_selector("#foglio [data-campi] >> text=20:00: Campo 1")
         shot(pg, "tennis-campi-liberi")
         letture_campi = [c for c in json.loads(pg.evaluate("sessionStorage.getItem('finto.campi')")) if c["azione"] == "liberi"]
-        assert len(letture_campi) == 2 and len(set(letture_campi[0]["giorni"] + letture_campi[1]["giorni"])) == 7 and len(letture_campi[1]["giorni"]) == 6 and letture_campi[1]["durata"] == 60, f"una lettura per il foglio del circolo, una per gli altri giorni (quello già letto non si richiede): {letture_campi}"
+        assert len(letture_campi) <= 2 and len({g for c in letture_campi for g in c["giorni"]}) == 7 and all(c["durata"] == 60 for c in letture_campi), f"i sette giorni letti una volta (più il foglio del circolo), non a ogni foglio: {letture_campi}"
         pg.click("#foglio button[aria-label='Indietro']")
         pg.wait_for_selector("#foglio", state="hidden")
         # Scollegato: le ore tornano senza la parola sotto
