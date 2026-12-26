@@ -906,3 +906,11 @@ fila su sua richiesta, un passo per commit.
   da vedere su una tela, niente ancora nel codice.
 - **Prova di Partite che si fermava di sabato.** Sceglieva il settimo giorno della striscia, che di sabato è un venerdì
   senza ore nelle abitudini della prova: ora l'ultimo giorno con delle ore.
+- **Veste «Righe» su tutta l'app.** Sulla tela (Diario e «Voglio giocare» in scuro: com'è oggi, 1 · Righe, 2 · Gruppi
+  con un velo per sezione, 3 · Contorni col bordo senza riempimento) Mattia ha scelto «Righe» e «pubblica tutto». Il
+  blocco «Veste Tessere» in fondo a base.css è diventato «Veste Righe»: via gli sfondi da righe, note, eventi, filtri,
+  saldo, giorni e ore di Partite, così tornano i filetti della Quaderno; restano le etichette in maiuscolo d'accento, il
+  giorno e la freccia d'accento, il verde per ciò che è libero; pieno d'accento solo il giorno aperto e le ore scelte.
+  I filtri in cima tornano parole sottolineate (d'accento, o del colore del progetto: la prova lo controlla). Un task
+  senza giorno tiene di nuovo vuota la colonna del giorno, per l'allineamento. Non toccati: tessere della Lista e
+  quadro «Prossimo campo libero».

@@ -2111,8 +2111,8 @@ with sync_playwright() as p:
         assert any(c["azione"] == "allinea" for c in pg.evaluate("JSON.parse(sessionStorage.getItem('finto.cartelle'))")), "visibilità cambiata: la cartella si allinea"
         # Filtrato sul progetto, il Diario ne prende il colore: la tessera scelta, +, giorno delle note (terra: #9C6A4E, testo #7A4D33)
         pg.wait_for_selector("button.pillola--progetto.on[data-colore='terra']")
-        segno = pg.locator("button.pillola.on >> text=Circolo").evaluate("e => getComputedStyle(e).backgroundColor")
-        assert segno == "rgb(156, 106, 78)", f"la tessera scelta è piena del colore del progetto (veste Tessere, 16/12): {segno}"
+        segno = pg.locator("button.pillola.on >> text=Circolo").evaluate("e => getComputedStyle(e).boxShadow + ' | ' + getComputedStyle(e).backgroundColor")
+        assert "rgb(156, 106, 78)" in segno.split(" | ")[0] and segno.endswith("rgba(0, 0, 0, 0)"), f"il filtro scelto è sottolineato del colore del progetto, senza sfondo (veste Righe, 26/12): {segno}"
         assert pg.locator("#view > button.fab.fab--tondo").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(156, 106, 78)", "il + nel colore del progetto"
         assert pg.locator(".voce-nota .lezione__giorno b").first.evaluate("e => getComputedStyle(e).color") == "rgb(122, 77, 51)", "il giorno nel colore del progetto"
         # Una nota scritta prima del 7/11 (ancora privata) e una della compagna, già condivisa; una sua privata non si vede
