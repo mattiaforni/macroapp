@@ -892,3 +892,17 @@ fila su sua richiesta, un passo per commit.
   fissa qui; «Riapri» ed «Elimina» si riflettono di là; notifiche «Partite su TC Matchmaking» dal giro dei 5 minuti. Dei
   giocatori arrivano solo i nomi. Scelto l'indirizzo cloudfunctions.net e non una riscrittura dell'hosting di là, perché
   il deploy di TC Matchmaking pubblica l'hosting prima delle functions. Va pubblicato prima TC Matchmaking.
+
+## 26 dicembre
+
+- **Ritocchi dal telefono (quattro schermate di Mattia).** (1) Cucina: «torna a 6» stava a destra del + e, comparendo,
+  spostava − e + sotto il dito; ora sta a sinistra, sotto «Porzioni», e il numero ha una larghezza fissa: − e + non si
+  muovono mai. (2) Menu: tolte le righe di spiegazione accanto alle voci («domande all'AI…», «ricette con le dosi…»),
+  che andavano a capo in modo diverso (Partite). (3) Il pulsante di una fascia («la settimana dopo» in «Voglio giocare»,
+  «Nascondi» nella Lista) scendeva sopra le tessere sotto (margine negativo della veste Quaderno rimasto con lo sfondo
+  della veste Tessere): ora sta nella sua riga. (4) Lista: una tessera con nome su due righe e marca cresceva oltre le
+  altre (`aspect-ratio` cede al contenuto senza `min-height: 0`): ora sono tutte uguali, e con la marca l'icona si fa
+  piccola. Nella stessa richiesta: la veste Tessere «ha già un po' stancato, piuttosto pesante» → alternative più leggere
+  da vedere su una tela, niente ancora nel codice.
+- **Prova di Partite che si fermava di sabato.** Sceglieva il settimo giorno della striscia, che di sabato è un venerdì
+  senza ore nelle abitudini della prova: ora l'ultimo giorno con delle ore.

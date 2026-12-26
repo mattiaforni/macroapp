@@ -2871,7 +2871,8 @@ with sync_playwright() as p:
         assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi"
         primo = pg.locator("#foglio .tennis__di.on").get_attribute("data-di")
         pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
-        pg.locator("#foglio .tennis__di").nth(6).click()
+        # L'ultimo giorno con delle ore (non il settimo e basta: di sabato il settimo è un venerdì, che qui non ha ore)
+        pg.locator("#foglio .tennis__di.disponibile").last.click()
         ultimo = pg.locator("#foglio .tennis__di.on").get_attribute("data-di")
         assert ultimo != primo and pg.locator("#foglio .tennis__giorno").get_attribute("data-giorno") == ultimo
         pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
@@ -3045,7 +3046,8 @@ with sync_playwright() as p:
         pg.click("#foglio [data-invita]")
         pg.wait_for_selector("#foglio h2 >> text=Voglio giocare")
         assert pg.locator("#foglio .riga .spunta.on").count() == 1 and pg.locator(f"#foglio .riga[data-id='{luca['id']}'] .spunta.on").count() == 1
-        pg.locator("#foglio .tennis__di").nth(6).click()
+        # L'ultimo giorno con delle ore (non il settimo e basta: di sabato il settimo è un venerdì, che qui non ha ore)
+        pg.locator("#foglio .tennis__di.disponibile").last.click()
         pg.locator("#foglio .tennis__giorno [data-ora]").nth(0).click()
         assert pg.inner_text("#foglio .btn--conferma").strip() == "Scrivi a Lu"
         ctx.route("https://t.me/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Telegram</p>"))

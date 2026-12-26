@@ -11,24 +11,24 @@ import { VERSION } from "../version.js";
 
 const GRUPPI = [
   ["Casa", [
-    { icona: "domanda", testo: "Chiedi", vai: ["chiedi"], nota: "domande all'AI sulle tue cose" },
+    { icona: "domanda", testo: "Chiedi", vai: ["chiedi"] },
     { icona: "calendario", testo: "Calendario", vai: ["calendario"] },
-    { icona: "forchetta", testo: "Cucina", vai: ["cucina"], nota: "ricette con le dosi adattate" },
-    { icona: "persone", testo: "Congedi", vai: ["congedo"], nota: "nascita: permessi e scadenze" },
-    { icona: "racchetta", testo: "Partite", vai: ["tennis"], nota: "tennis: con chi giocare, messaggi pronti" },
+    { icona: "forchetta", testo: "Cucina", vai: ["cucina"] },
+    { icona: "persone", testo: "Congedi", vai: ["congedo"] },
+    { icona: "racchetta", testo: "Partite", vai: ["tennis"] },
     { icona: "manuale", testo: "Manuale e rubrica", vai: ["manuale"] },
     { icona: "ripeti", testo: "Spese ricorrenti", vai: ["spese", "ricorrenti"] },
     { icona: "cartella", testo: "Categorie del manuale", vai: ["manuale", "categorie"] },
     { icona: "scintilla", testo: "Azioni da confermare", vai: ["proposte"] },
   ]],
   ["Collegamenti", [
-    { icona: "collegamento", testo: "Google", vai: ["google"], nota: "contatti, calendario, Drive" },
+    { icona: "collegamento", testo: "Google", vai: ["google"] },
     { icona: "banca", testo: "Banca", vai: ["banca"] },
   ]],
   ["Account", [
     { icona: "campana", testo: "Notifiche", vai: ["notifiche"] },
     { icona: "scintilla", testo: "Modelli AI", vai: ["modelli"] },
-    { icona: "impostazioni", testo: "Barra in basso", vai: ["barra"], nota: "le sezioni e l'ordine" },
+    { icona: "impostazioni", testo: "Barra in basso", vai: ["barra"] },
     { icona: "impostazioni", testo: "Casa, tema e account", vai: ["impostazioni"] },
   ]],
 ];
@@ -69,7 +69,7 @@ export function apriMenu() {
   const voce = (v) => el("button.menu__voce", {
     type: "button", disabled: !(v.vai || v.apri),
     onclick: () => (v.vai || v.apri) && chiudi({ poi: () => (v.apri ? v.apri() : vaiA(...v.vai)) }),
-  }, icon(v.icona), el("span", {}, v.testo), v.nota ? el("small", {}, v.nota) : null);
+  }, icon(v.icona), el("span", {}, v.testo));
 
   // I progetti con le istruzioni per il diario hanno una pagina loro: compaiono qui, quando arrivano.
   const progetti = el("div.menu__gruppo", { hidden: true });

@@ -470,6 +470,14 @@ span.pillola { color: var(--inchiostro-2); }
   background: var(--tessera-rossa); color: var(--su-tessera);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
   cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform .08s;
+  /* Tutte uguali: senza questo una tessera con nome su due righe e marca cresceva oltre la sua forma. */
+  min-height: 0; overflow: hidden;
+}
+/* Con la marca sotto il nome l'icona si fa piccola, così le tre cose stanno nella stessa tessera. */
+@media (max-width: 559px) {
+  .tessera:has(small) { gap: 1px; padding: 5px 4px 4px; }
+  .tessera:has(small) > svg { width: 16px; height: 16px; }
+  .tessera:has(small) .iniziale { font-size: 16px; }
 }
 .tessera:active { transform: scale(.96); }
 .tessera--verde { background: var(--tessera-verde); }
@@ -581,7 +589,6 @@ span.pillola { color: var(--inchiostro-2); }
 /* Un progetto nel menu: al posto dell'icona, una barretta del suo colore. */
 .menu__voce .colore--pallino { width: 4px; height: 18px; margin: 0 8.5px; border-radius: 0; }
 .menu__voce:active { background: var(--foglio-2); }
-.menu__voce small { margin-left: auto; font-size: 11.5px; color: var(--inchiostro-3); }
 .menu__voce[disabled] { cursor: default; color: var(--inchiostro-2); }
 .menu__voce[disabled] svg { color: var(--inchiostro-3); }
 .menu__piede { padding: 16px 20px 0; }
@@ -1000,11 +1007,12 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
 .riga__freccia { width: 14px; height: 14px; flex: none; color: var(--inchiostro-3); }
 .ricetta__descrizione { font-size: 15.5px; line-height: 1.5; color: var(--inchiostro-2); margin-top: 10px; }
 .ricetta__porzioni { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
-.ricetta__porzioni .etichetta-campo { margin: 0 auto 0 0; }
+.ricetta__etichetta { margin-right: auto; min-height: 44px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.ricetta__porzioni .etichetta-campo { margin: 0; }
 .ricetta__porzioni .tondo { border: 1px solid var(--linea-forte); color: var(--inchiostro); }
 .ricetta__porzioni .tondo[disabled] { opacity: .35; pointer-events: none; }
-.ricetta__quante { min-width: 44px; text-align: center; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
-.ricetta__originali { flex: none; background: none; border: 0; padding: 6px 0 6px 4px; font: inherit; font-size: 12.5px; color: var(--accento); }
+.ricetta__quante { width: 64px; flex: none; text-align: center; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ricetta__originali { background: none; border: 0; padding: 5px 12px 5px 0; margin-bottom: -5px; font: inherit; font-size: 12.5px; color: var(--accento); }
 .ingrediente { display: flex; align-items: baseline; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
 .ingrediente:last-child { border-bottom: none; }
 .ingrediente__dose { width: 92px; flex: none; display: flex; align-items: baseline; justify-content: flex-end; gap: 5px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: right; }
@@ -1155,7 +1163,9 @@ mark.trovato { background: var(--accento-tinta); color: inherit; border-radius: 
    pieno, pieno d'accento = scelto). Queste regole stanno in fondo e vincono su quelle della veste «Quaderno» sopra, di
    cui restano caratteri, icone a linea, spunte e + quadrati, fogli a tutta altezza. */
 .fascia { font-family: var(--ui); font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accento); margin: 26px 0 8px; }
-.fascia button { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--accento); background: var(--accento-tinta); padding: 6px 10px; text-decoration: none; }
+.fascia button { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--accento); background: var(--accento-tinta); padding: 6px 10px; text-decoration: none; margin: 0; min-height: 38px; }
+/* Il pulsante di una fascia sta nella sua riga: non scende più sopra le tessere che seguono (Lista, «Voglio giocare»). */
+.fascia:has(button) { align-items: center; margin-top: 16px; }
 .riga { background: var(--tessera); border-bottom: none; padding: 13px 14px; margin-bottom: 6px; }
 .riga .pallino:not(.pallino--colore), .riga .riga__freccia { color: var(--accento); }
 .riga.tennis__scelto { background: var(--accento-tinta); }

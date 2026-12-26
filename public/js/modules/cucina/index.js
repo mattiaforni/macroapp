@@ -151,11 +151,13 @@ export function apriLettura(r) {
     corpo.replaceChildren(...[
       r.descrizione ? el("p.ricetta__descrizione", {}, r.descrizione) : null,
       el("div.ricetta__porzioni", {},
-        el("span.etichetta-campo", {}, "Porzioni"),
+        // «torna a 6» sta a sinistra, sotto l'etichetta: − e + non si spostano mai sotto il dito.
+        el("div.ricetta__etichetta", {},
+          el("span.etichetta-campo", {}, "Porzioni"),
+          adattata ? el("button.ricetta__originali", { type: "button", onclick: () => scegli(1) }, `torna a ${base}`) : null),
         el("button.tondo", { type: "button", "aria-label": "Una porzione in meno", disabled: porzioni() <= 1 + 1e-6, onclick: meno }, icon("meno")),
         el("b.display.ricetta__quante", {}, porzioniPer(base, fattore)),
         el("button.tondo", { type: "button", "aria-label": "Una porzione in più", onclick: piu }, icon("piu")),
-        adattata ? el("button.ricetta__originali", { type: "button", onclick: () => scegli(1) }, `torna a ${base}`) : null,
       ),
       (r.ingredienti || []).length ? fascia("Ingredienti") : null,
       (r.ingredienti || []).length ? el("div.ricetta__ingredienti", {}, ...r.ingredienti.map(rigaIngr)) : null,
