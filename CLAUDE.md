@@ -266,7 +266,9 @@ Dal telefono o con i dati veri (dettagli in docs/STORIA.md alla data):
   «annulla»; che Claude chieda il permesso prima di scrivere; `campi_liberi` e `profilo` sui dati veri.
 - **Cucina** (29/11): connettore riacceso in chat (strumenti nuovi); una ricetta mandata dalla chat; arrotondamenti su
   ricette vere; conto alla rovescia a schermo spento; indici di `recipes` costruiti.
-- **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due; le regole rilette dopo la manovra 2027 (`core/congedo.js`).
+- **Congedi** (1/12): indici di `leave_plans` costruiti; il piano visto dall'altra persona: «Tu» e i testi in seconda persona per lei, il nome dell'altro; le spunte in due.
+- **Congedi e manovra 2027** (29/12): regole prese dalla stampa sul testo della Camera (`core/congedo.js`): rileggerle in Gazzetta; circolare INPS
+  sul quarto mese all'80% a un genitore solo; decreto del contributo per autonomi; importi 2027 dell'assegno unico; criteri dei 500 € della Toscana.
 - **Campi del circolo** (15–16/12; collegamento e lettura verificati da Mattia il 16/12): il quadro «Prossimo campo
   libero» in cima a Partite coi dati veri; l'ora vera («alle 20:30») nel messaggio; la veste Righe sul telefono, in tutte le sezioni (26/12); un
   giorno oltre la finestra del sito.

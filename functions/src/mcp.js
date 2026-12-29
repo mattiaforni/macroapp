@@ -248,8 +248,8 @@ chat: nome (testo), porzioni di base, ingredienti con quantità e unità separat
 nel testo dei passi, gli ingredienti tra graffe ({burro}) al posto delle dosi: l'app adatta le dosi alle porzioni scelte,
 anche dentro i passi. Prima guarda con «ricette» se c'è già.
 Per i dati del piano dei congedi (sezione Congedi: un genitore dipendente, l'altra autonoma in Gestione separata), una
-«proponi» di tipo congedo con il giorno della nascita, chi è dipendente, l'integrazione dell'azienda e, se lo sai, il
-reddito annuo dell'autonoma: le regole e le scadenze le calcola l'app.
+«proponi» di tipo congedo con il giorno della nascita, chi è dipendente, l'integrazione dell'azienda e, se li sai, il
+reddito annuo dell'autonoma, i mesi di congedo parentale con l'inizio e la fascia ISEE (sopra o sotto 40.000 euro): le regole e le scadenze le calcola l'app.
 Da qui non si fa: collegare banca, Google o circolo, prenotare un campo, mandare messaggi, cambiare la condivisione di un
 progetto. Se la persona lo chiede, dille di farlo dall'app.`;
 

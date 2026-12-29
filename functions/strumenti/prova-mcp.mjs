@@ -430,16 +430,19 @@ for (const x of ricetteProposte) delete DATI.proposals[Object.keys(DATI.proposal
 
 // 8c. Piano dei congedi (1/12): i dati del piano sono una proposta della casa; le regole e le scadenze le fa l'app.
 assert.equal((await call("proponi", { tipo: "congedo", riassunto: "Piano dei congedi", giorno: "2027-03-10", dipendente: "io", integrazione: 20 })).dati.ok, true);
-await call("proponi", { tipo: "congedo", riassunto: "Piano, dipendente lei", giorno: "2027-03-10", dipendente: "altra", reddito: 24000 });
+await call("proponi", { tipo: "congedo", riassunto: "Piano, dipendente lei", giorno: "2027-03-10", dipendente: "altra", reddito: 24000, parentale_mesi: 1.5, parentale_dal: "2027-07-01", isee: "sotto" });
+for (const male of [{ parentale_mesi: 9 }, { parentale_mesi: 1.2 }, { parentale_dal: "2027-03-01" }, { parentale_dal: "2027-02-30" }, { isee: "30000" }])
+  assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-03-10", dipendente: "io", ...male })).dati.errore, JSON.stringify(male));
 assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", dipendente: "io" })).dati.errore, "senza la nascita: no");
 assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-02-30" })).dati.errore, "giorno che non c'è: no");
 assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-03-10", integrazione: 120 })).dati.errore, "integrazione oltre 70: no");
 assert.ok((await call("proponi", { tipo: "congedo", riassunto: "x", giorno: "2027-03-10", dipendente: "lui" })).dati.errore, "dipendente sconosciuto: no");
 const congedi = Object.values(DATI.proposals).filter((x) => x.kind === "leave_plan");
 assert.equal(congedi.length, 2);
-assert.deepEqual(congedi[0].payload, { nascita: "2027-03-10", dipendente: "io", integrazione: 20, reddito: null, pianoId: null, visibilita: "shared" });
+assert.deepEqual(congedi[0].payload, { nascita: "2027-03-10", dipendente: "io", integrazione: 20, reddito: null, parentaleMesi: null, parentaleDal: null, isee: null, pianoId: null, visibilita: "shared" });
 assert.equal(congedi[0].visibility, "private", "la proposta la vede solo chi l'ha chiesta");
 assert.deepEqual([congedi[1].payload.dipendente, congedi[1].payload.integrazione, congedi[1].payload.reddito], ["lei", 0, 24000]);
+assert.deepEqual([congedi[1].payload.parentaleMesi, congedi[1].payload.parentaleDal, congedi[1].payload.isee], [1.5, "2027-07-01", "sotto"]);
 assert.ok(!DATI.leave_plans || !Object.keys(DATI.leave_plans).length, "nessun piano scritto senza conferma");
 for (const x of congedi) delete DATI.proposals[Object.keys(DATI.proposals).find((k) => DATI.proposals[k] === x)];
 

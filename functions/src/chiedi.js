@@ -130,7 +130,7 @@ export const PROPONI_MCP = {
   input_schema: { ...PROPONI.input_schema, properties: {
     ...PROPONI.input_schema.properties,
     tipo: { type: "string", enum: TIPI_MCP,
-      description: "evento: un evento nuovo nel calendario della casa (testo = titolo, giorno, ora, luogo); evento_modifica: cambia giorno, ora, titolo o luogo di un evento che c'è (codice). nota: una nota nuova del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative). congedo: i dati del piano dei congedi per una nascita (sezione Congedi): giorno = la nascita, prevista o avvenuta; dipendente; integrazione; reddito facoltativo. Se il piano c'è già, confermata ne corregge i dati (le cose spuntate restano)." },
+      description: "evento: un evento nuovo nel calendario della casa (testo = titolo, giorno, ora, luogo); evento_modifica: cambia giorno, ora, titolo o luogo di un evento che c'è (codice). nota: una nota nuova del diario (testo, titolo, giorno AAAA-MM-GG in cui è successo, progetto). ricetta: una ricetta per la sezione Cucina (testo = il nome, porzioni, ingredienti, passi; descrizione e note facoltative). congedo: i dati del piano dei congedi per una nascita (sezione Congedi): giorno = la nascita, prevista o avvenuta; dipendente; integrazione; facoltativi reddito, parentale_mesi, parentale_dal, isee. Se il piano c'è già, confermata ne corregge i dati (le cose spuntate restano)." },
     codice: { type: "string", description: "evento_modifica: il codice dell'evento (e:…)." },
     giorno: { type: "string", description: "AAAA-MM-GG. evento: il giorno; evento_modifica: il giorno nuovo (vuoto se non cambia); nota: il giorno in cui è successo; congedo: il giorno della nascita, previsto o vero." },
     titolo: { type: "string", description: "nota: il titolo, una riga (facoltativo)." },
@@ -145,6 +145,9 @@ export const PROPONI_MCP = {
     dipendente: { type: "string", enum: ["io", "altra"], description: "congedo: chi è il genitore dipendente, «io» (chi scrive in chat) o «altra» (l'altra persona della casa). L'altro genitore è l'autonoma in Gestione separata." },
     integrazione: { type: "number", description: "congedo: punti percentuali che l'azienda del dipendente aggiunge all'indennità INPS del congedo parentale (es. 20; 0 se niente)." },
     reddito: { type: "number", description: "congedo: reddito annuo dell'autonoma in euro, per le stime (facoltativo)." },
+    parentale_mesi: { type: "number", description: "congedo: quanti mesi di congedo parentale pensa di prendere il dipendente, a mezzi mesi da 0,5 a 7 (facoltativo; il congedo obbligatorio non si conta)." },
+    parentale_dal: { type: "string", description: "congedo: AAAA-MM-GG, il primo giorno di parentale (facoltativo: senza, a maternità finita)." },
+    isee: { type: "string", enum: ["sopra", "sotto"], description: "congedo: ISEE della famiglia sopra o sotto 40.000 euro (facoltativo): decide quali sostegni e scadenze mostrare." },
     porzioni: { type: "integer", description: "ricetta: per quante porzioni sono scritte le dosi (predefinito 4)." },
     ingredienti: { type: "array", description: "ricetta: gli ingredienti, nell'ordine in cui si usano.", items: { type: "object", properties: {
       nome: { type: "string", description: "Il nome, senza la dose («farina 00», «uova», «spicchi d'aglio» va scritto come nome «aglio» con unità «spicchio»)." },
@@ -478,9 +481,16 @@ export function strumentiDi(db, { uid, hid, nomi = {}, tokenGoogle = null, token
           if (!Number.isFinite(quota) || quota < 0 || quota > 70) return { errore: "congedo: integrazione in punti percentuali, da 0 a 70." };
           const reddito = x.reddito == null || x.reddito === "" ? null : Number(x.reddito);
           if (reddito != null && !(Number.isFinite(reddito) && reddito >= 0 && reddito < 10000000)) return { errore: "congedo: reddito annuo in euro." };
+          // 29/12: mesi e inizio del parentale, fascia ISEE; null = non detto, e confermando resta ciò che c'è.
+          const mesi = x.parentale_mesi == null || x.parentale_mesi === "" ? null : Number(x.parentale_mesi);
+          if (mesi != null && !(mesi >= 0.5 && mesi <= 7 && Number.isInteger(mesi * 2))) return { errore: "congedo: parentale_mesi da 0,5 a 7, a mezzi mesi." };
+          const dal = s(x.parentale_dal) || null;
+          if (dal && (!/^\d{4}-\d{2}-\d{2}$/.test(dal) || Number.isNaN(Date.parse(dal)) || new Date(dal).toISOString().slice(0, 10) !== dal || dal <= g)) return { errore: "congedo: parentale_dal è un giorno AAAA-MM-GG dopo la nascita." };
+          const isee = s(x.isee) || null;
+          if (isee && !["sopra", "sotto"].includes(isee)) return { errore: "congedo: isee è «sopra» o «sotto» (40.000 euro)." };
           // Un piano per casa: se c'è già, la proposta ne corregge i dati (le spunte restano).
           const gia = (await visibili("leave_plans", "createdAt", 5))[0] || null;
-          p = { kind: "leave_plan", payload: { nascita: g, dipendente: chi === "io" ? uid : altra, integrazione: quota, reddito: reddito || null,
+          p = { kind: "leave_plan", payload: { nascita: g, dipendente: chi === "io" ? uid : altra, integrazione: quota, reddito: reddito || null, parentaleMesi: mesi, parentaleDal: dal, isee,
             pianoId: gia?.id || null, visibilita: hid ? "shared" : "private" } };
           break;
         }

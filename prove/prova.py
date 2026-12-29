@@ -2620,8 +2620,8 @@ with sync_playwright() as p:
         conferma(pg)  # senza la data il foglio resta aperto
         pg.wait_for_timeout(150)
         assert pg.locator("#foglio h2").inner_text() == "Nuovo piano" and pg.evaluate("window.__finto.coll('leave_plans').size") == 0
-        pg.fill("#foglio input[type=date]", "2027-03-10")
-        pg.fill("#foglio input[inputmode=decimal]", "20")
+        pg.fill("#foglio input[type=date]:not([data-campo])", "2027-03-10")
+        pg.fill("#foglio input[inputmode=decimal]:not([data-campo])", "20")
         pg.fill("#foglio input[inputmode=numeric]", "24.000")
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Piano creato")
@@ -2640,9 +2640,9 @@ with sync_playwright() as p:
         assert pg.locator("#view .riga--task[data-id='assegno'] .riga__giorno b").inner_text() == "8", "120 giorni dal 10 marzo: 8 luglio"
         # Il link alla pagina del servizio sotto la scadenza (scheda INPS della maternità della Gestione separata)
         assert "gestione-separata" in mat.locator("a.riga__link").get_attribute("href") and mat.locator("a.riga__link").get_attribute("target") == "_blank"
-        # Il primo anno: cinque periodi, la nascita; Quanto entra con le due persone e le percentuali a destra
-        assert pg.evaluate("[...document.querySelectorAll('#view .anno__riga')].map((r) => r.dataset.id)") == ["maternita", "paternita", "riposi", "parentale", "nido"]
-        assert pg.locator("#view .anno__riga--tu").count() == 3 and pg.locator("#view .anno__riga--altra").count() == 1
+        # Il primo anno: i periodi e, dal 29/12, i sostegni, la nascita; Quanto entra con le due persone e le percentuali a destra
+        assert pg.evaluate("[...document.querySelectorAll('#view .anno__riga')].map((r) => r.dataset.id)") == ["maternita", "paternita", "parentale", "riposi", "contributo", "assegno", "nido"]
+        assert pg.locator("#view .anno__riga--tu").count() == 3 and pg.locator("#view .anno__riga--altra").count() == 2
         assert pg.locator("#view .anno__segno--nascita").count() == 1
         assert pg.locator("#view .quanto__chi").all_inner_texts()[0].lower() == "tu", pg.locator("#view .quanto__chi").all_inner_texts()
         assert pg.locator("#view .riga[data-id='parentale'] .riga__valore").inner_text() == "100%"
@@ -2663,9 +2663,9 @@ with sync_playwright() as p:
         shot(pg, "32-congedi")
         pg.click("#view .segmenti .pillola[data-vista='dip']")
         pg.wait_for_selector("#view .riga[data-id='parentale']")
-        assert set(ids()) == {"paternita-inizio", "paternita-avviso", "riposi", "paternita-fine", "riposi-fine"}, ids()
+        assert set(ids()) == {"paternita-inizio", "paternita-avviso", "riposi", "parentale-domanda", "parentale-inizio", "parentale-fine", "paternita-fine", "riposi-fine"}, ids()
         assert "3 mesi, poi 50% fino al sesto" in pg.locator("#view .riga[data-id='parentale']").inner_text()
-        assert pg.evaluate("[...document.querySelectorAll('#view .anno__riga')].map((r) => r.dataset.id)") == ["paternita", "riposi", "parentale"], "solo i periodi di chi guardi"
+        assert pg.evaluate("[...document.querySelectorAll('#view .anno__riga')].map((r) => r.dataset.id)") == ["paternita", "parentale", "riposi"], "solo i periodi di chi guardi"
         assert pg.locator("#view .quanto__chi").count() == 0
         pg.click("#view .riga[data-id='parentale']")
         pg.wait_for_selector("#foglio h2 >> text=Congedo parentale")
@@ -2704,19 +2704,45 @@ with sync_playwright() as p:
         cosa = pg.locator("#view .riga:not(.riga--task)[data-id='maternita']")
         cosa.wait_for()
         assert "circa 7.943 €" in cosa.inner_text(), cosa.inner_text()
-        assert ids() == ["parto", "maternita-fine", "maternita"], ids()
+        assert ids() == ["parto", "toscana", "maternita-fine", "contributo", "maternita"], ids()
         pg.click("#view .segmenti .pillola[data-vista='insieme']")
         pg.click("#view .riga[data-id='dati']")
         pg.wait_for_selector("#foglio h2 >> text=Dati del piano")
-        assert pg.input_value("#foglio input[type=date]") == "2027-03-10" and pg.input_value("#foglio input[inputmode=decimal]") == "20"
-        pg.fill("#foglio input[type=date]", "2027-03-15")
+        assert pg.input_value("#foglio input[type=date]:not([data-campo])") == "2027-03-10" and pg.input_value("#foglio input[inputmode=decimal]:not([data-campo])") == "20"
+        pg.fill("#foglio input[type=date]:not([data-campo])", "2027-03-15")
+        # 29/12: i mesi di parentale e la fascia ISEE stanno nei dati; il piano e i sostegni seguono
+        pg.fill("#foglio [data-campo=mesi]", "1,5")
+        pg.click("#foglio [data-campo=isee] .pillola >> text=Oltre")
+        pg.locator("#foglio [data-campo=isee]").scroll_into_view_if_needed()
+        shot(pg, "32e-congedi-dati")
         conferma(pg)
         pg.wait_for_selector("#toast >> text=Piano aggiornato")
         pg.wait_for_function("document.querySelector('#view .riga--task[data-id=\"nascita\"] .riga__giorno b')?.textContent === '15'")
         assert piano_db()["fatte"] == ["maternita"], "correggere la data non tocca le spunte"
+        extra = lambda: pg.evaluate("[...window.__finto.coll('leave_plans').values()].map((r) => [r.parentaleMesi, r.parentaleDal, r.isee])[0]")
+        assert extra() == [1.5, None, "sopra"], extra()
+        assert "un mese e mezzo, dal 15 giu al 30 lug" in pg.locator("#view .riga:not(.riga--task)[data-id='parentale']").inner_text()
+        assert pg.locator("#view .anno__riga[data-id='parentale'] .anno__nome").inner_text() == "Parentale al 100%: un mese e mezzo"
+        assert pg.locator("#view .anno__riga[data-id='riposi'] .anno__barra").count() == 2, "i riposi si fermano durante il parentale"
+        assert "nuovi-nati" not in ids() and {"assegno", "bonus-nido", "contributo", "fondo", "toscana", "parentale-domanda"} <= set(ids()), ids()
+        assert pg.locator("#view .riga[data-id='nuovi-nati'], #view .riga[data-id='nidi-gratis']").count() == 0
+        assert pg.locator("#view .riga:not(.riga--task)[data-id='bonus-nido'] .riga__valore").inner_text() == "1.500 €"
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'notte')")
+        pg.locator("#view .anno").scroll_into_view_if_needed()
+        pg.wait_for_timeout(150)
+        shot(pg, "32f-congedi-anno-isee-scuro")
+        pg.locator("#view .riga[data-id='assegno']:not(.riga--task)").scroll_into_view_if_needed()
+        shot(pg, "32g-congedi-sostegni-scuro")
+        pg.locator("#view .riga--task[data-id='bonus-nido']").scroll_into_view_if_needed()
+        shot(pg, "32h-congedi-scadenze-scuro")
+        pg.evaluate("document.documentElement.setAttribute('data-tema', 'giorno')")
+        pg.click("#view .riga[data-id='esclusi']")
+        pg.wait_for_selector("#foglio h2 >> text=Cosa non vi spetta")
+        assert "Bonus nuovi nati" in pg.locator("#foglio .sintesi-testo").inner_text()
+        pg.click("#foglio button[aria-label='Indietro']")
         pg.click("#view .riga[data-id='fonti']")
         pg.wait_for_selector("#foglio h2 >> text=Fonti")
-        assert pg.locator("#foglio a.riga").count() == 15
+        assert pg.locator("#foglio a.riga").count() == 19
         pg.click("#foglio button[aria-label='Indietro']")
         nulli = pg.evaluate("""() => { const g = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const out = [];
           for (let t = g.nextNode(); t; t = g.nextNode()) if (t.textContent.trim() === 'null') out.push(t.parentElement.className); return out; }""")
@@ -2727,20 +2753,21 @@ with sync_playwright() as p:
           const F = window.__finto, hid = [...F.coll('households').keys()][0];
           F.coll('proposals').set('congedo1', { ownerUid: 'uid-test', householdId: hid, visibility: 'private', source: 'mcp', status: 'pending', sourceEntryId: null,
             kind: 'leave_plan', summary: 'Piano dei congedi', createdAt: new Date(),
-            payload: { nascita: '2027-03-12', dipendente: 'uid-test', integrazione: 25, reddito: null, pianoId: pid, visibilita: 'shared' } });
+            payload: { nascita: '2027-03-12', dipendente: 'uid-test', integrazione: 25, reddito: null, parentaleMesi: 2, parentaleDal: null, isee: null, pianoId: pid, visibilita: 'shared' } });
           F.notify();
         }""", piano_db()["id"])
         menu(pg, "Azioni da confermare")
         proposta = pg.locator("#view .azione", has_text="Dati del piano dei congedi")
         proposta.wait_for()
         assert "Piano dei congedi · dalla chat" in proposta.locator(".testo > small").text_content(), proposta.inner_text()
-        assert "nascita · tu sei dipendente · integrazione 25% · corregge il piano che c'è" in proposta.inner_text(), proposta.inner_text()
+        assert "nascita · tu sei dipendente · integrazione 25% · parentale 2 mesi · corregge il piano che c'è" in proposta.inner_text(), proposta.inner_text()
         assert proposta.locator(".riga__giorno b").inner_text() == "12", proposta.inner_text()
         proposta.locator("button.sì").click()
         pg.wait_for_selector("#toast >> text=Piano dei congedi aggiornato")
         piano = piano_db()
         assert piano["nascita"] == "2027-03-12" and piano["integrazione"] == 25 and piano["reddito"] is None and piano["fatte"] == ["maternita"], piano
         assert pg.evaluate("window.__finto.coll('leave_plans').size") == 1, "un piano solo"
+        assert extra() == [2, None, "sopra"], ("ciò che la proposta non dice resta", extra())
 
         # ── Partite (tennis, 14/12): giocatori, «Voglio giocare» (orari dalle abitudini, persone, messaggio che si scrive da
         #    solo), un tocco per persona su WhatsApp, risposte, partita fissata, conferma, campo, abitudini ──

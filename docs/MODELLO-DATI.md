@@ -92,7 +92,9 @@ Piano dei congedi per una nascita (pagina Congedi), un documento per casa, della
 ha una casa. Le regole stanno nel codice (`core/congedo.js`), qui solo ciò che è vostro:
 `nascita` («AAAA-MM-GG»: la data prevista, poi quella vera), `dipendente` (uid del genitore dipendente: l'altro membro è
 l'autonoma), `integrazione` (punti percentuali che l'azienda aggiunge all'indennità INPS, 0 se niente), `reddito` (annuo
-dell'autonoma, per le stime; `null` se non scritto), `fatte` (id delle scadenze spuntate, quelli di `scadenze()`).
+dell'autonoma, per le stime; `null` se non scritto), dal 29/12 `parentaleMesi` (mesi di parentale che il dipendente pensa di prendere, a mezzi; assente o
+`null` = 3), `parentaleDal` («AAAA-MM-GG»; `null` = a maternità finita) e `isee` (`sopra` | `sotto` i 40.000 euro, `null` se
+non scritto: decide quali sostegni e scadenze si vedono), `fatte` (id delle scadenze spuntate, quelli di `scadenze()`).
 Indici come le altre collezioni della casa (`householdId+visibility+createdAt`, `ownerUid+createdAt`).
 
 ## `tennis_players` e `tennis_matches` (14/12)

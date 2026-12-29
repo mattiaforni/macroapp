@@ -914,3 +914,18 @@ fila su sua richiesta, un passo per commit.
   I filtri in cima tornano parole sottolineate (d'accento, o del colore del progetto: la prova lo controlla). Un task
   senza giorno tiene di nuovo vuota la colonna del giorno, per l'allineamento. Non toccati: tessere della Lista e
   quadro «Prossimo campo libero».
+
+## 29 dicembre
+
+- **Congedi con la manovra 2027** (richiesta di Mattia: aggiornare la sezione, mettere nel piano e tra le scadenze i
+  sostegni che spettano secondo l'ISEE, e il suo parentale nella linea del primo anno). Nei «Dati del piano» tre campi
+  nuovi: mesi di parentale, da quando (vuoto = a maternità finita) e fascia ISEE; i valori veri stanno solo in
+  `leave_plans`. La linea mostra il parentale con la sua durata, i riposi interrotti in quei mesi, il contributo per
+  autonomi, l'assegno unico e il nido; tra le scadenze domanda, inizio e rientro del parentale e una voce per sostegno, al
+  posto di «Assegno unico e bonus nuovi nati». Sopra 40.000 euro di ISEE spariscono bonus nuovi nati e Nidi gratis, elencati
+  in «Cosa non vi spetta»; restano assegno unico al minimo, bonus nido da 1.500 euro, fondo «Valore nuovi nati»,
+  contributo per autonomi e i 500 euro annunciati dalla Toscana.
+- Fonti: dalla sessione i siti dell'INPS e dei giornali non si aprono, si sono usati i risultati della ricerca. Il giorno
+  del lavoro il Senato non aveva ancora finito di votare. Scoperto: i mesi all'80% sono della coppia, e sul quarto a un
+  genitore solo i giornali non concordano (il testo dice «ulteriori due mesi»): il piano conta su 3.
+- Il connettore (`proponi` di tipo congedo) accetta `parentale_mesi`, `parentale_dal` e `isee`; ciò che non dice resta com'è.

@@ -36,6 +36,7 @@ import { separaNomi, risolviPersone, nomiDa, trovaPersona, numeroInternazionale,
 import { caricaContatti, contattoUnico } from "../core/contatti-google.js";
 import { salvaSintesi } from "./sintesi.js";
 import { creaEvento, leggiEvento, aggiornaEvento, oraDi } from "../core/calendario.js";
+import { durataMesi } from "../core/congedo.js";
 import { componi, rigaIngrediente, rigaPasso, tempoTotale, durataBreve } from "../core/ricette.js";
 
 const COLL = "proposals";
@@ -191,6 +192,10 @@ const APPLICA = {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(x.nascita || "")) throw new Error("piano senza data di nascita");
     const dati = { nascita: x.nascita, dipendente: x.dipendente || session.user.uid,
       integrazione: Number(x.integrazione) >= 0 ? Number(x.integrazione) : 0, reddito: Number(x.reddito) > 0 ? Number(x.reddito) : null };
+    // 29/12: scritti solo se la proposta li porta, così correggere la data non cancella mesi e fascia ISEE.
+    if (Number(x.parentaleMesi) > 0) dati.parentaleMesi = Number(x.parentaleMesi);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(x.parentaleDal || "")) dati.parentaleDal = x.parentaleDal;
+    if (["sopra", "sotto"].includes(x.isee)) dati.isee = x.isee;
     const piani = await readVisible("leave_plans");
     const gia = piani.find((d) => d.id === x.pianoId) || piani[0];
     if (gia) { update("leave_plans", gia.id, dati); return "Piano dei congedi aggiornato"; }
@@ -343,7 +348,8 @@ export function renderAzione(p) {
   if (p.kind === "leave_plan") {
     const dip = x.dipendente === session.user.uid ? "tu sei dipendente" : "l'altra persona è dipendente"; // il nome arriva sotto
     dettagli = ["nascita", dip, `integrazione ${String(Number(x.integrazione) || 0).replace(".", ",")}%`,
-      Number(x.reddito) > 0 ? `reddito ${fmtMoney(Number(x.reddito))}` : "", x.pianoId ? "corregge il piano che c'è" : ""];
+      Number(x.reddito) > 0 ? `reddito ${fmtMoney(Number(x.reddito))}` : "",
+      Number(x.parentaleMesi) > 0 ? `parentale ${durataMesi(Number(x.parentaleMesi))}${x.parentaleDal ? ` dal ${fmtDate(x.parentaleDal)}` : ""}` : "", x.isee ? `ISEE ${x.isee} 40.000 €` : "", x.pianoId ? "corregge il piano che c'è" : ""];
   }
   // Da Drive (22/11): il file da cui nasce la proposta.
   if (p.source === "drive" && p.driveFile?.nome && p.kind !== "journal_entry") dettagli.push(`da «${p.driveFile.nome}»`);

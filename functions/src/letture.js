@@ -16,7 +16,7 @@ const MAX_GIORNI_CAMPI = 4;
 export const STRUMENTI_IN_PIU = [
   { name: "ricorrenti", description: "Le spese ricorrenti della casa (affitto, bollette, abbonamenti): descrizione, importo, chi paga, ogni quanto e la prossima data.",
     input_schema: { type: "object", properties: {}, required: [] } },
-  { name: "congedi", description: "Il piano dei congedi per una nascita (sezione Congedi): giorno della nascita, chi è il genitore dipendente, integrazione dell'azienda, reddito dell'autonoma e le scadenze già spuntate. Le regole e le date delle scadenze le calcola l'app.",
+  { name: "congedi", description: "Il piano dei congedi per una nascita (sezione Congedi): giorno della nascita, chi è il genitore dipendente, integrazione dell'azienda, reddito dell'autonoma, mesi di congedo parentale, fascia ISEE e le scadenze già spuntate. Le regole e le date delle scadenze le calcola l'app.",
     input_schema: { type: "object", properties: {}, required: [] } },
   { name: "partite", description: "La sezione Partite (tennis), solo di chi scrive: le persone con cui gioca, le partite cercate o fissate con gli inviti e le risposte, e le sue abitudini (ore di ogni giorno, durata, posto).",
     input_schema: { type: "object", properties: { stato: { type: "string", enum: ["aperte", "fissate", "tutte"], description: "Quali partite (predefinito: tutte)." } }, required: [] } },
@@ -80,7 +80,9 @@ export function lettureDi(c) {
       const piano = (await visibili("leave_plans", "createdAt", 5))[0];
       if (!piano) return { piano: null, nota: "Nessun piano dei congedi: si crea dalla pagina Congedi dell'app." };
       return { piano: { nascita: s(piano.nascita), dipendente: chi(piano.dipendente), integrazione_punti: Number(piano.integrazione) || 0,
-        reddito_autonoma: piano.reddito ? euro(piano.reddito) : "non scritto", scadenze_spuntate: Array.isArray(piano.fatte) ? piano.fatte : [] },
+        reddito_autonoma: piano.reddito ? euro(piano.reddito) : "non scritto",
+        parentale_mesi: Number(piano.parentaleMesi) || "non scritto (3 di partenza)", parentale_dal: giorno(piano.parentaleDal) || "a maternità finita",
+        isee: piano.isee ? `${piano.isee} 40.000 €` : "non scritto", scadenze_spuntate: Array.isArray(piano.fatte) ? piano.fatte : [] },
         nota: "Le regole, le date delle scadenze e gli importi li calcola l'app nella pagina Congedi." };
     },
 
